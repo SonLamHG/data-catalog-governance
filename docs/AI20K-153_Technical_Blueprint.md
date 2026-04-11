@@ -593,39 +593,55 @@ Có thể deploy cả frontend và backend trên cùng một hạ tầng:
 
 ## 9. Cấu trúc codebase nên chia thế nào
 
-Đề xuất theo monorepo nhẹ, dễ chia việc:
+Với bài toán này và timeline `6 tuần`, tôi khuyến nghị chốt theo hướng `frontend/` và `backend/` tách biệt ngay từ đầu. Đây nên là cấu trúc chính thức của dự án, không chỉ là phương án “đơn giản hơn”.
+
+Lý do:
+
+- team nhỏ, cần chia việc nhanh và rõ
+- frontend và backend có vòng lặp phát triển khác nhau
+- dễ deploy riêng từng phần
+- dễ onboarding hơn
+- giảm thời gian dựng tooling so với monorepo nhiều lớp
+
+Nói ngắn gọn:
+
+- `frontend/` chịu trách nhiệm UI/UX, auth flow phía client, catalog UI, dashboard, lineage và readiness visualization
+- `backend/` chịu trách nhiệm API, auth, ingestion, AI pipeline, persistence, governance logic
+
+### Cấu trúc root đề xuất
 
 ```text
 repo/
-├── apps/
-│   ├── web/                    # Next.js frontend
-│   └── api/                    # FastAPI backend
-├── packages/
-│   ├── shared-types/           # shared contracts, enums, DTO docs
-│   ├── ui/                     # shared UI components nếu cần
-│   └── config/                 # eslint, tsconfig, shared settings
-├── services/
-│   ├── ai-worker/              # enrichment/classification jobs
-│   └── ingestion-worker/       # import processing jobs
-├── infra/
-│   ├── docker/
-│   ├── nginx/
-│   └── deploy/
-├── docs/
-├── scripts/
-└── .github/
-```
-
-Nếu team muốn giữ đơn giản hơn nữa:
-
-```text
-repo/
-├── frontend/
-├── backend/
-├── docs/
-├── scripts/
+├── frontend/                   # Next.js frontend
+├── backend/                    # FastAPI backend
+├── docs/                       # product, architecture, diagrams
+├── scripts/                    # setup, migration helpers, local tooling
+├── infra/                      # docker, deploy manifests, reverse proxy
+├── .github/                    # CI/CD workflows
+├── .env.example
 └── docker-compose.yml
 ```
+
+### Vì sao không ưu tiên monorepo `apps/` / `packages/` ở giai đoạn này
+
+- chưa có nhu cầu shared package phức tạp
+- chưa cần tách worker thành service độc lập
+- shared types có thể đi qua `OpenAPI` trước
+- team dễ tốn thời gian vào tổ chức repo thay vì shipping product
+
+Nếu sau này dự án lớn hơn, vẫn có thể refactor từ:
+
+```text
+frontend/ + backend/
+```
+
+thành:
+
+```text
+apps/ + packages/
+```
+
+mà không làm sai hướng ban đầu.
 
 ### Cấu trúc backend gợi ý
 
@@ -649,11 +665,39 @@ backend/
 │   │   ├── readiness_service.py
 │   │   └── ai_enrichment_service.py
 │   ├── repositories/
+│   ├── prompts/
+│   │   ├── enrichment/
+│   │   ├── classification/
+│   │   └── readiness/
+│   ├── ai/
+│   │   ├── clients/
+│   │   ├── parsers/
+│   │   ├── evaluators/
+│   │   └── embeddings/
 │   ├── workers/
 │   └── main.py
+├── alembic.ini
 ├── alembic/
-└── tests/
+├── tests/
+├── requirements.txt
+└── Dockerfile
 ```
+
+### Giải thích cấu trúc backend
+
+- `api/routes/`: các endpoint HTTP, giữ mỏng, không nhét business logic dài
+- `core/`: config, security, database session, shared app setup
+- `models/`: ORM models
+- `schemas/`: Pydantic request/response schemas
+- `services/`: business logic chính của catalog, sensitivity, readiness, governance
+- `repositories/`: truy cập DB, tách khỏi service để test dễ hơn
+- `prompts/`: lưu prompt template theo domain bài toán, tránh hard-code
+- `ai/clients/`: wrapper cho model APIs
+- `ai/parsers/`: parse structured outputs và validation
+- `ai/evaluators/`: logic benchmark, confidence checks, failure analysis
+- `ai/embeddings/`: semantic retrieval, duplicate detection nếu triển khai
+- `workers/`: background jobs cho import, enrichment, classification, readiness recompute
+- `tests/`: unit, integration, contract tests
 
 ### Cấu trúc frontend gợi ý
 
@@ -663,19 +707,68 @@ frontend/
 │   ├── app/
 │   ├── components/
 │   ├── features/
+│   │   ├── auth/
 │   │   ├── catalog/
 │   │   ├── datasets/
 │   │   ├── lineage/
 │   │   ├── governance/
-│   │   └── auth/
+│   │   └── readiness/
 │   ├── lib/
 │   ├── hooks/
 │   ├── services/
 │   ├── types/
 │   └── styles/
 ├── public/
-└── tests/
+├── tests/
+├── package.json
+├── next.config.ts
+└── Dockerfile
 ```
+
+### Giải thích cấu trúc frontend
+
+- `app/`: route segments, layouts, page composition
+- `components/`: UI dùng chung, không gắn cứng domain
+- `features/`: chia theo business domain để team dễ làm song song
+- `features/catalog/`: catalog list, search, filters
+- `features/datasets/`: dataset detail, import, metadata editing
+- `features/lineage/`: lineage viewer và lineage panel
+- `features/governance/`: policy alerts, dashboard widgets
+- `features/readiness/`: readiness scorecard, gaps, actions, review UI
+- `services/`: API client calls sang backend
+- `types/`: FE-facing types, nên sync từ API schema nếu có thể
+- `tests/`: component tests, integration tests, e2e tests
+
+### Cách FE và BE phối hợp với nhau
+
+- contract chính nên đi qua `OpenAPI`
+- frontend không tự đoán shape dữ liệu
+- readiness, sensitivity, lineage nên có response schema rõ ràng
+- mọi AI output hiển thị ra UI phải đi qua backend validation trước
+
+### Cách chia việc theo structure này
+
+Đây là lợi ích thực tế nhất của cấu trúc `frontend/` và `backend/`.
+
+Có thể chia song song như sau:
+
+- 1 người làm `frontend/catalog + dataset detail`
+- 1 người làm `frontend/governance + readiness UI`
+- 1 người làm `backend/api + DB + AI services`
+
+Hoặc nếu có 2 người:
+
+- 1 người ownership `frontend/`
+- 1 người ownership `backend/`
+
+### Quy tắc giữ codebase không bị rối
+
+- route chỉ gọi service, không chứa business logic dài
+- service không query DB trực tiếp nếu đã có repository layer
+- prompt phải nằm trong `backend/app/prompts/`
+- logic AI parsing/validation không nằm trong route
+- frontend chia theo `features/`, không dồn hết vào `components/`
+- readiness phải là first-class module, không nhét lẫn vào governance một cách mơ hồ
 
 ### Nguyên tắc chia module
 
@@ -683,6 +776,8 @@ frontend/
 - Tách `services` và `repositories`
 - Tách `AI-specific logic` khỏi HTTP routes
 - Mọi prompt template nên nằm riêng, không hard-code rải rác
+- `AI-readiness` nên là module riêng ở cả FE và BE
+- FE và BE giao tiếp qua API contract rõ ràng, không coupling ngầm bằng field ad-hoc
 
 ## 10. Cần những API nào cho MVP
 
