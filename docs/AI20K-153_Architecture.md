@@ -347,14 +347,22 @@ frontend/
 | `roles` | id, name |
 | `user_roles` | user_id, role_id |
 
+**Owners:**
+
+| Bảng | Trường |
+|------|--------|
+| `owners` | id, name (unique), type (team/department/individual), department (nullable), created_at |
+
+Owner là team/department (vd: "commerce-ops"), không cần login account. Tách riêng khỏi `users`.
+
 **Catalog:**
 
 | Bảng | Trường |
 |------|--------|
-| `datasets` | id, name, slug, description, business_description, source_system, owner_id, sensitivity_level, readiness_level, readiness_score, status, last_scanned_at, last_reviewed_at, created_at, updated_at |
+| `datasets` | id, name, slug, description, business_description, source_system, owner_id (FK → owners, nullable), sensitivity_level, readiness_level, readiness_score, status, last_scanned_at, last_reviewed_at, created_at, updated_at |
 | `dataset_columns` | id, dataset_id, column_name, data_type, description, nullable, sample_hint |
 | `dataset_tags` | id, dataset_id, tag |
-| `lineage_edges` | id, source_dataset_id, source_system, target_dataset_id, edge_type, confidence, created_at |
+| `lineage_edges` | id, source_dataset_id (FK → datasets, **nullable**), source_system, source_reference (**nullable** — freeform ID cho external sources), target_dataset_id (FK → datasets), edge_type, confidence, created_at |
 
 **AI:**
 
@@ -382,16 +390,18 @@ frontend/
 
 Chia migration theo lớp, không nhồi hết vào một migration lớn:
 
-1. **Migration 1:** auth + dataset core (users, roles, datasets, dataset_columns, dataset_tags)
-2. **Migration 2:** sensitivity + readiness (sensitivity_classifications, readiness_assessments, readiness_dimension_scores, lineage_edges)
-3. **Migration 3:** governance + audit (policy_violations, audit_logs, import_jobs, ai_job_runs)
+1. **Migration 1:** auth + owners + dataset core (users, roles, user_roles, **owners**, datasets, dataset_columns, dataset_tags)
+2. **Migration 2:** sensitivity + readiness + lineage (sensitivity_classifications, readiness_assessments, readiness_dimension_scores, lineage_edges)
+3. **Migration 3:** governance + audit + operations (policy_violations, audit_logs, import_jobs, ai_job_runs)
 
 ### 6.3. Data model notes
 
+- `owners` tách riêng khỏi `users` — owner là team/department, không cần account. `datasets.owner_id` FK → `owners.id`
+- `lineage_edges.source_dataset_id` là **nullable** — khi source là external system chưa trong catalog, dùng `source_system` + `source_reference` (string) để mô tả nguồn gốc
 - `sensitivity_classifications` lưu cả kết quả, confidence, model version, explanation, classified_at — để audit và version được
 - `readiness_assessments` lưu overall_score, current_level, dimension_scores, blocking_gaps, recommended_actions, model_version, prompt_version
-- `lineage_edges` bắt đầu đơn giản: `source → target` ở mức dataset-to-dataset hoặc system-to-dataset
 - Không embed toàn bộ schema JSON nếu còn muốn search và validate
+- ER diagram chi tiết xem [ER_Diagram.md](AI20K-153_ER_Diagram.md)
 
 ---
 
@@ -812,6 +822,6 @@ flowchart LR
 5. Sensitivity và readiness đều dùng `rules + LLM + human review`
 6. Lineage MVP chỉ làm `source-to-destination`
 7. Semantic search chỉ làm khi core đã ổn
-8. Internal API chỉ read-only
+8. MVP chỉ có 1 API duy nhất với JWT auth (không tách internal API riêng)
 9. Chỉ ingest metadata, không ingest raw data
 10. Sample values gửi cho AI phải mask/truncate
