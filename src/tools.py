@@ -49,22 +49,39 @@ TOOLS = {
 }
 
 
-def get_tool_schemas() -> list[dict]:
-    """Return tool schemas in Anthropic API format."""
+def get_tool_schemas(provider: str = "anthropic") -> list[dict]:
+    """Return tool schemas in Anthropic or OpenAI API format."""
     schemas = []
     for name, tool in TOOLS.items():
-        schemas.append({
-            "name": name,
-            "description": tool["description"],
-            "input_schema": {
-                "type": "object",
-                "properties": {
-                    k: {"type": v, "description": k}
-                    for k, v in tool["parameters"].items()
+        props = {
+            k: {"type": v, "description": k}
+            for k, v in tool["parameters"].items()
+        }
+        required = list(tool["parameters"].keys())
+
+        if provider == "openai":
+            schemas.append({
+                "type": "function",
+                "function": {
+                    "name": name,
+                    "description": tool["description"],
+                    "parameters": {
+                        "type": "object",
+                        "properties": props,
+                        "required": required,
+                    },
                 },
-                "required": list(tool["parameters"].keys()),
-            },
-        })
+            })
+        else:
+            schemas.append({
+                "name": name,
+                "description": tool["description"],
+                "input_schema": {
+                    "type": "object",
+                    "properties": props,
+                    "required": required,
+                },
+            })
     return schemas
 
 
