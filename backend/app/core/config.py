@@ -1,0 +1,23 @@
+from pydantic_settings import BaseSettings
+
+
+class Settings(BaseSettings):
+    # Database
+    DATABASE_URL: str = "postgresql+psycopg://postgres:postgres@localhost:5433/ai20k"
+
+    # JWT
+    JWT_SECRET: str = "change_me_in_production"
+    JWT_ALGORITHM: str = "HS256"
+    JWT_EXPIRE_MINUTES: int = 1440  # 24 hours
+
+    # OpenAI
+    OPENAI_API_KEY: str = ""
+
+    # App
+    API_PREFIX: str = "/api/v1"
+    DEBUG: bool = True
+
+    model_config = {"env_file": ".env", "env_file_encoding": "utf-8"}
+
+
+settings = Settings()
