@@ -1,0 +1,13 @@
+dataset_name,source_system,description,owner_team,tags,refresh_frequency,row_count_estimate,last_updated
+oms_orders,OMS,Order header table containing one row per customer order with status and totals,commerce-ops,orders|sales|revenue,daily,2500000,2026-04-10
+oms_order_items,OMS,Line-item detail for each order including SKU quantity and unit price,commerce-ops,orders|products|line-items,daily,8500000,2026-04-10
+oms_payments,OMS,Payment transaction records linked to orders with method and gateway info,finance-team,payments|transactions|finance,daily,2800000,2026-04-10
+oms_refunds,OMS,Refund and chargeback records with reason codes and approval status,finance-team,refunds|finance|disputes,daily,180000,2026-04-09
+oms_shipping,OMS,Shipment and delivery tracking data per order with carrier and timestamps,logistics,shipping|delivery|logistics,hourly,2600000,2026-04-10
+crm_customers,CRM,Customer master profile with contact info and registration details,crm-team,customers|profiles|contacts,daily,950000,2026-04-10
+crm_interactions,CRM,Customer touchpoint log across channels including calls emails and chat,crm-team,interactions|support|engagement,hourly,12000000,2026-04-10
+crm_segments,CRM,Customer segmentation table with segment rules and membership flags,marketing,segments|targeting|analytics,weekly,950000,2026-04-07
+crm_campaigns,CRM,Marketing campaign performance metrics and attribution data,marketing,campaigns|marketing|attribution,daily,1200,2026-04-10
+inv_stock_levels,Inventory,Current stock quantity per SKU per warehouse location,warehouse-ops,inventory|stock|availability,hourly,350000,2026-04-10
+inv_warehouses,Inventory,Warehouse master data with location capacity and operational status,warehouse-ops,warehouses|locations|infrastructure,manual,25,2026-03-15
+inv_stock_movements,Inventory,Inbound and outbound stock movement log with timestamps and reasons,warehouse-ops,inventory|movements|logistics,hourly,4200000,2026-04-10
