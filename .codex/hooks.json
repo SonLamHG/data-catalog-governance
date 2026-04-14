@@ -6,7 +6,7 @@
         "hooks": [
           {
             "name": "log-prompt",
-            "command": "AI_TOOL_NAME=codex python3 scripts/log_hook.py",
+            "command": "$env:AI_TOOL_NAME='codex'; py -3 scripts/log_hook.py",
             "timeout": 10
           }
         ]
@@ -17,7 +17,7 @@
         "hooks": [
           {
             "name": "log-stop",
-            "command": "AI_TOOL_NAME=codex python3 scripts/log_hook.py",
+            "command": "$env:AI_TOOL_NAME='codex'; py -3 scripts/log_hook.py",
             "timeout": 10
           }
         ]
