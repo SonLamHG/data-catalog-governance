@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, status
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user, get_db
+from app.api.deps import get_current_user, get_db, require_role
 from app.models.dataset import Dataset, DatasetColumn, DatasetTag
 from app.models.user import User
 from app.repositories import dataset_repo
@@ -12,6 +12,7 @@ from app.schemas.dataset import (
     DatasetSummary,
     DatasetUpdateRequest,
 )
+from app.models.operations import ImportJob
 from app.schemas.import_job import ImportJobResult
 from app.schemas.lineage import LineageEdge as LineageEdgeSchema
 from app.schemas.readiness import ReadinessDimensionScore, ReadinessResult
@@ -147,7 +148,7 @@ def update_dataset(
     dataset_id: int,
     body: DatasetUpdateRequest,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_role("admin", "data_steward")),
 ):
     ds = db.get(Dataset, dataset_id)
     if not ds:
@@ -176,7 +177,7 @@ def import_datasets(
     datasets_file: UploadFile = File(...),
     columns_file: UploadFile = File(...),
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_role("admin", "data_steward")),
 ):
     try:
         datasets_content = datasets_file.file.read().decode("utf-8")
@@ -190,4 +191,12 @@ def import_datasets(
         columns_content=columns_content,
         filename=datasets_file.filename or "upload.csv",
     )
+    return ImportJobResult.model_validate(job)
+
+
+@router.get("/imports/{import_id}", response_model=ImportJobResult)
+def get_import_job(import_id: int, db: Session = Depends(get_db)):
+    job = db.get(ImportJob, import_id)
+    if not job:
+        raise HTTPException(status_code=404, detail="Import job not found")
     return ImportJobResult.model_validate(job)

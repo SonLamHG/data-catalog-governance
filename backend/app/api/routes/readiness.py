@@ -1,11 +1,11 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user, get_db
+from app.api.deps import get_db, require_role
 from app.models.user import User
 from app.repositories import readiness_repo
 from app.schemas.readiness import ReadinessDimensionScore, ReadinessResult, ReadinessReviewRequest
-from app.services import readiness_service
+from app.services import audit_service, readiness_service
 
 router = APIRouter(tags=["readiness"])
 
@@ -38,7 +38,7 @@ def review_readiness(
     dataset_id: int,
     body: ReadinessReviewRequest,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_role("admin", "data_steward")),
 ):
     assessment = readiness_repo.get_latest(db, dataset_id)
     if not assessment:
@@ -46,6 +46,16 @@ def review_readiness(
 
     assessment.review_status = body.review_status.value
     assessment.reviewed_by = current_user.id
+
+    audit_service.log(
+        db,
+        actor_id=current_user.id,
+        action="review_readiness",
+        entity_type="readiness_assessment",
+        entity_id=assessment.id,
+        payload={"review_status": body.review_status.value},
+    )
+
     db.commit()
     db.refresh(assessment)
 

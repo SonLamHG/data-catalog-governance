@@ -7,11 +7,16 @@ from pathlib import Path
 # Add backend/ to path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from datetime import datetime, timezone
+
 from app.core.database import SessionLocal
 from app.core.security import hash_password
 from app.models.dataset import Dataset, DatasetColumn, DatasetTag
+from app.models.governance import PolicyViolation
 from app.models.owner import Owner
+from app.models.sensitivity import SensitivityClassification
 from app.models.user import Role, User, user_roles
+from app.services import lineage_service, readiness_service
 
 DOCS_DIR = Path(__file__).resolve().parents[2] / "docs"
 
@@ -121,6 +126,101 @@ def seed_datasets(db, datasets_rows: list[dict], columns_rows: list[dict]):
     print(f"  Datasets: {count} created")
 
 
+MOCK_AI_DATA = [
+    {
+        "name": "crm_customers",
+        "business_description": "Bảng hồ sơ khách hàng chứa thông tin liên hệ, ngày đăng ký và cấp độ loyalty. Đây là nguồn dữ liệu chính cho phân khúc khách hàng và cá nhân hóa trải nghiệm mua sắm.",
+        "sensitivity": "confidential",
+        "confidence": 0.95,
+        "explanation": "Dataset chứa nhiều trường PII: email, phone, full_name, date_of_birth, address. Cần bảo vệ theo PDPA.",
+        "evidence": ["Cột email chứa địa chỉ email cá nhân", "Cột phone chứa số điện thoại", "Cột date_of_birth là PII nhạy cảm", "Cột address chứa địa chỉ nhà"],
+    },
+    {
+        "name": "oms_payments",
+        "business_description": "Bảng giao dịch thanh toán ghi lại toàn bộ thông tin thanh toán cho mỗi đơn hàng, bao gồm phương thức thanh toán, cổng thanh toán và trạng thái xử lý.",
+        "sensitivity": "restricted",
+        "confidence": 0.92,
+        "explanation": "Dataset chứa thông tin thanh toán bao gồm card_last4 và payment gateway. Thuộc phạm vi PCI-DSS.",
+        "evidence": ["Cột card_last4 chứa thông tin thẻ thanh toán", "Cột payment_method tiết lộ hành vi tài chính", "Source OMS liên quan trực tiếp đến giao dịch tiền"],
+    },
+    {
+        "name": "inv_warehouses",
+        "business_description": "Bảng danh mục kho hàng chứa thông tin vị trí, công suất và trạng thái hoạt động của từng kho. Dùng cho logistics planning và capacity management.",
+        "sensitivity": "internal",
+        "confidence": 0.88,
+        "explanation": "Dataset chứa thông tin nội bộ về hạ tầng kho vận. Không chứa PII nhưng là thông tin business-sensitive.",
+        "evidence": ["Thông tin vị trí kho là dữ liệu chiến lược nội bộ", "Capacity data liên quan đến kế hoạch kinh doanh"],
+    },
+    {
+        "name": "crm_campaigns",
+        "business_description": "Bảng hiệu suất chiến dịch marketing ghi nhận số liệu gửi, mở, chuyển đổi và chi phí cho từng campaign. Dùng cho phân tích ROI marketing.",
+        "sensitivity": "internal",
+        "confidence": 0.90,
+        "explanation": "Dataset chứa metrics kinh doanh nội bộ về marketing. Không chứa PII trực tiếp.",
+        "evidence": ["Budget data là thông tin tài chính nội bộ", "Campaign metrics liên quan đến chiến lược kinh doanh"],
+    },
+]
+
+
+def seed_mock_ai_results(db):
+    """Seed mock enrichment + classification results for demo datasets."""
+    count = 0
+    for mock in MOCK_AI_DATA:
+        dataset = db.query(Dataset).filter(Dataset.name == mock["name"]).first()
+        if not dataset:
+            continue
+
+        # Mock enrichment: update business_description
+        dataset.business_description = mock["business_description"]
+
+        # Mock classification: create SensitivityClassification record
+        existing = (
+            db.query(SensitivityClassification)
+            .filter(SensitivityClassification.dataset_id == dataset.id)
+            .first()
+        )
+        if not existing:
+            db.add(SensitivityClassification(
+                dataset_id=dataset.id,
+                label=mock["sensitivity"],
+                confidence=mock["confidence"],
+                explanation=mock["explanation"],
+                evidence_json=mock["evidence"],
+                model_version="mock-v1",
+                prompt_version="mock-v1",
+                review_status="pending",
+            ))
+            dataset.sensitivity_level = mock["sensitivity"]
+
+        count += 1
+
+    db.flush()
+
+    # Re-assess readiness for datasets with AI results (scores will improve)
+    for mock in MOCK_AI_DATA:
+        dataset = db.query(Dataset).filter(Dataset.name == mock["name"]).first()
+        if dataset:
+            try:
+                readiness_service.assess_readiness(db, dataset.id)
+            except Exception:
+                pass
+
+    # Seed 1 sample policy violation
+    crm = db.query(Dataset).filter(Dataset.name == "crm_customers").first()
+    if crm and not db.query(PolicyViolation).filter(PolicyViolation.dataset_id == crm.id).first():
+        db.add(PolicyViolation(
+            dataset_id=crm.id,
+            violation_type="access_without_review",
+            severity="high",
+            message="Dataset confidential 'crm_customers' chưa được review nhưng đã có 3 lượt truy cập metadata trong tuần qua",
+            status="open",
+        ))
+
+    db.flush()
+    print(f"  Mock AI results: {count} datasets enriched + classified")
+    print(f"  Policy violations: 1 seeded")
+
+
 def load_csv(filename: str) -> list[dict]:
     path = DOCS_DIR / filename
     with open(path, encoding="utf-8") as f:
@@ -138,6 +238,31 @@ def main():
         seed_users(db)
         seed_owners(db, datasets_rows)
         seed_datasets(db, datasets_rows, columns_rows)
+        db.flush()
+
+        # Auto-lineage + auto-readiness for all datasets
+        datasets = db.query(Dataset).all()
+        lineage_count = 0
+        readiness_count = 0
+        for ds in datasets:
+            try:
+                lineage_service.register_import_lineage(
+                    db, source_system=ds.source_system, target_dataset_id=ds.id
+                )
+                lineage_count += 1
+            except Exception:
+                pass
+            try:
+                readiness_service.assess_readiness(db, ds.id)
+                readiness_count += 1
+            except Exception:
+                pass
+        db.flush()
+        print(f"  Lineage: {lineage_count} edges created")
+        print(f"  Readiness: {readiness_count} assessments created")
+
+        # Mock AI results for demo (simulate enrichment + classification for key datasets)
+        seed_mock_ai_results(db)
 
         db.commit()
         print("Done!")
