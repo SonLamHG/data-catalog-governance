@@ -1,3 +1,5 @@
+from collections.abc import Callable
+
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
@@ -20,3 +22,21 @@ def get_current_user(
     if user is None or not user.is_active:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")
     return user
+
+
+def require_role(*allowed_roles: str) -> Callable:
+    """Dependency that checks if current user has one of the allowed roles.
+
+    Usage: current_user: User = Depends(require_role("admin", "data_steward"))
+    """
+
+    def checker(current_user: User = Depends(get_current_user)) -> User:
+        user_roles = {r.name for r in current_user.roles}
+        if not user_roles & set(allowed_roles):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"Requires one of: {', '.join(allowed_roles)}",
+            )
+        return current_user
+
+    return checker

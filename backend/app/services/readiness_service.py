@@ -8,6 +8,9 @@ Dimensions (Architecture.md §7.5):
   5. Safe        — sensitivity classified, AI usage boundary explicit
 """
 
+import json
+import logging
+
 from sqlalchemy.orm import Session
 
 from app.models.dataset import Dataset, DatasetColumn, DatasetTag
@@ -15,6 +18,8 @@ from app.models.lineage import LineageEdge
 from app.models.readiness import ReadinessAssessment
 from app.models.sensitivity import SensitivityClassification
 from app.repositories import readiness_repo
+
+log = logging.getLogger(__name__)
 
 DIMENSIONS = ["findable", "understandable", "accessible", "trustworthy", "safe"]
 LEVEL_THRESHOLDS = [
@@ -256,6 +261,25 @@ def assess_readiness(db: Session, dataset_id: int) -> ReadinessAssessment:
         all_gaps.extend(gaps)
         all_actions.extend(actions)
 
+    # LLM enhancement (optional — enriches gaps/actions if OpenAI key is set)
+    model_version = "rules-v1"
+    prompt_version = "rules-v1"
+    try:
+        llm_result = _llm_enhance_readiness(dataset, columns, lineage_count)
+        if llm_result:
+            all_gaps.extend(llm_result.get("additional_gaps", []))
+            all_actions.extend(llm_result.get("additional_actions", []))
+            # Update dimension explanations with LLM insights
+            for dim in dim_results:
+                if dim["dimension_name"] == "understandable" and llm_result.get("understandable_assessment"):
+                    dim["explanation"] += " " + llm_result["understandable_assessment"]
+                if dim["dimension_name"] == "safe" and llm_result.get("safe_assessment"):
+                    dim["explanation"] += " " + llm_result["safe_assessment"]
+            model_version = "hybrid-v1"
+            prompt_version = "readiness-llm-v1"
+    except Exception as e:
+        log.info(f"LLM enhancement skipped for dataset {dataset_id}: {e}")
+
     # Overall score = average of 5 dimensions
     overall_score = round(sum(dim_scores_map.values()) / len(dim_scores_map), 1)
     current_level = _determine_level(dim_scores_map)
@@ -266,12 +290,12 @@ def assess_readiness(db: Session, dataset_id: int) -> ReadinessAssessment:
         dataset_id=dataset_id,
         overall_score=overall_score,
         current_level=current_level,
-        confidence=1.0,  # rules-based = full confidence
+        confidence=1.0 if model_version == "rules-v1" else 0.85,
         blocking_gaps=all_gaps,
         recommended_actions=all_actions,
         dimension_scores=dim_results,
-        model_version="rules-v1",
-        prompt_version="rules-v1",
+        model_version=model_version,
+        prompt_version=prompt_version,
     )
 
     # Update dataset denormalized fields
@@ -280,3 +304,76 @@ def assess_readiness(db: Session, dataset_id: int) -> ReadinessAssessment:
     db.flush()
 
     return assessment
+
+
+# ---------------------------------------------------------------------------
+# LLM Enhancement
+# ---------------------------------------------------------------------------
+
+READINESS_SYSTEM_PROMPT = """Bạn là chuyên gia đánh giá AI-readiness cho dữ liệu của một công ty e-commerce. Nhiệm vụ của bạn là đánh giá xem một dataset có sẵn sàng để đưa vào AI/ML pipeline hay không.
+
+Đánh giá dựa trên 2 khía cạnh:
+1. Semantic completeness (Understandable): Metadata có đủ nghĩa để AI/ML engineer hiểu không?
+2. AI usability (Safe): Dataset có rủi ro gì khi đưa vào model training không?
+
+Quy tắc:
+- Viết đánh giá bằng tiếng Việt
+- Chỉ dựa trên metadata được cung cấp
+- Đề xuất hành động cụ thể, khả thi"""
+
+READINESS_JSON_SCHEMA = {
+    "name": "readiness_assessment_result",
+    "strict": True,
+    "schema": {
+        "type": "object",
+        "properties": {
+            "understandable_assessment": {"type": "string"},
+            "safe_assessment": {"type": "string"},
+            "additional_gaps": {"type": "array", "items": {"type": "string"}},
+            "additional_actions": {"type": "array", "items": {"type": "string"}},
+            "overall_comment": {"type": "string"},
+        },
+        "required": ["understandable_assessment", "safe_assessment", "additional_gaps", "additional_actions", "overall_comment"],
+        "additionalProperties": False,
+    },
+}
+
+
+def _llm_enhance_readiness(dataset: Dataset, columns: list, lineage_count: int) -> dict | None:
+    """Call OpenAI to get LLM-enhanced readiness assessment. Returns None if unavailable."""
+    from app.ai.clients.openai_client import call_structured
+    from app.core.config import settings
+
+    if not settings.OPENAI_API_KEY:
+        return None
+
+    columns_json = json.dumps(
+        [{"column_name": c.column_name, "data_type": c.data_type, "nullable": c.nullable, "description": c.description or ""} for c in columns],
+        ensure_ascii=False,
+    )
+
+    owner_name = dataset.owner.name if dataset.owner else "Chưa có owner"
+    sensitivity = dataset.sensitivity_level or "Chưa phân loại"
+    lineage_info = f"Có {lineage_count} lineage edge(s)" if lineage_count > 0 else "Chưa có lineage"
+
+    user_prompt = f"""Đánh giá AI-readiness cho dataset sau:
+
+**Dataset**: {dataset.name}
+**Source system**: {dataset.source_system}
+**Business description**: {dataset.business_description or "Chưa có"}
+**Owner**: {owner_name}
+**Sensitivity level**: {sensitivity}
+**Lineage**: {lineage_info}
+
+**Schema** ({len(columns)} cột):
+{columns_json}
+
+Trả về kết quả theo đúng JSON schema đã định nghĩa."""
+
+    return call_structured(
+        system_prompt=READINESS_SYSTEM_PROMPT,
+        user_prompt=user_prompt,
+        json_schema=READINESS_JSON_SCHEMA,
+        model="gpt-4o-mini",  # cheaper model sufficient for readiness enhancement
+        temperature=0.3,
+    )

@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user, get_db
+from app.api.deps import get_db, require_role
 from app.models.dataset import Dataset
 from app.models.user import User
 from app.services import readiness_service
@@ -13,7 +13,7 @@ router = APIRouter(prefix="/ai", tags=["ai"])
 def enrich_dataset(
     dataset_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_role("admin", "data_steward")),
 ):
     """Trigger AI metadata enrichment. Person 3 will implement the actual service."""
     ds = db.get(Dataset, dataset_id)
@@ -27,7 +27,7 @@ def enrich_dataset(
 def classify_dataset(
     dataset_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_role("admin", "data_steward")),
 ):
     """Trigger AI sensitivity classification. Person 3 will implement the actual service."""
     ds = db.get(Dataset, dataset_id)
@@ -41,7 +41,7 @@ def classify_dataset(
 def assess_readiness_endpoint(
     dataset_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_role("admin", "data_steward")),
 ):
     """Trigger rules-based readiness assessment."""
     ds = db.get(Dataset, dataset_id)
