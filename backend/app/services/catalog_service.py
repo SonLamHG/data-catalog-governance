@@ -2,6 +2,7 @@
 
 import csv
 import io
+import logging
 from datetime import datetime, timezone
 
 from sqlalchemy.orm import Session
@@ -10,6 +11,9 @@ from app.models.dataset import Dataset, DatasetColumn, DatasetTag
 from app.models.lineage import LineageEdge
 from app.models.operations import ImportJob
 from app.models.owner import Owner
+from app.services import readiness_service
+
+log = logging.getLogger(__name__)
 
 
 def slugify(name: str) -> str:
@@ -144,6 +148,19 @@ def import_from_csv(
 
         except Exception as e:
             errors.append({"row": i, "message": str(e)})
+
+    # Auto-assess readiness for all successfully imported datasets
+    db.flush()
+    for row in datasets_reader:
+        name = row.get("dataset_name", "").strip()
+        if not name:
+            continue
+        dataset = db.query(Dataset).filter(Dataset.name == name).first()
+        if dataset:
+            try:
+                readiness_service.assess_readiness(db, dataset.id)
+            except Exception as e:
+                log.warning(f"Auto-readiness failed for {name}: {e}")
 
     job.status = "completed" if not errors else "failed"
     job.errors_json = errors if errors else None
