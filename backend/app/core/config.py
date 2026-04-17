@@ -16,6 +16,7 @@ class Settings(BaseSettings):
     # App
     API_PREFIX: str = "/api/v1"
     DEBUG: bool = True
+    ALLOWED_ORIGINS: str = "*"
 
     model_config = {"env_file": ".env", "env_file_encoding": "utf-8", "extra": "ignore"}
 
