@@ -1,10 +1,15 @@
+import logging
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_db, require_role
 from app.models.dataset import Dataset
 from app.models.user import User
-from app.services import readiness_service
+from app.schemas.sensitivity import SensitivityResult, SensitivityReviewRequest
+from app.services import classification_service, readiness_service
+
+log = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/ai", tags=["ai"])
 
@@ -23,18 +28,71 @@ def enrich_dataset(
     return {"dataset_id": dataset_id, "status": "not_implemented", "message": "Enrichment service pending implementation"}
 
 
-@router.post("/classify/{dataset_id}")
+@router.post("/classify/{dataset_id}", response_model=SensitivityResult)
 def classify_dataset(
     dataset_id: int,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role("admin", "data_steward")),
 ):
-    """Trigger AI sensitivity classification. Person 3 will implement the actual service."""
+    """Trigger AI sensitivity classification for a dataset.
+
+    Uses a hybrid rules + LLM approach:
+    - Rules scan column names/descriptions for PII signals (always runs)
+    - GPT-4o provides nuanced classification if OPENAI_API_KEY is configured
+    - LLM result is merged with rules floor (LLM cannot downgrade below rules)
+
+    Creates a new SensitivityClassification record on each call (full audit trail).
+    Also updates dataset.sensitivity_level (denormalized field).
+
+    Returns the classification result. If confidence < 0.7, review_status is
+    set to "pending" and a data steward should review via the review endpoint.
+    """
     ds = db.get(Dataset, dataset_id)
     if not ds:
         raise HTTPException(status_code=404, detail="Dataset not found")
-    # TODO: Person 3 implements classification_service.classify_sensitivity()
-    return {"dataset_id": dataset_id, "status": "not_implemented", "message": "Classification service pending implementation"}
+
+    try:
+        classification = classification_service.classify_sensitivity(db, dataset_id)
+        db.commit()
+        db.refresh(classification)
+        return classification
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except Exception as exc:
+        db.rollback()
+        log.error("Classification failed for dataset %d: %s", dataset_id, exc)
+        raise HTTPException(status_code=500, detail="Classification failed")
+
+
+@router.patch("/classify/{classification_id}/review", response_model=SensitivityResult)
+def review_classification(
+    classification_id: int,
+    body: SensitivityReviewRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("admin", "data_steward")),
+):
+    """Apply a human review decision to an existing classification.
+
+    Allows data stewards to approve, reject, or override the AI-generated label.
+    If override_label is provided, dataset.sensitivity_level is also updated.
+    """
+    try:
+        classification = classification_service.review_classification(
+            db,
+            classification_id=classification_id,
+            review_status=body.review_status.value,
+            reviewer_id=current_user.id,
+            override_label=body.override_label.value if body.override_label else None,
+        )
+        db.commit()
+        db.refresh(classification)
+        return classification
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    except Exception as exc:
+        db.rollback()
+        log.error("Review failed for classification %d: %s", classification_id, exc)
+        raise HTTPException(status_code=500, detail="Review failed")
 
 
 @router.post("/assess-readiness/{dataset_id}")
