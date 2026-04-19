@@ -9,9 +9,7 @@ export function AuthGuard({ children }: { children: ReactNode }) {
   const { token } = useAuth();
   const [hydrated, setHydrated] = useState(false);
 
-  useEffect(() => {
-    setHydrated(true);
-  }, []);
+  useEffect(() => { setHydrated(true); }, []);
 
   useEffect(() => {
     if (hydrated && !token) {

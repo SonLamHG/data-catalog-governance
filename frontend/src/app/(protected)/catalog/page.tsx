@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { Search, X } from "lucide-react";
+import { Search, X, SlidersHorizontal } from "lucide-react";
 import { endpoints, type DatasetListParams } from "@/lib/endpoints";
 import {
   READINESS_LABEL_VI,
@@ -23,20 +23,50 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SensitivityBadge } from "@/components/app/sensitivity-badge";
 import { ReadinessBar } from "@/components/app/readiness-bar";
+import { cn } from "@/lib/utils";
 
 const PAGE_SIZE = 20;
 
+type FilterState = {
+  source_system: string[];
+  sensitivity: string[];
+  readiness: string[];
+  tag: string[];
+};
+
+const EMPTY_FILTERS: FilterState = {
+  source_system: [],
+  sensitivity: [],
+  readiness: [],
+  tag: [],
+};
+
 export default function CatalogPage() {
-  const [params, setParams] = useState<DatasetListParams>({
-    page: 1,
-    page_size: PAGE_SIZE,
-  });
+  const [page, setPage] = useState(1);
   const [searchInput, setSearchInput] = useState("");
+  const [activeSearch, setActiveSearch] = useState<string | null>(null);
+  const [filters, setFilters] = useState<FilterState>(EMPTY_FILTERS);
+
+  const params: DatasetListParams = {
+    page,
+    page_size: PAGE_SIZE,
+    source_system: filters.source_system.length ? filters.source_system : null,
+    sensitivity: filters.sensitivity.length ? filters.sensitivity : null,
+    readiness: filters.readiness.length ? filters.readiness : null,
+    tag: filters.tag.length ? filters.tag : null,
+    q: activeSearch,
+  };
 
   const filtersQuery = useQuery({
     queryKey: ["filters"],
     queryFn: () => endpoints.search.filters(),
     staleTime: 5 * 60_000,
+  });
+
+  const dashboardQuery = useQuery({
+    queryKey: ["dashboard"],
+    queryFn: () => endpoints.dashboard.get(),
+    staleTime: 60_000,
   });
 
   const datasetsQuery = useQuery({
@@ -49,37 +79,63 @@ export default function CatalogPage() {
   const items = datasetsQuery.data?.items ?? [];
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
-  function update(patch: Partial<DatasetListParams>) {
-    setParams((p) => ({ ...p, ...patch, page: patch.page ?? 1 }));
+  const hasFilters =
+    filters.source_system.length > 0 ||
+    filters.sensitivity.length > 0 ||
+    filters.readiness.length > 0 ||
+    filters.tag.length > 0 ||
+    !!activeSearch;
+
+  const totalActiveFilters =
+    filters.source_system.length +
+    filters.sensitivity.length +
+    filters.readiness.length +
+    filters.tag.length;
+
+  function toggleFilter(key: keyof FilterState, value: string) {
+    setPage(1);
+    setFilters((prev) => {
+      const current = prev[key];
+      return {
+        ...prev,
+        [key]: current.includes(value)
+          ? current.filter((v) => v !== value)
+          : [...current, value],
+      };
+    });
   }
 
   function submitSearch(e: React.FormEvent) {
     e.preventDefault();
-    update({ q: searchInput || null });
+    setPage(1);
+    setActiveSearch(searchInput || null);
   }
 
-  function clearFilters() {
-    setParams({ page: 1, page_size: PAGE_SIZE });
+  function clearAll() {
+    setFilters(EMPTY_FILTERS);
+    setActiveSearch(null);
     setSearchInput("");
+    setPage(1);
   }
 
-  const hasFilters =
-    !!params.source_system ||
-    !!params.sensitivity ||
-    !!params.readiness ||
-    !!params.tag ||
-    !!params.q;
+  const counts = {
+    by_source: dashboardQuery.data?.datasets_by_source ?? {},
+    by_sensitivity: dashboardQuery.data?.datasets_by_sensitivity ?? {},
+    by_readiness: dashboardQuery.data?.datasets_by_readiness_level ?? {},
+  };
 
   return (
     <div className="flex h-full min-h-0">
       <FilterSidebar
-        filters={filtersQuery.data}
-        current={params}
-        onChange={update}
+        filterOptions={filtersQuery.data}
+        active={filters}
+        counts={counts}
+        onToggle={toggleFilter}
+        totalActive={totalActiveFilters}
       />
 
       <div className="flex-1 min-w-0 p-6 space-y-4">
-        <div className="flex items-center justify-between gap-4">
+        <div className="flex items-center justify-between gap-4 flex-wrap">
           <div>
             <h1 className="text-xl font-semibold">Catalog</h1>
             <p className="text-sm text-slate-500">
@@ -88,27 +144,52 @@ export default function CatalogPage() {
                 : `${total} dataset${hasFilters ? " (đã lọc)" : ""}`}
             </p>
           </div>
-          <form onSubmit={submitSearch} className="flex gap-2">
-            <div className="relative">
-              <Search className="size-4 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
-              <Input
-                placeholder="Tìm dataset…"
-                className="pl-8 w-64"
-                value={searchInput}
-                onChange={(e) => setSearchInput(e.target.value)}
-              />
-            </div>
-            <Button type="submit" variant="secondary">
-              Tìm
-            </Button>
+          <div className="flex items-center gap-2 flex-wrap">
+            <form onSubmit={submitSearch} className="flex gap-2">
+              <div className="relative">
+                <Search className="size-4 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                <Input
+                  placeholder="Tìm dataset…"
+                  className="pl-8 w-60"
+                  value={searchInput}
+                  onChange={(e) => setSearchInput(e.target.value)}
+                />
+              </div>
+              <Button type="submit" variant="secondary">
+                Tìm
+              </Button>
+            </form>
             {hasFilters && (
-              <Button type="button" variant="ghost" onClick={clearFilters}>
+              <Button type="button" variant="ghost" onClick={clearAll} size="sm">
                 <X className="size-4 mr-1" />
                 Xoá lọc
+                {totalActiveFilters > 0 && (
+                  <span className="ml-1 bg-primary/10 text-primary text-[10px] font-semibold px-1.5 py-0.5 rounded-full">
+                    {totalActiveFilters}
+                  </span>
+                )}
               </Button>
             )}
-          </form>
+          </div>
         </div>
+
+        {/* Active filter chips */}
+        {totalActiveFilters > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            {filters.source_system.map((v) => (
+              <FilterChip key={`src-${v}`} label={v} onRemove={() => toggleFilter("source_system", v)} />
+            ))}
+            {filters.sensitivity.map((v) => (
+              <FilterChip key={`sen-${v}`} label={SENSITIVITY_LABEL_VI[v] ?? v} onRemove={() => toggleFilter("sensitivity", v)} />
+            ))}
+            {filters.readiness.map((v) => (
+              <FilterChip key={`rd-${v}`} label={READINESS_LABEL_VI[v] ?? v} onRemove={() => toggleFilter("readiness", v)} />
+            ))}
+            {filters.tag.map((v) => (
+              <FilterChip key={`tag-${v}`} label={`#${v}`} onRemove={() => toggleFilter("tag", v)} />
+            ))}
+          </div>
+        )}
 
         <div className="bg-white rounded-lg border border-slate-200 overflow-hidden">
           <Table>
@@ -205,22 +286,22 @@ export default function CatalogPage() {
         {total > 0 && (
           <div className="flex items-center justify-between text-sm">
             <div className="text-slate-500">
-              Trang {params.page} / {totalPages}
+              Trang {page} / {totalPages} &middot; {total} datasets
             </div>
             <div className="flex gap-2">
               <Button
                 variant="outline"
                 size="sm"
-                disabled={(params.page ?? 1) <= 1}
-                onClick={() => update({ page: (params.page ?? 1) - 1 })}
+                disabled={page <= 1}
+                onClick={() => setPage((p) => p - 1)}
               >
                 Trước
               </Button>
               <Button
                 variant="outline"
                 size="sm"
-                disabled={(params.page ?? 1) >= totalPages}
-                onClick={() => update({ page: (params.page ?? 1) + 1 })}
+                disabled={page >= totalPages}
+                onClick={() => setPage((p) => p + 1)}
               >
                 Sau
               </Button>
@@ -232,12 +313,25 @@ export default function CatalogPage() {
   );
 }
 
+function FilterChip({ label, onRemove }: { label: string; onRemove: () => void }) {
+  return (
+    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-primary/10 text-primary text-xs font-medium border border-primary/20">
+      {label}
+      <button type="button" onClick={onRemove} className="hover:text-primary/70">
+        <X className="size-3" />
+      </button>
+    </span>
+  );
+}
+
 function FilterSidebar({
-  filters,
-  current,
-  onChange,
+  filterOptions,
+  active,
+  counts,
+  onToggle,
+  totalActive,
 }: {
-  filters:
+  filterOptions:
     | {
         source_systems: string[];
         sensitivity_levels: string[];
@@ -245,37 +339,57 @@ function FilterSidebar({
         tags: string[];
       }
     | undefined;
-  current: DatasetListParams;
-  onChange: (p: Partial<DatasetListParams>) => void;
+  active: FilterState;
+  counts: {
+    by_source: Record<string, number>;
+    by_sensitivity: Record<string, number>;
+    by_readiness: Record<string, number>;
+  };
+  onToggle: (key: keyof FilterState, value: string) => void;
+  totalActive: number;
 }) {
   return (
     <aside className="w-60 border-r border-slate-200 bg-white p-5 space-y-6 shrink-0 overflow-y-auto">
+      <div className="flex items-center gap-2 text-sm font-semibold text-slate-700">
+        <SlidersHorizontal className="size-4" />
+        Bộ lọc
+        {totalActive > 0 && (
+          <span className="ml-auto bg-primary text-primary-foreground text-[10px] font-bold px-1.5 py-0.5 rounded-full">
+            {totalActive}
+          </span>
+        )}
+      </div>
+
       <FilterGroup
         title="Nguồn hệ thống"
-        options={filters?.source_systems ?? []}
-        value={current.source_system ?? null}
-        onChange={(v) => onChange({ source_system: v })}
+        options={filterOptions?.source_systems ?? []}
+        selected={active.source_system}
+        counts={counts.by_source}
+        onToggle={(v) => onToggle("source_system", v)}
       />
       <FilterGroup
         title="Sensitivity"
-        options={filters?.sensitivity_levels ?? []}
+        options={filterOptions?.sensitivity_levels ?? []}
+        selected={active.sensitivity}
+        counts={counts.by_sensitivity}
         labelMap={SENSITIVITY_LABEL_VI}
-        value={current.sensitivity ?? null}
-        onChange={(v) => onChange({ sensitivity: v })}
+        onToggle={(v) => onToggle("sensitivity", v)}
       />
       <FilterGroup
         title="Readiness"
-        options={filters?.readiness_levels ?? []}
+        options={filterOptions?.readiness_levels ?? []}
+        selected={active.readiness}
+        counts={counts.by_readiness}
         labelMap={READINESS_LABEL_VI}
-        value={current.readiness ?? null}
-        onChange={(v) => onChange({ readiness: v })}
+        onToggle={(v) => onToggle("readiness", v)}
       />
-      {filters && filters.tags.length > 0 && (
+      {filterOptions && filterOptions.tags.length > 0 && (
         <FilterGroup
           title="Tags"
-          options={filters.tags.slice(0, 15)}
-          value={current.tag ?? null}
-          onChange={(v) => onChange({ tag: v })}
+          options={filterOptions.tags.slice(0, 15)}
+          selected={active.tag}
+          counts={{}}
+          onToggle={(v) => onToggle("tag", v)}
         />
       )}
     </aside>
@@ -285,36 +399,65 @@ function FilterSidebar({
 function FilterGroup({
   title,
   options,
+  selected,
+  counts,
   labelMap,
-  value,
-  onChange,
+  onToggle,
 }: {
   title: string;
   options: string[];
+  selected: string[];
+  counts: Record<string, number>;
   labelMap?: Record<string, string>;
-  value: string | null;
-  onChange: (v: string | null) => void;
+  onToggle: (v: string) => void;
 }) {
+  if (options.length === 0) return null;
+
   return (
     <div>
       <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">
         {title}
       </div>
-      <div className="space-y-1">
+      <div className="space-y-0.5">
         {options.map((opt) => {
-          const active = value === opt;
+          const isActive = selected.includes(opt);
+          const count = counts[opt];
           return (
             <button
               key={opt}
               type="button"
-              onClick={() => onChange(active ? null : opt)}
-              className={`w-full text-left px-2 py-1 rounded text-sm transition ${
-                active
-                  ? "bg-slate-900 text-white"
-                  : "text-slate-700 hover:bg-slate-100"
-              }`}
+              onClick={() => onToggle(opt)}
+              className={cn(
+                "w-full text-left flex items-center gap-2 px-2 py-1.5 rounded text-sm transition group",
+                isActive
+                  ? "bg-primary/10 text-primary"
+                  : "text-slate-700 hover:bg-slate-50",
+              )}
             >
-              {labelMap?.[opt] ?? opt}
+              {/* Checkbox visual */}
+              <span
+                className={cn(
+                  "size-4 rounded border flex items-center justify-center shrink-0 transition",
+                  isActive
+                    ? "bg-primary border-primary"
+                    : "border-slate-300 group-hover:border-slate-400",
+                )}
+              >
+                {isActive && (
+                  <svg viewBox="0 0 10 8" className="size-2.5 text-white fill-none stroke-current stroke-2">
+                    <polyline points="1,4 4,7 9,1" />
+                  </svg>
+                )}
+              </span>
+              <span className="flex-1 truncate">{labelMap?.[opt] ?? opt}</span>
+              {count !== undefined && (
+                <span className={cn(
+                  "text-[10px] tabular-nums font-medium shrink-0",
+                  isActive ? "text-primary/70" : "text-slate-400",
+                )}>
+                  {count}
+                </span>
+              )}
             </button>
           );
         })}

@@ -34,7 +34,7 @@ export function Sidebar() {
   return (
     <aside className="w-56 border-r border-slate-200 bg-white flex flex-col shrink-0">
       <div className="px-5 py-5 border-b border-slate-200 flex items-center gap-2">
-        <div className="size-8 rounded-md bg-slate-900 text-white flex items-center justify-center">
+        <div className="size-8 rounded-md bg-primary text-primary-foreground flex items-center justify-center">
           <Sparkles className="size-4" />
         </div>
         <div className="leading-tight">
@@ -57,8 +57,8 @@ export function Sidebar() {
               className={cn(
                 "flex items-center gap-3 px-3 py-2 rounded-md text-sm transition",
                 active
-                  ? "bg-slate-900 text-white"
-                  : "text-slate-700 hover:bg-slate-100",
+                  ? "bg-primary text-primary-foreground"
+                  : "text-slate-700 hover:bg-accent hover:text-accent-foreground",
               )}
             >
               <Icon className="size-4" />

@@ -35,7 +35,7 @@ export default function LoginPage() {
   const [hydrated, setHydrated] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
-  useEffect(() => setHydrated(true), []);
+  useEffect(() => { setHydrated(true); }, []);
   useEffect(() => {
     if (hydrated && token) router.replace("/dashboard");
   }, [hydrated, token, router]);
@@ -68,7 +68,7 @@ export default function LoginPage() {
     <div className="flex-1 flex items-center justify-center bg-slate-50 p-4">
       <Card className="w-full max-w-md">
         <CardHeader className="space-y-4">
-          <div className="size-10 rounded-lg bg-slate-900 text-white flex items-center justify-center">
+          <div className="size-10 rounded-lg bg-primary text-primary-foreground flex items-center justify-center">
             <Sparkles className="size-5" />
           </div>
           <div>

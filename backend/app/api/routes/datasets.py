@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, status
+from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, get_db, require_role
@@ -108,11 +108,11 @@ def _build_detail(ds: Dataset, db: Session) -> DatasetDetail:
 def list_datasets(
     page: int = 1,
     page_size: int = 20,
-    source_system: str | None = None,
-    sensitivity: str | None = None,
-    readiness: str | None = None,
+    source_system: list[str] | None = Query(default=None),
+    sensitivity: list[str] | None = Query(default=None),
+    readiness: list[str] | None = Query(default=None),
     owner_id: int | None = None,
-    tag: str | None = None,
+    tag: list[str] | None = Query(default=None),
     q: str | None = None,
     db: Session = Depends(get_db),
 ):
@@ -120,11 +120,11 @@ def list_datasets(
         db,
         page=page,
         page_size=page_size,
-        source_system=source_system,
-        sensitivity=sensitivity,
-        readiness=readiness,
+        source_systems=source_system,
+        sensitivities=sensitivity,
+        readiness_levels=readiness,
         owner_id=owner_id,
-        tag=tag,
+        tags=tag,
         q=q,
     )
     return PaginatedResponse(

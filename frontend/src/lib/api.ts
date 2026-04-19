@@ -12,9 +12,11 @@ export class ApiError extends Error {
   }
 }
 
+type QueryValue = string | number | boolean | string[] | undefined | null;
+
 type RequestOptions = {
   method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
-  query?: Record<string, string | number | boolean | undefined | null>;
+  query?: Record<string, QueryValue>;
   body?: unknown;
   headers?: Record<string, string>;
   signal?: AbortSignal;
@@ -31,7 +33,11 @@ function buildUrl(
   const params = new URLSearchParams();
   for (const [k, v] of Object.entries(query)) {
     if (v === undefined || v === null || v === "") continue;
-    params.set(k, String(v));
+    if (Array.isArray(v)) {
+      for (const item of v) params.append(k, String(item));
+    } else {
+      params.set(k, String(v));
+    }
   }
   const qs = params.toString();
   return qs ? `${base}?${qs}` : base;

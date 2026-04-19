@@ -38,10 +38,10 @@ export type {
 export type DatasetListParams = {
   page?: number;
   page_size?: number;
-  source_system?: string | null;
-  sensitivity?: string | null;
-  readiness?: string | null;
-  tag?: string | null;
+  source_system?: string[] | null;
+  sensitivity?: string[] | null;
+  readiness?: string[] | null;
+  tag?: string[] | null;
   q?: string | null;
   owner_id?: number | null;
 };

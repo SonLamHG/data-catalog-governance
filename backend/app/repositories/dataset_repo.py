@@ -13,26 +13,26 @@ def get_datasets_paginated(
     *,
     page: int = 1,
     page_size: int = 20,
-    source_system: str | None = None,
-    sensitivity: str | None = None,
-    readiness: str | None = None,
+    source_systems: list[str] | None = None,
+    sensitivities: list[str] | None = None,
+    readiness_levels: list[str] | None = None,
     owner_id: int | None = None,
-    tag: str | None = None,
+    tags: list[str] | None = None,
     q: str | None = None,
 ) -> tuple[list[Dataset], int]:
     # Build filter query on Dataset IDs first (no eager loading)
     filter_query = db.query(Dataset.id)
 
-    if source_system:
-        filter_query = filter_query.filter(Dataset.source_system == source_system)
-    if sensitivity:
-        filter_query = filter_query.filter(Dataset.sensitivity_level == sensitivity)
-    if readiness:
-        filter_query = filter_query.filter(Dataset.readiness_level == readiness)
+    if source_systems:
+        filter_query = filter_query.filter(Dataset.source_system.in_(source_systems))
+    if sensitivities:
+        filter_query = filter_query.filter(Dataset.sensitivity_level.in_(sensitivities))
+    if readiness_levels:
+        filter_query = filter_query.filter(Dataset.readiness_level.in_(readiness_levels))
     if owner_id:
         filter_query = filter_query.filter(Dataset.owner_id == owner_id)
-    if tag:
-        filter_query = filter_query.join(DatasetTag).filter(DatasetTag.tag == tag)
+    if tags:
+        filter_query = filter_query.join(DatasetTag).filter(DatasetTag.tag.in_(tags))
     if q:
         pattern = f"%{q}%"
         filter_query = filter_query.filter(
