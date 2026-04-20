@@ -1,13 +1,33 @@
 #!/bin/bash
-# Install git pre-push hook for AI log submission
+# Install git pre-push hook for AI log pipeline (scan + submit)
 set -e
 
 HOOK_FILE=".git/hooks/pre-push"
 
 cat > "$HOOK_FILE" << 'EOF'
 #!/bin/bash
-# Submit AI logs to grading server before push
-python3 scripts/submit_log.py
+# AI Log pipeline: scan Antigravity sessions → submit to grading server
+# Cross-platform: tries python3 (Linux/Mac), then python, then py (Windows Launcher)
+
+PYTHON=""
+if command -v python3 >/dev/null 2>&1; then
+    PYTHON="python3"
+elif command -v python >/dev/null 2>&1; then
+    PYTHON="python"
+elif command -v py >/dev/null 2>&1; then
+    PYTHON="py"
+else
+    echo "[ai-log] Python not found — skipping log pipeline." >&2
+    exit 0
+fi
+
+# Step 1: Scan Antigravity conversation history and append new entries to session.jsonl
+echo "[ai-log] Scanning Antigravity sessions..." >&2
+$PYTHON scripts/log_antigravity.py --auto
+
+# Step 2: Submit all entries in session.jsonl to the grading server
+$PYTHON scripts/submit_log.py
+
 exit 0  # Never block push
 EOF
 
