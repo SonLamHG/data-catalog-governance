@@ -79,3 +79,52 @@ See each file for the format and examples.
 Prompts and tool calls are **automatically logged** when you use any supported AI tool (Claude Code, Cursor, Codex, Gemini, Copilot). No manual steps needed after running `setup_hooks.sh`.
 
 See [AGENTS.md](./AGENTS.md) for details.
+
+## Metadata Generation Service
+
+Project now includes a metadata generation service aligned with:
+
+- ISO/IEC 11179 (Metadata Registries)
+- ISO 15836 (Dublin Core)
+- DCAT-3 (Data Catalog Vocabulary)
+
+Main module:
+
+- `src/metadata_service.py`
+
+Demo script:
+
+```bash
+python scripts/demo_metadata_generation.py
+```
+
+The service supports:
+
+- Multi-source ingestion (API payload, JSON, CSV text)
+- Automatic schema/data element extraction
+- Heuristic completion for missing metadata
+- Optional LLM enrichment for richer descriptions and semantic tags
+- DCAT dataset/distribution export for data catalog integration
+
+### Mixing 3 Standards Effectively
+
+The implementation follows a layered model for AI-ready catalogs:
+
+- Structure: DCAT-3 model (`dcat` block in output)
+- Vocabulary: Dublin Core Terms (`dct:*` properties inside DCAT)
+- Governance: ISO/IEC 11179 metadata registry (`metadata_registry` block)
+
+How this is implemented:
+
+- Every dataset field becomes an ISO/IEC 11179 element (`iso_11179_elements`)
+- Elements are registered into a registry projection (`metadata_registry`)
+- DCAT output embeds registry links through `mdr:dataElementBindings`
+
+Redundancy control (thin payload):
+
+- `metadata_registry.canonical_registry_items` stores canonical element definitions
+- `metadata_registry.data_element_bindings` stores only `{column_name, registry_item_id}`
+- `dcat.mdr:dataElementBindings` also stores only lightweight bindings
+
+This ensures columns with equivalent business meaning (for example `user_id` variants)
+can be canonically mapped and governed across multiple datasets.

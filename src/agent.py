@@ -4,7 +4,7 @@ Receives user input, calls tools as needed, and returns results.
 """
 
 import logging
-from .config import ANTHROPIC_API_KEY, OPENAI_API_KEY, DEFAULT_MODEL, LOG_LEVEL
+from .config import ANTHROPIC_API_KEY, OPENAI_API_KEY, DEFAULT_MODEL, LOG_LEVEL, BASE_URL
 from .tools import get_tool_schemas, execute_tool
 
 logging.basicConfig(level=LOG_LEVEL, format="%(asctime)s [%(levelname)s] %(message)s")
@@ -25,12 +25,12 @@ def create_agent():
         if not OPENAI_API_KEY:
             raise ValueError("OPENAI_API_KEY is not configured. Check your .env file")
         from openai import OpenAI
-        return OpenAI(api_key=OPENAI_API_KEY)
+        return OpenAI(api_key=OPENAI_API_KEY, base_url=BASE_URL)
     else:
         if not ANTHROPIC_API_KEY:
             raise ValueError("ANTHROPIC_API_KEY is not configured. Check your .env file")
         from anthropic import Anthropic
-        return Anthropic(api_key=ANTHROPIC_API_KEY)
+        return Anthropic(api_key=ANTHROPIC_API_KEY, base_url=BASE_URL)
 
 
 def _run_anthropic(client, user_input: str, max_turns: int) -> str:
