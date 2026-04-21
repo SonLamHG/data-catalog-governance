@@ -653,10 +653,10 @@ Nếu muốn làm sản phẩm nổi bật mà vẫn khả thi, nên ưu tiên:
 - AI metadata generation
 - sensitivity classification with explanations
 - AI-readiness scoring
+
+### Tier 2: Rất nên có nếu tiến độ tốt
+
 - semantic search cho catalog
-
-### Tier 2: Rất nên có
-
 - AI Q&A grounded trên catalog
 - duplicate / similar dataset detection
 - lineage suggestion

@@ -1,0 +1,85 @@
+dataset_name,column_name,data_type,nullable,description
+oms_orders,order_id,integer,false,Primary key - unique order identifier
+oms_orders,customer_id,integer,false,FK to customer placing the order
+oms_orders,order_date,timestamp,false,Timestamp when order was placed
+oms_orders,status,varchar(50),false,Order status: pending/confirmed/shipped/delivered/cancelled
+oms_orders,total_amount,decimal(12 2),false,Total order value including tax
+oms_orders,currency,varchar(3),false,ISO 4217 currency code
+oms_orders,shipping_address,text,true,Full shipping address as free text
+oms_orders,created_at,timestamp,false,Record creation timestamp
+oms_order_items,item_id,integer,false,Primary key - unique line item identifier
+oms_order_items,order_id,integer,false,FK to parent order
+oms_order_items,sku,varchar(50),false,Product SKU code
+oms_order_items,product_name,varchar(255),false,Product display name at time of purchase
+oms_order_items,quantity,integer,false,Quantity ordered
+oms_order_items,unit_price,decimal(10 2),false,Unit price at time of purchase
+oms_order_items,discount_amount,decimal(10 2),true,Discount applied to this line item
+oms_payments,payment_id,integer,false,Primary key - unique payment identifier
+oms_payments,order_id,integer,false,FK to associated order
+oms_payments,payment_method,varchar(50),false,Payment method: credit_card/bank_transfer/ewallet/cod
+oms_payments,card_last4,varchar(4),true,Last 4 digits of card number if credit card payment
+oms_payments,amount,decimal(12 2),false,Payment amount
+oms_payments,gateway,varchar(50),false,Payment gateway provider name
+oms_payments,status,varchar(30),false,Payment status: pending/completed/failed/refunded
+oms_payments,paid_at,timestamp,true,Timestamp when payment was confirmed
+oms_refunds,refund_id,integer,false,Primary key - unique refund identifier
+oms_refunds,order_id,integer,false,FK to original order
+oms_refunds,reason_code,varchar(50),false,Refund reason: defective/wrong_item/customer_request/fraud
+oms_refunds,amount,decimal(12 2),false,Refund amount
+oms_refunds,status,varchar(30),false,Refund status: requested/approved/processed/rejected
+oms_refunds,approved_by,varchar(100),true,Staff member who approved the refund
+oms_refunds,processed_at,timestamp,true,Timestamp when refund was processed
+oms_shipping,shipment_id,integer,false,Primary key - unique shipment identifier
+oms_shipping,order_id,integer,false,FK to associated order
+oms_shipping,carrier,varchar(50),false,Shipping carrier name
+oms_shipping,tracking_number,varchar(100),true,Carrier tracking number
+oms_shipping,shipped_at,timestamp,true,Timestamp when shipment left warehouse
+oms_shipping,delivered_at,timestamp,true,Timestamp when shipment was delivered
+oms_shipping,recipient_phone,varchar(20),true,Recipient phone number for delivery
+crm_customers,customer_id,integer,false,Primary key - unique customer identifier
+crm_customers,email,varchar(255),false,Customer email address
+crm_customers,phone,varchar(20),true,Customer phone number
+crm_customers,full_name,varchar(255),false,Customer full name
+crm_customers,date_of_birth,date,true,Customer date of birth
+crm_customers,address,text,true,Customer home address
+crm_customers,registered_at,timestamp,false,Account registration timestamp
+crm_customers,loyalty_tier,varchar(30),true,Loyalty program tier: bronze/silver/gold/platinum
+crm_interactions,interaction_id,integer,false,Primary key - unique interaction identifier
+crm_interactions,customer_id,integer,false,FK to customer
+crm_interactions,channel,varchar(30),false,Channel: phone/email/chat/social/in_store
+crm_interactions,interaction_type,varchar(50),false,Type: inquiry/complaint/feedback/purchase/return
+crm_interactions,summary,text,true,Free text summary of the interaction
+crm_interactions,agent_id,varchar(50),true,Support agent identifier
+crm_interactions,created_at,timestamp,false,Interaction timestamp
+crm_segments,customer_id,integer,false,FK to customer
+crm_segments,segment_name,varchar(100),false,Segment label eg high_value/at_risk/new_customer/dormant
+crm_segments,score,decimal(5 2),true,Segment membership score
+crm_segments,assigned_at,timestamp,false,When customer was assigned to this segment
+crm_segments,expires_at,timestamp,true,When this segment assignment expires
+crm_campaigns,campaign_id,integer,false,Primary key - unique campaign identifier
+crm_campaigns,campaign_name,varchar(255),false,Campaign display name
+crm_campaigns,channel,varchar(50),false,Campaign channel: email/sms/push/social/display
+crm_campaigns,start_date,date,false,Campaign start date
+crm_campaigns,end_date,date,true,Campaign end date
+crm_campaigns,total_sent,integer,true,Total messages sent
+crm_campaigns,total_opened,integer,true,Total opens or impressions
+crm_campaigns,total_converted,integer,true,Total conversions attributed
+crm_campaigns,budget_spent,decimal(12 2),true,Total budget spent on campaign
+inv_stock_levels,sku,varchar(50),false,Product SKU code
+inv_stock_levels,warehouse_id,integer,false,FK to warehouse
+inv_stock_levels,quantity_on_hand,integer,false,Current available quantity
+inv_stock_levels,quantity_reserved,integer,false,Quantity reserved for pending orders
+inv_stock_levels,reorder_point,integer,true,Minimum quantity before reorder trigger
+inv_stock_levels,last_counted_at,timestamp,true,Last physical count timestamp
+inv_warehouses,warehouse_id,integer,false,Primary key - unique warehouse identifier
+inv_warehouses,warehouse_name,varchar(100),false,Warehouse display name
+inv_warehouses,city,varchar(100),false,City where warehouse is located
+inv_warehouses,capacity_sqm,integer,true,Total warehouse capacity in square meters
+inv_warehouses,is_active,boolean,false,Whether warehouse is currently operational
+inv_stock_movements,movement_id,integer,false,Primary key - unique movement identifier
+inv_stock_movements,sku,varchar(50),false,Product SKU code
+inv_stock_movements,warehouse_id,integer,false,FK to warehouse
+inv_stock_movements,movement_type,varchar(30),false,Type: inbound/outbound/transfer/adjustment
+inv_stock_movements,quantity,integer,false,Quantity moved (positive for in negative for out)
+inv_stock_movements,reference_id,varchar(100),true,Reference to source document eg PO number or order ID
+inv_stock_movements,moved_at,timestamp,false,Timestamp of the movement
