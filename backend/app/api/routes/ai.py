@@ -57,7 +57,8 @@ def classify_dataset(
         db.refresh(classification)
         return classification
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
+        code = 404 if "not found" in str(exc).lower() else 400
+        raise HTTPException(status_code=code, detail=str(exc))
     except Exception as exc:
         db.rollback()
         log.error("Classification failed for dataset %d: %s", dataset_id, exc)

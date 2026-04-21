@@ -11,6 +11,7 @@ import pytest
 from app.services.classification_service import (
     CONFIDENCE_REVIEW_THRESHOLD,
     _build_user_prompt,
+    _llm_classify,
     _make_rules_only_result,
     _merge_results,
     _run_rules_precheck,
@@ -158,6 +159,33 @@ class TestRunRulesPrecheck:
         assert label == "public"
         assert signals == []
 
+    def test_restricted_ssn(self):
+        ds = make_dataset()
+        cols = [make_column("ssn")]
+        label, _, _ = _run_rules_precheck(ds, cols)
+        assert label == "restricted"
+
+    def test_restricted_account_number(self):
+        ds = make_dataset()
+        cols = [make_column("account_number")]
+        label, _, _ = _run_rules_precheck(ds, cols)
+        assert label == "restricted"
+
+    def test_internal_hris_source_system(self):
+        ds = make_dataset(source_system="HRIS")
+        cols = [make_column("employee_id"), make_column("department")]
+        label, confidence, signals = _run_rules_precheck(ds, cols)
+        assert label == "internal"
+        assert confidence == 0.65
+        assert any("HRIS" in s for s in signals)
+
+    def test_non_internal_source_stays_public(self):
+        ds = make_dataset(source_system="ANALYTICS")
+        cols = [make_column("total_views"), make_column("click_count")]
+        label, _, signals = _run_rules_precheck(ds, cols)
+        assert label == "public"
+        assert signals == []
+
 
 # ---------------------------------------------------------------------------
 # _merge_results
@@ -293,6 +321,43 @@ class TestBuildUserPrompt:
         ds.source_system = None
         prompt = _build_user_prompt(ds, [])
         assert "Không rõ" in prompt
+
+
+# ---------------------------------------------------------------------------
+# _llm_classify
+# ---------------------------------------------------------------------------
+
+
+class TestLlmClassify:
+    def test_returns_none_when_no_api_key(self):
+        ds = make_dataset()
+        with patch("app.core.config.settings") as mock_settings:
+            mock_settings.OPENAI_API_KEY = ""
+            result = _llm_classify(ds, [])
+        assert result is None
+
+    def test_returns_llm_result_when_api_key_present(self):
+        ds = make_dataset()
+        cols = [make_column("email")]
+        llm_response = {
+            "label": "confidential",
+            "confidence": 0.90,
+            "explanation": "Has email column",
+            "evidence": ["email found"],
+        }
+        with patch("app.core.config.settings") as mock_settings, \
+             patch("app.ai.clients.openai_client.call_structured", return_value=llm_response):
+            mock_settings.OPENAI_API_KEY = "sk-test"
+            result = _llm_classify(ds, cols)
+        assert result == llm_response
+
+    def test_propagates_exception_from_call_structured(self):
+        ds = make_dataset()
+        with patch("app.core.config.settings") as mock_settings, \
+             patch("app.ai.clients.openai_client.call_structured", side_effect=ValueError("parse error")):
+            mock_settings.OPENAI_API_KEY = "sk-test"
+            with pytest.raises(ValueError, match="parse error"):
+                _llm_classify(ds, [])
 
 
 # ---------------------------------------------------------------------------
@@ -444,6 +509,32 @@ class TestClassifySensitivity:
         assert added.label == "confidential"  # rules floor enforced
         assert added.confidence <= 0.75
 
+    def test_evidence_json_stored_in_record(self, mock_db):
+        ds = make_dataset(source_system="WAREHOUSE")
+        ds.columns = [make_column("email")]
+        self._setup_db(ds, mock_db)
+
+        with patch("app.core.config.settings") as mock_settings:
+            mock_settings.OPENAI_API_KEY = ""
+            classify_sensitivity(mock_db, dataset_id=1)
+
+        added = mock_db.add.call_args[0][0]
+        assert isinstance(added.evidence_json, list)
+        assert len(added.evidence_json) > 0
+
+    def test_explanation_stored_in_record(self, mock_db):
+        ds = make_dataset(source_system="WAREHOUSE")
+        ds.columns = [make_column("email")]
+        self._setup_db(ds, mock_db)
+
+        with patch("app.core.config.settings") as mock_settings:
+            mock_settings.OPENAI_API_KEY = ""
+            classify_sensitivity(mock_db, dataset_id=1)
+
+        added = mock_db.add.call_args[0][0]
+        assert isinstance(added.explanation, str)
+        assert len(added.explanation) > 0
+
 
 # ---------------------------------------------------------------------------
 # review_classification
@@ -491,3 +582,24 @@ class TestReviewClassification:
         review_classification(mock_db, classification.id, "rejected", reviewer_id=1)
 
         mock_db.flush.assert_called_once()
+
+    def test_dataset_sensitivity_level_updated_on_override(self, mock_db):
+        classification = _make_classification(label="internal", dataset_id=1)
+        dataset = make_dataset(id=1, sensitivity_level="internal")
+
+        def db_get(model, pk):
+            from app.models.sensitivity import SensitivityClassification
+            from app.models.dataset import Dataset
+            if model is SensitivityClassification:
+                return classification
+            if model is Dataset:
+                return dataset
+            return None
+
+        mock_db.get.side_effect = db_get
+
+        review_classification(
+            mock_db, classification.id, "approved", reviewer_id=3, override_label="confidential"
+        )
+
+        assert dataset.sensitivity_level == "confidential"
