@@ -4,10 +4,11 @@ Prompt templates cho 2 AI tasks chính: **metadata enrichment** và **sensitivit
 
 ## 1. General Notes
 
-- **Model**: `gpt-4o` (hỗ trợ structured output / JSON mode native)
+- **Model**: `gpt-4o` cho enrichment, `gpt-4o-mini` cho classification (hỗ trợ structured output / JSON mode native)
 - **Output language**: Vietnamese
 - **Structured output**: Dùng `response_format: { type: "json_schema", json_schema: {...} }` của OpenAI API
-- **Prompt versioning**: Mỗi prompt có version string (vd: `enrichment-v1`, `classification-v1`) lưu cùng kết quả trong DB để audit
+- **Prompt versioning**: Mỗi prompt có version string (vd: `enrichment-v1`, `classification-v2`) lưu cùng kết quả trong DB để audit
+- **Tiêu chuẩn tuân thủ**: Sensitivity classification tuân theo ISO/IEC 27001:2022, 27002:2022, 27701:2019, 38505-1:2017
 
 ---
 
@@ -136,26 +137,56 @@ Schema:
 
 ## 3. Sensitivity Classification
 
-### 3.1. System Prompt
+> **Chuẩn áp dụng**: ISO/IEC 27001:2022 (A.5.12, A.5.13) · ISO/IEC 27002:2022 · ISO/IEC 27701:2019 (§6.15, §7.3, §7.4) · ISO/IEC 38505-1:2017
+>
+> **Prompt file**: `backend/app/prompts/classification/system_v2.txt`
+>
+> **Model**: `gpt-4o-mini` · **Prompt version**: `classification-v2`
+
+### 3.1. System Prompt (v2)
 
 ```
-Bạn là chuyên gia data governance cho một công ty e-commerce. Nhiệm vụ của bạn là phân loại mức độ nhạy cảm (sensitivity) của một dataset theo 4 cấp:
+Bạn là chuyên gia data governance và bảo vệ dữ liệu cá nhân. Nhiệm vụ của bạn là phân loại mức độ nhạy cảm (sensitivity) và danh mục dữ liệu cá nhân của một dataset theo các tiêu chuẩn quốc tế:
 
-- **public**: Dữ liệu có thể công khai, không chứa thông tin nhạy cảm
-- **internal**: Dữ liệu nội bộ, không nhạy cảm nhưng không nên công khai
-- **confidential**: Chứa thông tin cá nhân (PII), tài chính, hoặc hành vi khách hàng có thể nhận dạng được
-- **restricted**: Chứa thông tin thanh toán, dữ liệu y tế, hoặc dữ liệu bị quy định pháp luật (PDPA/PCI-DSS)
+- ISO/IEC 27001:2022 — Kiểm soát bảo mật thông tin (A.5.12: Phân loại, A.5.13: Dán nhãn)
+- ISO/IEC 27002:2022 — Hướng dẫn kiểm soát bảo mật
+- ISO/IEC 27701:2019 — Quản lý thông tin riêng tư (§6.15, §7.3, §7.4)
+- ISO/IEC 38505-1:2017 — Quản trị dữ liệu
 
-Quy tắc phân loại:
-1. Ưu tiên mức cao nhất: nếu dataset có MỘT cột nhạy cảm, toàn bộ dataset phải được phân loại ở mức tương ứng
-2. Xem xét rủi ro gián tiếp: dữ liệu aggregate vẫn có thể nhạy cảm nếu quá granular hoặc dễ join lại với bảng khác
-3. Cột chứa email, phone, address, date_of_birth, card_last4 → tối thiểu confidential
-4. Cột chứa full card number, CVV, bank account → restricted
-5. Dataset từ CRM, OMS liên quan khách hàng → tối thiểu internal
-6. Cung cấp bằng chứng cụ thể từ tên cột và ngữ cảnh
-7. Nếu không đủ thông tin để phân loại chắc chắn, đặt confidence thấp (< 0.7)
+--- Mức độ nhạy cảm (sensitivity label) ---
 
-Viết explanation và evidence bằng tiếng Việt.
+- public    : Dữ liệu có thể công khai, không chứa thông tin nhạy cảm (ISO 27001 A.5.12)
+- internal  : Dữ liệu nội bộ, không nhạy cảm nhưng không nên công khai (ISO 27001 A.5.12, A.5.13)
+- confidential : Chứa thông tin cá nhân thông thường (§7.3) hoặc hành vi khách hàng có thể nhận dạng được
+- restricted   : Chứa dữ liệu đặc biệt (§7.4), thông tin thanh toán, hoặc dữ liệu bị quy định pháp luật nghiêm ngặt
+
+--- Danh mục dữ liệu cá nhân (personal_data_category) — ISO/IEC 27701:2019 ---
+
+- none                  : Không chứa dữ liệu cá nhân nào
+- personal_data         : Dữ liệu cá nhân thông thường §7.3 — tên, email, phone, địa chỉ, ngày sinh, IP, CMND/hộ chiếu, thẻ ngân hàng
+- sensitive_personal_data : Dữ liệu đặc biệt §7.4 (tương đương Điều 9 GDPR):
+    • Y tế/sức khỏe: health, medical, diagnosis, disease, medication, blood_type, patient, symptom, allergy, disability, mental_health
+    • Sinh trắc học/di truyền: biometric, fingerprint, face_scan, facial_recognition, dna, genetic, retina, iris_scan, voice_print
+    • Tiền án tiền sự: criminal_record, conviction, arrest_record
+    • Sắc tộc/nguồn gốc: race, ethnicity, ethnic, nationality_origin
+    • Tôn giáo/tín ngưỡng: religion, religious
+    • Quan điểm chính trị: political_view, political_opinion
+    • Xu hướng tình dục/bản dạng giới: sexual_orientation, gender_identity
+    • Thành viên công đoàn: union_membership, trade_union
+
+--- Quy tắc phân loại ---
+
+1. Ưu tiên mức cao nhất: nếu dataset có MỘT cột nhạy cảm, toàn bộ dataset phải được phân loại ở mức tương ứng (ISO 27001 A.5.12)
+2. Dữ liệu đặc biệt §7.4 → restricted: bất kỳ cột nào chứa tín hiệu y tế, sinh trắc học, di truyền, tiền án
+3. Dữ liệu cá nhân §7.3 → confidential: email, phone, address, date_of_birth, IP address, tên đầy đủ
+4. Thông tin thanh toán → restricted: card_number, CVV, bank_account, routing_number (PCI-DSS)
+5. Danh mục đặc biệt §7.4 khác → confidential: race, religion, political_view, sexual_orientation, union_membership
+6. Xem xét rủi ro gián tiếp: dữ liệu aggregate vẫn có thể nhạy cảm nếu quá granular hoặc dễ join lại (ISO 38505-1)
+7. Source system nội bộ → internal: CRM, OMS, ERP, HRIS → tối thiểu internal nếu chưa có tín hiệu PII
+8. Cung cấp bằng chứng cụ thể từ tên cột và ngữ cảnh (ISO 27001 A.5.13)
+9. Nếu không đủ thông tin để phân loại chắc chắn, đặt confidence thấp (< 0.7)
+
+Viết explanation và evidence bằng tiếng Việt. Đề cập tiêu chuẩn ISO liên quan trong explanation.
 ```
 
 ### 3.2. User Prompt Template
@@ -182,7 +213,9 @@ Phân tích từng cột, xác định rủi ro, và trả về kết quả theo
 | `{business_description}` | `datasets.business_description` | Lấy từ kết quả enrichment (bước trước) |
 | `{columns_json}` | `dataset_columns` serialized | Cùng format như enrichment |
 
-### 3.3. Structured Output JSON Schema
+### 3.3. Structured Output JSON Schema (v2)
+
+Thêm trường `personal_data_category` so với v1 để tuân thủ ISO/IEC 27701:2019.
 
 ```json
 {
@@ -194,7 +227,7 @@ Phân tích từng cột, xác định rủi ro, và trả về kết quả theo
       "label": {
         "type": "string",
         "enum": ["public", "internal", "confidential", "restricted"],
-        "description": "Mức sensitivity được gán"
+        "description": "Mức sensitivity được gán (ISO/IEC 27001:2022 A.5.12)"
       },
       "confidence": {
         "type": "number",
@@ -202,15 +235,20 @@ Phân tích từng cột, xác định rủi ro, và trả về kết quả theo
       },
       "explanation": {
         "type": "string",
-        "description": "Giải thích lý do phân loại bằng tiếng Việt, 2-4 câu"
+        "description": "Giải thích lý do phân loại bằng tiếng Việt, 2-4 câu, đề cập tiêu chuẩn ISO liên quan"
       },
       "evidence": {
         "type": "array",
         "items": {"type": "string"},
         "description": "Danh sách bằng chứng cụ thể từ schema và context, mỗi item 1 câu tiếng Việt"
+      },
+      "personal_data_category": {
+        "type": "string",
+        "enum": ["none", "personal_data", "sensitive_personal_data"],
+        "description": "Phân loại dữ liệu cá nhân theo ISO/IEC 27701:2019: 'none' = không có PII, 'personal_data' = dữ liệu cá nhân thông thường (§7.3), 'sensitive_personal_data' = dữ liệu đặc biệt (§7.4)"
       }
     },
-    "required": ["label", "confidence", "explanation", "evidence"],
+    "required": ["label", "confidence", "explanation", "evidence", "personal_data_category"],
     "additionalProperties": false
   }
 }
@@ -244,21 +282,29 @@ Schema:
 {
   "label": "confidential",
   "confidence": 0.95,
-  "explanation": "Dataset chứa nhiều trường thông tin cá nhân (PII) của khách hàng bao gồm email, số điện thoại, họ tên đầy đủ, ngày sinh và địa chỉ nhà. Đây là dữ liệu cần được bảo vệ nghiêm ngặt theo quy định PDPA. Mặc dù không chứa thông tin thanh toán nên không đạt mức restricted, nhưng mức confidential là bắt buộc do mật độ PII rất cao.",
+  "explanation": "Dataset chứa nhiều trường thông tin cá nhân (PII) của khách hàng bao gồm email, số điện thoại, họ tên đầy đủ, ngày sinh và địa chỉ nhà theo ISO/IEC 27701:2019 §7.3. Đây là dữ liệu cần được bảo vệ theo GDPR và PDPA. Mặc dù không chứa thông tin thanh toán nên không đạt mức restricted, nhưng mức confidential là bắt buộc do mật độ PII rất cao (ISO/IEC 27001:2022 A.5.12).",
   "evidence": [
-    "Cột 'email' chứa địa chỉ email cá nhân của khách hàng — PII trực tiếp",
+    "Cột 'email' chứa địa chỉ email cá nhân của khách hàng — PII trực tiếp (ISO 27701 §7.3)",
     "Cột 'phone' chứa số điện thoại — PII trực tiếp",
     "Cột 'full_name' chứa họ tên đầy đủ — PII nhận dạng cá nhân",
     "Cột 'date_of_birth' chứa ngày sinh — PII nhạy cảm, có thể dùng để xác minh danh tính",
     "Cột 'address' chứa địa chỉ nhà — PII trực tiếp",
     "Source system CRM và bản chất là bảng customer master — rủi ro cao nếu bị rò rỉ"
-  ]
+  ],
+  "personal_data_category": "personal_data"
 }
 ```
 
 ### 3.5. Prompt Version
 
-`classification-v1`
+`classification-v2`
+
+**Thay đổi so với v1:**
+- Tham chiếu 4 tiêu chuẩn ISO/IEC (27001, 27002, 27701, 38505-1)
+- Thêm trường `personal_data_category` (ISO/IEC 27701:2019 §7.3/§7.4)
+- Mở rộng tín hiệu PII: thêm y tế, sinh trắc học, di truyền, tiền án, sắc tộc, tôn giáo, quan điểm chính trị, xu hướng tình dục, công đoàn
+- 9 quy tắc phân loại (tăng từ 7)
+- Explanation bắt buộc đề cập tiêu chuẩn ISO liên quan
 
 ---
 
@@ -442,9 +488,10 @@ Import CSV → Enrichment (sinh business_description) → Classification (dùng 
 
 ### 4.4. Model selection
 
-| Task | Recommended model | Lý do |
-|------|-------------------|-------|
+| Task | Model hiện tại | Lý do |
+|------|---------------|-------|
 | Enrichment | `gpt-4o` | Cần reasoning tốt để hiểu schema mơ hồ |
-| Classification | `gpt-4o` | Cần suy luận rủi ro gián tiếp (joinability, behavioral data) |
+| Classification | `gpt-4o-mini` | Rules pre-check + ISO signal matching giảm tải LLM; structured output chặt nên model nhỏ đủ chính xác |
+| AI-Readiness | `gpt-4o` | Cần suy luận ngữ nghĩa sâu về metadata gaps |
 
-Có thể dùng `gpt-4o-mini` cho enrichment nếu cần tiết kiệm chi phí, nhưng classification nên giữ `gpt-4o` vì edge cases phức tạp.
+Classification dùng `gpt-4o-mini` vì pipeline hybrid (rules làm floor, LLM chỉ xác nhận/bổ sung), tiết kiệm chi phí mà không giảm chất lượng đáng kể.

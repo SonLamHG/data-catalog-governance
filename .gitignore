@@ -1,5 +1,10 @@
 # Environment
 .env
+.env.local
+.env.production
+.env.*.local
+!.env.example
+!.env.production.example
 
 # Python
 __pycache__/
