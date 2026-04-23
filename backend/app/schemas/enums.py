@@ -23,6 +23,12 @@ class ReviewStatus(str, Enum):
     rejected = "rejected"
 
 
+class PersonalDataCategory(str, Enum):
+    none = "none"
+    personal_data = "personal_data"                     # ISO/IEC 27701:2019 §7.3 — standard PII
+    sensitive_personal_data = "sensitive_personal_data"  # ISO/IEC 27701:2019 §7.4 — special categories
+
+
 class DatasetStatus(str, Enum):
     draft = "draft"
     active = "active"

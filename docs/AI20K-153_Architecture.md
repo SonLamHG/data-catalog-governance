@@ -368,9 +368,11 @@ Owner là team/department (vd: "commerce-ops"), không cần login account. Tác
 
 | Bảng | Trường |
 |------|--------|
-| `sensitivity_classifications` | id, dataset_id, label, confidence, explanation, evidence_json, model_version, prompt_version, review_status, reviewed_by, classified_at |
+| `sensitivity_classifications` | id, dataset_id, label, confidence, explanation, evidence_json, **personal_data_category**, **iso_controls**, **applicable_regulations**, **handling_instructions**, model_version, prompt_version, review_status, reviewed_by, classified_at |
 | `readiness_assessments` | id, dataset_id, overall_score, current_level, confidence, blocking_gaps_json, recommended_actions_json, model_version, prompt_version, review_status, reviewed_by, assessed_at |
 | `readiness_dimension_scores` | id, readiness_assessment_id, dimension_name, score, explanation |
+
+> Các trường **in đậm** thêm vào migration `b3f7a92e1d05` (ISO/IEC compliance). Tất cả nullable để tương thích ngược với records cũ.
 
 **Governance:**
 
@@ -398,7 +400,7 @@ Chia migration theo lớp, không nhồi hết vào một migration lớn:
 
 - `owners` tách riêng khỏi `users` — owner là team/department, không cần account. `datasets.owner_id` FK → `owners.id`
 - `lineage_edges.source_dataset_id` là **nullable** — khi source là external system chưa trong catalog, dùng `source_system` + `source_reference` (string) để mô tả nguồn gốc
-- `sensitivity_classifications` lưu cả kết quả, confidence, model version, explanation, classified_at — để audit và version được
+- `sensitivity_classifications` lưu cả kết quả, confidence, model version, explanation, classified_at — để audit và version được. Từ migration `b3f7a92e1d05` bổ sung thêm `personal_data_category` (ISO/IEC 27701:2019), `iso_controls`, `applicable_regulations`, `handling_instructions` (ISO/IEC 27002:2022 A.5.13) để tuân thủ tiêu chuẩn quốc tế
 - `readiness_assessments` lưu overall_score, current_level, dimension_scores, blocking_gaps, recommended_actions, model_version, prompt_version
 - Không embed toàn bộ schema JSON nếu còn muốn search và validate
 - ER diagram chi tiết xem [ER_Diagram.md](AI20K-153_ER_Diagram.md)
@@ -417,21 +419,29 @@ Chia migration theo lớp, không nhồi hết vào một migration lớn:
 ### 7.2. Hybrid rules + AI pipeline
 
 ```
-① Rules pre-check (phát hiện PII/payment signals cứng)
+① Rules pre-check — ISO/IEC 27001:2022 A.5.12 + 27701:2019 §7.3/§7.4
+    Phát hiện PII/payment/health/biometric signals cứng
+    Xác định personal_data_category (none | personal_data | sensitive_personal_data)
     ↓
 ② Build prompt payload (chỉ gửi context cần thiết)
     ↓
-③ Call LLM (structured output)
+③ Call LLM (structured output — classification-v2)
+    Model: gpt-4o-mini
     ↓
 ④ Parse + validate output bằng Pydantic schema
     ↓
 ⑤ Merge rules + model output
+    Label: LLM không được downgrade dưới rules floor
+    personal_data_category: lấy mức nhạy cảm hơn giữa rules và LLM
     ↓
-⑥ Gắn confidence score
+⑥ Tính ISO compliance fields (deterministic)
+    iso_controls        ← _get_iso_controls(label, pdc)
+    applicable_regs     ← _get_applicable_regulations(label, pdc)
+    handling_instr      ← _get_handling_instructions(label)   [ISO 27002 A.5.13]
     ↓
-⑦ Nếu confidence thấp → đẩy manual review
+⑦ Gắn confidence score → nếu < 0.7 → đẩy manual review
     ↓
-⑧ Persist final result
+⑧ Persist final result (audit trail — không overwrite)
 ```
 
 ### 7.3. Ingestion and enrichment flow
@@ -487,15 +497,24 @@ flowchart TD
     J --> N[Expose result to UI and internal API]
 ```
 
-**Rule-based signals:**
-- Cột chứa `email`, `phone`, `address`, `dob`
-- Cột chứa `card`, `payment`, `token`
-- Nguồn từ `CRM`, `OMS`, `Finance`
+**Rule-based signals (ISO/IEC 27001:2022 A.5.12 + ISO/IEC 27701:2019):**
+
+| Mức | Nhóm tín hiệu | Ví dụ token |
+|-----|--------------|-------------|
+| `restricted` | Thanh toán / tài chính (PCI-DSS) | `card_number`, `cvv`, `bank_account`, `routing_number` |
+| `restricted` | Định danh chính phủ | `ssn`, `national_id`, `passport`, `tax_id` |
+| `restricted` | Y tế / sức khỏe (ISO 27701 §7.4) | `health`, `medical`, `diagnosis`, `patient`, `medication`, `mental_health` |
+| `restricted` | Sinh trắc học / di truyền (ISO 27701 §7.4) | `biometric`, `fingerprint`, `dna`, `genetic`, `face_scan` |
+| `restricted` | Tiền án tiền sự (ISO 27701 §7.4) | `criminal_record`, `conviction`, `arrest_record` |
+| `confidential` | PII thông thường (ISO 27701 §7.3) | `email`, `phone`, `address`, `date_of_birth`, `full_name`, `ip_address` |
+| `confidential` | Danh mục đặc biệt — nhân khẩu học (ISO 27701 §7.4) | `race`, `ethnicity`, `religion`, `sexual_orientation`, `political_view`, `trade_union` |
+| `internal` | Source system nội bộ | `CRM`, `OMS`, `ERP`, `HRIS` |
 
 **AI-based signals:**
 - Hiểu semantic meaning của tên cột mơ hồ
 - Phân biệt dataset aggregate với raw user-level
 - Phát hiện rủi ro từ ngữ cảnh business
+- Xác định `personal_data_category` theo ISO/IEC 27701:2019 §7.3/§7.4
 
 ### 7.5. AI-readiness assessment flow
 
