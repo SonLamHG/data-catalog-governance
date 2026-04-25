@@ -37,6 +37,9 @@ import { ReadinessBar } from "@/components/app/readiness-bar";
 import { SensitivityReviewDialog } from "@/components/app/sensitivity-review-dialog";
 import { ReadinessReviewDialog } from "@/components/app/readiness-review-dialog";
 import { DatasetEditDialog } from "@/components/app/dataset-edit-dialog";
+import { LineageGraph } from "@/components/app/lineage-graph";
+import { LineageImpactView } from "@/components/app/lineage-impact-view";
+import { LineageList } from "@/components/app/lineage-list";
 import { useAuth } from "@/lib/auth";
 
 export default function DatasetDetailPage({
@@ -49,6 +52,7 @@ export default function DatasetDetailPage({
   const { hasRole } = useAuth();
   const canWrite = hasRole("admin", "data_steward");
   const [reassessing, setReassessing] = useState(false);
+  const [lineageView, setLineageView] = useState<"graph" | "list" | "impact">("graph");
 
   const query = useQuery({
     queryKey: ["dataset", datasetId],
@@ -460,72 +464,58 @@ export default function DatasetDetailPage({
         </TabsContent>
 
         <TabsContent value="lineage" className="pt-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm">
-                  Đầu vào ({ds.lineage_incoming.length})
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                {ds.lineage_incoming.length === 0 ? (
-                  <div className="text-sm text-slate-500">—</div>
-                ) : (
-                  <ul className="space-y-2 text-sm">
-                    {ds.lineage_incoming.map((e) => (
-                      <li
-                        key={e.id}
-                        className="flex items-center gap-2 p-2 rounded border border-slate-200"
-                      >
-                        <Badge variant="outline" className="font-normal">
-                          {e.source_system ?? "external"}
-                        </Badge>
-                        <span className="text-slate-400">→</span>
-                        <span>
-                          {e.source_dataset_name ?? e.source_reference ?? "—"}
-                        </span>
-                        <Badge
-                          variant="secondary"
-                          className="ml-auto font-normal text-[10px]"
-                        >
-                          {e.edge_type}
-                        </Badge>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm">
-                  Đầu ra ({ds.lineage_outgoing.length})
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                {ds.lineage_outgoing.length === 0 ? (
-                  <div className="text-sm text-slate-500">—</div>
-                ) : (
-                  <ul className="space-y-2 text-sm">
-                    {ds.lineage_outgoing.map((e) => (
-                      <li
-                        key={e.id}
-                        className="flex items-center gap-2 p-2 rounded border border-slate-200"
-                      >
-                        <span>{e.target_dataset_name ?? "—"}</span>
-                        <Badge
-                          variant="secondary"
-                          className="ml-auto font-normal text-[10px]"
-                        >
-                          {e.edge_type}
-                        </Badge>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </CardContent>
-            </Card>
+          <div className="mb-3 flex items-center justify-between">
+            <div className="text-xs text-slate-500">
+              {ds.lineage_incoming.length} đầu vào · {ds.lineage_outgoing.length} đầu ra
+            </div>
+            <div className="inline-flex rounded-md border border-slate-200 p-0.5 dark:border-slate-700">
+              <Button
+                size="sm"
+                variant={lineageView === "graph" ? "default" : "ghost"}
+                className="h-7 px-3 text-xs"
+                onClick={() => setLineageView("graph")}
+              >
+                Graph
+              </Button>
+              <Button
+                size="sm"
+                variant={lineageView === "impact" ? "default" : "ghost"}
+                className="h-7 px-3 text-xs"
+                onClick={() => setLineageView("impact")}
+              >
+                Impact
+              </Button>
+              <Button
+                size="sm"
+                variant={lineageView === "list" ? "default" : "ghost"}
+                className="h-7 px-3 text-xs"
+                onClick={() => setLineageView("list")}
+              >
+                List
+              </Button>
+            </div>
           </div>
+          {lineageView === "graph" && (
+            <LineageGraph
+              datasetId={ds.id}
+              datasetName={ds.name}
+              incoming={ds.lineage_incoming}
+              outgoing={ds.lineage_outgoing}
+            />
+          )}
+          {lineageView === "impact" && (
+            <LineageImpactView
+              datasetId={ds.id}
+              datasetName={ds.name}
+              rootSystem={ds.source_system}
+            />
+          )}
+          {lineageView === "list" && (
+            <LineageList
+              incoming={ds.lineage_incoming}
+              outgoing={ds.lineage_outgoing}
+            />
+          )}
         </TabsContent>
       </Tabs>
     </div>

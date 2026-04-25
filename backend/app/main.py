@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routes import auth, datasets, search, ai, readiness, dashboard, violations
+from app.api.routes import auth, datasets, search, ai, readiness, dashboard, violations, lineage
 from app.core.config import settings
 
 app = FastAPI(
@@ -29,6 +29,7 @@ app.include_router(ai.router, prefix=prefix)
 app.include_router(readiness.router, prefix=prefix)
 app.include_router(dashboard.router, prefix=prefix)
 app.include_router(violations.router, prefix=prefix)
+app.include_router(lineage.router, prefix=prefix)
 
 
 @app.get("/health")

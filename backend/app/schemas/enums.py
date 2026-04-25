@@ -40,3 +40,23 @@ class ImportJobStatus(str, Enum):
     processing = "processing"
     completed = "completed"
     failed = "failed"
+
+
+class LineageEdgeType(str, Enum):
+    """OpenLineage-aligned dataset-level transformation type."""
+    derived = "derived"
+    copied = "copied"
+    aggregated = "aggregated"
+    filtered = "filtered"
+    joined = "joined"
+    unioned = "unioned"
+    transformed = "transformed"
+
+
+class ColumnTransformationType(str, Enum):
+    """OpenLineage columnLineageFacet transformationType (lowercase for consistency)."""
+    identity = "identity"
+    transformation = "transformation"
+    aggregation = "aggregation"
+    join = "join"
+    filter = "filter"
