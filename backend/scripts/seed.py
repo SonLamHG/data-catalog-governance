@@ -221,6 +221,92 @@ def seed_mock_ai_results(db):
     print(f"  Policy violations: 1 seeded")
 
 
+DERIVED_DATASETS = [
+    {
+        "name": "orders_enriched",
+        "description": "Join of OMS orders + CRM customers with segmentation applied.",
+        "source_system": "Warehouse",
+        "owner_team": "Analytics",
+        "tags": ["derived", "analytics", "join"],
+        "sources": [
+            ("oms_orders", "derived", 0.9),
+            ("crm_customers", "derived", 0.9),
+        ],
+    },
+    {
+        "name": "sales_daily",
+        "description": "Daily aggregation of orders_enriched by product category and region.",
+        "source_system": "Warehouse",
+        "owner_team": "Analytics",
+        "tags": ["aggregated", "analytics", "daily"],
+        "sources": [("orders_enriched", "aggregated", 0.75)],
+    },
+]
+
+
+def _seed_derived_dataset_rows(db) -> int:
+    """Upsert derived Dataset + DatasetTag rows only. No lineage edges here.
+
+    Kept separate from edge registration so the main loop can process these
+    derived datasets through the same import-lineage + readiness pipeline
+    as raw datasets. Idempotent.
+    """
+    created = 0
+    for spec in DERIVED_DATASETS:
+        if db.query(Dataset).filter_by(name=spec["name"]).first():
+            continue
+        owner = db.query(Owner).filter_by(name=spec["owner_team"]).first()
+        if not owner:
+            owner = Owner(name=spec["owner_team"], type="team")
+            db.add(owner)
+            db.flush()
+        dataset = Dataset(
+            name=spec["name"],
+            slug=slugify(spec["name"]),
+            description=spec["description"],
+            source_system=spec["source_system"],
+            owner_id=owner.id,
+            status="active",
+        )
+        db.add(dataset)
+        db.flush()
+        for tag in spec["tags"]:
+            db.add(DatasetTag(dataset_id=dataset.id, tag=tag))
+        created += 1
+    return created
+
+
+def _register_derived_lineage(db) -> int:
+    """Register dataset-to-dataset edges between derived datasets and their sources.
+
+    Runs after the main auto-lineage loop so derived datasets already exist
+    and have their source_system → dataset import edge registered.
+    """
+    edges_created = 0
+    for spec in DERIVED_DATASETS:
+        dataset = db.query(Dataset).filter_by(name=spec["name"]).first()
+        if not dataset:
+            continue
+        for src_name, edge_type, confidence in spec["sources"]:
+            src = db.query(Dataset).filter_by(name=src_name).first()
+            if not src:
+                continue
+            try:
+                with db.begin_nested():
+                    lineage_service.register_lineage(
+                        db,
+                        source_system=src.source_system,
+                        source_dataset_id=src.id,
+                        target_dataset_id=dataset.id,
+                        edge_type=edge_type,
+                        confidence=confidence,
+                    )
+                edges_created += 1
+            except Exception as e:
+                print(f"  WARN: failed to register lineage {src_name} → {spec['name']}: {e}")
+    return edges_created
+
+
 def load_csv(filename: str) -> list[dict]:
     path = DOCS_DIR / filename
     with open(path, encoding="utf-8") as f:
@@ -238,27 +324,36 @@ def main():
         seed_users(db)
         seed_owners(db, datasets_rows)
         seed_datasets(db, datasets_rows, columns_rows)
+        derived_rows = _seed_derived_dataset_rows(db)
         db.flush()
+        if derived_rows:
+            print(f"  Derived datasets: {derived_rows} created")
 
-        # Auto-lineage + auto-readiness for all datasets
+        # Auto-lineage + auto-readiness for all datasets (savepoints isolate failures)
         datasets = db.query(Dataset).all()
         lineage_count = 0
         readiness_count = 0
         for ds in datasets:
             try:
-                lineage_service.register_import_lineage(
-                    db, source_system=ds.source_system, target_dataset_id=ds.id
-                )
+                with db.begin_nested():
+                    lineage_service.register_import_lineage(
+                        db, source_system=ds.source_system, target_dataset_id=ds.id
+                    )
                 lineage_count += 1
-            except Exception:
-                pass
+            except Exception as e:
+                print(f"  WARN: lineage failed for {ds.name}: {e}")
             try:
-                readiness_service.assess_readiness(db, ds.id)
+                with db.begin_nested():
+                    readiness_service.assess_readiness(db, ds.id)
                 readiness_count += 1
-            except Exception:
-                pass
+            except Exception as e:
+                print(f"  WARN: readiness failed for {ds.name}: {e}")
+
+        # Dataset-to-dataset edges (multi-layer DAG for lineage viz demo)
+        derived_edges = _register_derived_lineage(db)
         db.flush()
-        print(f"  Lineage: {lineage_count} edges created")
+
+        print(f"  Lineage: {lineage_count + derived_edges} edges created")
         print(f"  Readiness: {readiness_count} assessments created")
 
         # Mock AI results for demo (simulate enrichment + classification for key datasets)
