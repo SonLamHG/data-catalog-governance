@@ -38,6 +38,7 @@ import { SensitivityReviewDialog } from "@/components/app/sensitivity-review-dia
 import { ReadinessReviewDialog } from "@/components/app/readiness-review-dialog";
 import { DatasetEditDialog } from "@/components/app/dataset-edit-dialog";
 import { LineageGraph } from "@/components/app/lineage-graph";
+import { LineageImpactView } from "@/components/app/lineage-impact-view";
 import { LineageList } from "@/components/app/lineage-list";
 import { useAuth } from "@/lib/auth";
 
@@ -51,7 +52,7 @@ export default function DatasetDetailPage({
   const { hasRole } = useAuth();
   const canWrite = hasRole("admin", "data_steward");
   const [reassessing, setReassessing] = useState(false);
-  const [lineageView, setLineageView] = useState<"graph" | "list">("graph");
+  const [lineageView, setLineageView] = useState<"graph" | "list" | "impact">("graph");
 
   const query = useQuery({
     queryKey: ["dataset", datasetId],
@@ -478,6 +479,14 @@ export default function DatasetDetailPage({
               </Button>
               <Button
                 size="sm"
+                variant={lineageView === "impact" ? "default" : "ghost"}
+                className="h-7 px-3 text-xs"
+                onClick={() => setLineageView("impact")}
+              >
+                Impact
+              </Button>
+              <Button
+                size="sm"
                 variant={lineageView === "list" ? "default" : "ghost"}
                 className="h-7 px-3 text-xs"
                 onClick={() => setLineageView("list")}
@@ -486,14 +495,22 @@ export default function DatasetDetailPage({
               </Button>
             </div>
           </div>
-          {lineageView === "graph" ? (
+          {lineageView === "graph" && (
             <LineageGraph
               datasetId={ds.id}
               datasetName={ds.name}
               incoming={ds.lineage_incoming}
               outgoing={ds.lineage_outgoing}
             />
-          ) : (
+          )}
+          {lineageView === "impact" && (
+            <LineageImpactView
+              datasetId={ds.id}
+              datasetName={ds.name}
+              rootSystem={ds.source_system}
+            />
+          )}
+          {lineageView === "list" && (
             <LineageList
               incoming={ds.lineage_incoming}
               outgoing={ds.lineage_outgoing}

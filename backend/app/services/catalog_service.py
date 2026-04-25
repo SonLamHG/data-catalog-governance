@@ -8,10 +8,9 @@ from datetime import datetime, timezone
 from sqlalchemy.orm import Session
 
 from app.models.dataset import Dataset, DatasetColumn, DatasetTag
-from app.models.lineage import LineageEdge
 from app.models.operations import ImportJob
 from app.models.owner import Owner
-from app.services import policy_service, readiness_service
+from app.services import lineage_service, policy_service, readiness_service
 
 log = logging.getLogger(__name__)
 
@@ -123,26 +122,13 @@ def import_from_csv(
                     )
                 )
 
-            # Auto-register lineage: source_system → dataset
-            existing_edge = (
-                db.query(LineageEdge)
-                .filter(
-                    LineageEdge.target_dataset_id == dataset.id,
-                    LineageEdge.source_system == dataset.source_system,
-                    LineageEdge.source_dataset_id.is_(None),
-                )
-                .first()
+            # Auto-register lineage: source_system → dataset (OpenLineage import job context)
+            lineage_service.register_import_lineage(
+                db,
+                source_system=dataset.source_system,
+                target_dataset_id=dataset.id,
+                import_job_id=job.id,
             )
-            if not existing_edge:
-                db.add(
-                    LineageEdge(
-                        source_dataset_id=None,
-                        source_system=dataset.source_system,
-                        source_reference=None,
-                        target_dataset_id=dataset.id,
-                        edge_type="derived",
-                    )
-                )
 
             job.processed_rows += 1
 

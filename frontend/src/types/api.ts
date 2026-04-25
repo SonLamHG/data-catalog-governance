@@ -73,6 +73,40 @@ export interface paths {
         patch: operations["update_dataset_api_v1_datasets__dataset_id__patch"];
         trace?: never;
     };
+    "/api/v1/datasets/{dataset_id}/lineage/upstream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Dataset Upstream */
+        get: operations["get_dataset_upstream_api_v1_datasets__dataset_id__lineage_upstream_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/datasets/{dataset_id}/lineage/downstream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Dataset Downstream */
+        get: operations["get_dataset_downstream_api_v1_datasets__dataset_id__lineage_downstream_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/datasets/import": {
         parameters: {
             query?: never;
@@ -172,13 +206,47 @@ export interface paths {
         put?: never;
         /**
          * Classify Dataset
-         * @description Trigger AI sensitivity classification. Person 3 will implement the actual service.
+         * @description Trigger AI sensitivity classification for a dataset.
+         *
+         *     Uses a hybrid rules + LLM approach:
+         *     - Rules scan column names/descriptions for PII signals (always runs)
+         *     - GPT-4o provides nuanced classification if OPENAI_API_KEY is configured
+         *     - LLM result is merged with rules floor (LLM cannot downgrade below rules)
+         *
+         *     Creates a new SensitivityClassification record on each call (full audit trail).
+         *     Also updates dataset.sensitivity_level (denormalized field).
+         *
+         *     Returns the classification result. If confidence < 0.7, review_status is
+         *     set to "pending" and a data steward should review via the review endpoint.
          */
         post: operations["classify_dataset_api_v1_ai_classify__dataset_id__post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/classify/{classification_id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Review Classification
+         * @description Apply a human review decision to an existing classification.
+         *
+         *     Allows data stewards to approve, reject, or override the AI-generated label.
+         *     If override_label is provided, dataset.sensitivity_level is also updated.
+         */
+        patch: operations["review_classification_api_v1_ai_classify__classification_id__review_patch"];
         trace?: never;
     };
     "/api/v1/ai/assess-readiness/{dataset_id}": {
@@ -286,6 +354,124 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/violations/detect/{dataset_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Trigger Detection
+         * @description Re-run the violation rule engine for a single dataset.
+         *
+         *     Useful after metadata edits (e.g. owner assigned, status changed) to refresh
+         *     which violations are open. Idempotent — duplicates are suppressed and fixed
+         *     violations are auto-resolved.
+         */
+        post: operations["trigger_detection_api_v1_violations_detect__dataset_id__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/violations/detect-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Trigger Detection All
+         * @description Run the violation rule engine across every dataset (admin only).
+         *
+         *     Use to backfill violations for datasets imported before the engine existed,
+         *     or after governance rule changes.
+         */
+        post: operations["trigger_detection_all_api_v1_violations_detect_all_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lineage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Lineage Edge */
+        post: operations["create_lineage_edge_api_v1_lineage_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lineage/{edge_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Lineage Edge */
+        get: operations["get_lineage_edge_api_v1_lineage__edge_id__get"];
+        put?: never;
+        post?: never;
+        /** Delete Lineage Edge */
+        delete: operations["delete_lineage_edge_api_v1_lineage__edge_id__delete"];
+        options?: never;
+        head?: never;
+        /** Update Lineage Edge */
+        patch: operations["update_lineage_edge_api_v1_lineage__edge_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/lineage/{edge_id}/columns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Column Mappings */
+        get: operations["list_column_mappings_api_v1_lineage__edge_id__columns_get"];
+        put?: never;
+        /** Create Column Mappings */
+        post: operations["create_column_mappings_api_v1_lineage__edge_id__columns_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lineage/{edge_id}/openlineage-event": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Openlineage Event */
+        get: operations["get_openlineage_event_api_v1_lineage__edge_id__openlineage_event_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -314,6 +500,63 @@ export interface components {
             /** Columns File */
             columns_file: string;
         };
+        /**
+         * ColumnLineageBulkCreate
+         * @description Input for POST /lineage/{edge_id}/columns.
+         */
+        ColumnLineageBulkCreate: {
+            /** Mappings */
+            mappings: components["schemas"]["ColumnLineageMapping"][];
+            /**
+             * Replace Existing
+             * @default false
+             */
+            replace_existing: boolean;
+        };
+        /**
+         * ColumnLineageEdgeRead
+         * @description Response schema for a column-level lineage edge.
+         */
+        ColumnLineageEdgeRead: {
+            /** Id */
+            id: number;
+            /** Lineage Edge Id */
+            lineage_edge_id: number;
+            /** Source Column Id */
+            source_column_id?: number | null;
+            /** Source Column Name */
+            source_column_name?: string | null;
+            /** Source Field Name */
+            source_field_name?: string | null;
+            /** Target Column Id */
+            target_column_id: number;
+            /** Target Column Name */
+            target_column_name?: string | null;
+            transformation_type: components["schemas"]["ColumnTransformationType"];
+            /** Transformation Description */
+            transformation_description?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /**
+         * ColumnLineageMapping
+         * @description Single column mapping (input element of the bulk POST body).
+         */
+        ColumnLineageMapping: {
+            /** Target Column Id */
+            target_column_id: number;
+            /** Source Column Id */
+            source_column_id?: number | null;
+            /** Source Field Name */
+            source_field_name?: string | null;
+            /** @default identity */
+            transformation_type: components["schemas"]["ColumnTransformationType"];
+            /** Transformation Description */
+            transformation_description?: string | null;
+        };
         /** ColumnSchema */
         ColumnSchema: {
             /** Id */
@@ -329,6 +572,12 @@ export interface components {
             /** Sample Hint */
             sample_hint?: string | null;
         };
+        /**
+         * ColumnTransformationType
+         * @description OpenLineage columnLineageFacet transformationType (lowercase for consistency).
+         * @enum {string}
+         */
+        ColumnTransformationType: "identity" | "transformation" | "aggregation" | "join" | "filter";
         /** DashboardMetrics */
         DashboardMetrics: {
             /** Total Datasets */
@@ -491,7 +740,13 @@ export interface components {
          * @enum {string}
          */
         ImportJobStatus: "pending" | "processing" | "completed" | "failed";
-        /** LineageEdge */
+        /**
+         * LineageEdge
+         * @description Response schema for a lineage edge (OpenLineage-aligned).
+         *
+         *     `run_id`, `job_namespace`, `job_name`, `transformation_sql`, `facets` map to
+         *     OpenLineage RunEvent fields. `created_by_*` is the PROV Agent.
+         */
         LineageEdge: {
             /** Id */
             id: number;
@@ -507,15 +762,116 @@ export interface components {
             target_dataset_id: number;
             /** Target Dataset Name */
             target_dataset_name?: string | null;
-            /** Edge Type */
-            edge_type: string;
+            edge_type: components["schemas"]["LineageEdgeType"];
             /** Confidence */
             confidence?: number | null;
+            /** Run Id */
+            run_id?: string | null;
+            /** Job Namespace */
+            job_namespace?: string | null;
+            /** Job Name */
+            job_name?: string | null;
+            /** Created By Id */
+            created_by_id?: number | null;
+            /** Created By Name */
+            created_by_name?: string | null;
+            /** Transformation Sql */
+            transformation_sql?: string | null;
+            /** Facets */
+            facets?: {
+                [key: string]: unknown;
+            };
             /**
              * Created At
              * Format: date-time
              */
             created_at: string;
+        };
+        /**
+         * LineageEdgeCreate
+         * @description Input schema for POST /lineage — manual edge registration.
+         */
+        LineageEdgeCreate: {
+            /** Source Dataset Id */
+            source_dataset_id?: number | null;
+            /** Source System */
+            source_system: string;
+            /** Source Reference */
+            source_reference?: string | null;
+            /** Target Dataset Id */
+            target_dataset_id: number;
+            /** @default derived */
+            edge_type: components["schemas"]["LineageEdgeType"];
+            /** Confidence */
+            confidence?: number | null;
+            /** Transformation Sql */
+            transformation_sql?: string | null;
+            /** Job Namespace */
+            job_namespace?: string | null;
+            /** Job Name */
+            job_name?: string | null;
+            /** Facets */
+            facets?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /**
+         * LineageEdgeType
+         * @description OpenLineage-aligned dataset-level transformation type.
+         * @enum {string}
+         */
+        LineageEdgeType: "derived" | "copied" | "aggregated" | "filtered" | "joined" | "unioned" | "transformed";
+        /**
+         * LineageEdgeUpdate
+         * @description Input schema for PATCH /lineage/{id} — only mutable fields.
+         */
+        LineageEdgeUpdate: {
+            edge_type?: components["schemas"]["LineageEdgeType"] | null;
+            /** Confidence */
+            confidence?: number | null;
+            /** Transformation Sql */
+            transformation_sql?: string | null;
+            /** Facets */
+            facets?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /**
+         * LineageGraphNode
+         * @description Node in a multi-hop lineage subgraph response.
+         */
+        LineageGraphNode: {
+            /** Key */
+            key: string;
+            /** Dataset Id */
+            dataset_id?: number | null;
+            /** Name */
+            name: string;
+            /** Source System */
+            source_system?: string | null;
+            /**
+             * Is Root
+             * @default false
+             */
+            is_root: boolean;
+            /** Depth */
+            depth: number;
+        };
+        /**
+         * LineageGraphResponse
+         * @description Multi-hop traversal response — flat list of nodes + edges.
+         */
+        LineageGraphResponse: {
+            /** Root Dataset Id */
+            root_dataset_id: number;
+            /** Direction */
+            direction: string;
+            /** Max Depth */
+            max_depth: number;
+            /** Nodes */
+            nodes: components["schemas"]["LineageGraphNode"][];
+            /** Edges */
+            edges: components["schemas"]["LineageEdge"][];
         };
         /** LoginRequest */
         LoginRequest: {
@@ -557,6 +913,11 @@ export interface components {
             /** Page Size */
             page_size: number;
         };
+        /**
+         * PersonalDataCategory
+         * @enum {string}
+         */
+        PersonalDataCategory: "none" | "personal_data" | "sensitive_personal_data";
         /** PolicyViolation */
         PolicyViolation: {
             /** Id */
@@ -666,6 +1027,13 @@ export interface components {
              * Format: date-time
              */
             classified_at: string;
+            personal_data_category?: components["schemas"]["PersonalDataCategory"] | null;
+            /** Iso Controls */
+            iso_controls?: string[] | null;
+            /** Applicable Regulations */
+            applicable_regulations?: string[] | null;
+            /** Handling Instructions */
+            handling_instructions?: string | null;
             /** Evidence */
             readonly evidence: string[];
         };
@@ -782,11 +1150,11 @@ export interface operations {
             query?: {
                 page?: number;
                 page_size?: number;
-                source_system?: string | null;
-                sensitivity?: string | null;
-                readiness?: string | null;
+                source_system?: string[] | null;
+                sensitivity?: string[] | null;
+                readiness?: string[] | null;
                 owner_id?: number | null;
-                tag?: string | null;
+                tag?: string[] | null;
                 q?: string | null;
             };
             header?: never;
@@ -868,6 +1236,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DatasetDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_dataset_upstream_api_v1_datasets__dataset_id__lineage_upstream_get: {
+        parameters: {
+            query?: {
+                depth?: number;
+            };
+            header?: never;
+            path: {
+                dataset_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LineageGraphResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_dataset_downstream_api_v1_datasets__dataset_id__lineage_downstream_get: {
+        parameters: {
+            query?: {
+                depth?: number;
+            };
+            header?: never;
+            path: {
+                dataset_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LineageGraphResponse"];
                 };
             };
             /** @description Validation Error */
@@ -1046,7 +1480,42 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["SensitivityResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    review_classification_api_v1_ai_classify__classification_id__review_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                classification_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SensitivityReviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SensitivityResult"];
                 };
             };
             /** @description Validation Error */
@@ -1232,6 +1701,282 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SensitivityResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    trigger_detection_api_v1_violations_detect__dataset_id__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dataset_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    trigger_detection_all_api_v1_violations_detect_all_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    create_lineage_edge_api_v1_lineage_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LineageEdgeCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LineageEdge"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_lineage_edge_api_v1_lineage__edge_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                edge_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LineageEdge"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_lineage_edge_api_v1_lineage__edge_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                edge_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_lineage_edge_api_v1_lineage__edge_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                edge_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LineageEdgeUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LineageEdge"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_column_mappings_api_v1_lineage__edge_id__columns_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                edge_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ColumnLineageEdgeRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_column_mappings_api_v1_lineage__edge_id__columns_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                edge_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ColumnLineageBulkCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ColumnLineageEdgeRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_openlineage_event_api_v1_lineage__edge_id__openlineage_event_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                edge_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */
