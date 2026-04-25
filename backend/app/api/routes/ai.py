@@ -7,7 +7,7 @@ from app.api.deps import get_db, require_role
 from app.models.dataset import Dataset
 from app.models.user import User
 from app.schemas.sensitivity import SensitivityResult, SensitivityReviewRequest
-from app.services import classification_service, readiness_service
+from app.services import classification_service, policy_service, readiness_service
 
 log = logging.getLogger(__name__)
 
@@ -53,6 +53,10 @@ def classify_dataset(
 
     try:
         classification = classification_service.classify_sensitivity(db, dataset_id)
+        try:
+            policy_service.detect_violations(db, dataset_id)
+        except Exception as exc:
+            log.warning("Violation detection failed for dataset %d: %s", dataset_id, exc)
         db.commit()
         db.refresh(classification)
         return classification
@@ -108,6 +112,10 @@ def assess_readiness_endpoint(
         raise HTTPException(status_code=404, detail="Dataset not found")
 
     assessment = readiness_service.assess_readiness(db, dataset_id)
+    try:
+        policy_service.detect_violations(db, dataset_id)
+    except Exception as exc:
+        log.warning("Violation detection failed for dataset %d: %s", dataset_id, exc)
     db.commit()
     return {
         "dataset_id": dataset_id,

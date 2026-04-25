@@ -83,7 +83,9 @@ def get_dataset_detail(db: Session, dataset_id: int) -> Dataset | None:
                 ReadinessAssessment.dimension_scores
             ),
             joinedload(Dataset.lineage_as_target).joinedload(LineageEdge.source_dataset),
+            joinedload(Dataset.lineage_as_target).joinedload(LineageEdge.created_by),
             joinedload(Dataset.lineage_as_source).joinedload(LineageEdge.target_dataset),
+            joinedload(Dataset.lineage_as_source).joinedload(LineageEdge.created_by),
         )
         .filter(Dataset.id == dataset_id)
         .first()

@@ -1,3 +1,5 @@
+import logging
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
@@ -9,7 +11,9 @@ from app.models.user import User
 from app.schemas.common import PaginatedResponse
 from app.schemas.dashboard import PolicyViolation as PolicyViolationSchema
 from app.schemas.sensitivity import SensitivityResult, SensitivityReviewRequest
-from app.services import audit_service, readiness_service
+from app.services import audit_service, policy_service, readiness_service
+
+log = logging.getLogger(__name__)
 
 router = APIRouter(tags=["governance"])
 
@@ -90,6 +94,12 @@ def review_sensitivity(
     except Exception:
         pass  # Don't fail review if readiness re-assessment fails
 
+    # Re-evaluate policy violations — label override may fix or trigger rules
+    try:
+        policy_service.detect_violations(db, dataset_id)
+    except Exception:
+        pass
+
     # Audit log
     audit_service.log(
         db,
@@ -104,3 +114,54 @@ def review_sensitivity(
     db.refresh(classification)
 
     return SensitivityResult.model_validate(classification)
+
+
+@router.post("/violations/detect/{dataset_id}")
+def trigger_detection(
+    dataset_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("admin", "data_steward")),
+):
+    """Re-run the violation rule engine for a single dataset.
+
+    Useful after metadata edits (e.g. owner assigned, status changed) to refresh
+    which violations are open. Idempotent — duplicates are suppressed and fixed
+    violations are auto-resolved.
+    """
+    try:
+        result = policy_service.detect_violations(db, dataset_id)
+        db.commit()
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    except Exception as exc:
+        db.rollback()
+        log.error("Violation detection failed for dataset %d: %s", dataset_id, exc)
+        raise HTTPException(status_code=500, detail="Violation detection failed")
+
+    return {
+        "dataset_id": dataset_id,
+        "created": len(result["created"]),
+        "resolved": len(result["resolved"]),
+        "unchanged": len(result["unchanged"]),
+    }
+
+
+@router.post("/violations/detect-all")
+def trigger_detection_all(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("admin")),
+):
+    """Run the violation rule engine across every dataset (admin only).
+
+    Use to backfill violations for datasets imported before the engine existed,
+    or after governance rule changes.
+    """
+    try:
+        totals = policy_service.detect_violations_for_all(db)
+        db.commit()
+    except Exception as exc:
+        db.rollback()
+        log.error("Bulk violation detection failed: %s", exc)
+        raise HTTPException(status_code=500, detail="Bulk detection failed")
+
+    return totals

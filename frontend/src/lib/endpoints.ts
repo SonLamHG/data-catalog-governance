@@ -5,6 +5,10 @@ type DatasetSummary =
   paths["/api/v1/datasets"]["get"]["responses"]["200"]["content"]["application/json"]["items"][number];
 type DatasetDetail =
   paths["/api/v1/datasets/{dataset_id}"]["get"]["responses"]["200"]["content"]["application/json"];
+type LineageGraphResponse =
+  paths["/api/v1/datasets/{dataset_id}/lineage/upstream"]["get"]["responses"]["200"]["content"]["application/json"];
+type ColumnLineageEdgeRead =
+  paths["/api/v1/lineage/{edge_id}/columns"]["get"]["responses"]["200"]["content"]["application/json"][number];
 type PaginatedDatasets =
   paths["/api/v1/datasets"]["get"]["responses"]["200"]["content"]["application/json"];
 type FilterOptions =
@@ -33,6 +37,8 @@ export type {
   ViolationsList,
   LoginResponse,
   AuthMe,
+  LineageGraphResponse,
+  ColumnLineageEdgeRead,
 };
 
 export type DatasetListParams = {
@@ -137,5 +143,20 @@ export const endpoints = {
       api<ViolationsList>("/violations", {
         query: { severity, page, page_size },
       }),
+  },
+
+  lineage: {
+    upstream: (datasetId: number, depth = 3) =>
+      api<LineageGraphResponse>(`/datasets/${datasetId}/lineage/upstream`, {
+        query: { depth },
+      }),
+    downstream: (datasetId: number, depth = 3) =>
+      api<LineageGraphResponse>(`/datasets/${datasetId}/lineage/downstream`, {
+        query: { depth },
+      }),
+    columns: (edgeId: number) =>
+      api<ColumnLineageEdgeRead[]>(`/lineage/${edgeId}/columns`),
+    openLineageEvent: (edgeId: number) =>
+      api<Record<string, unknown>>(`/lineage/${edgeId}/openlineage-event`),
   },
 };

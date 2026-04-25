@@ -44,10 +44,15 @@ def _make_classification_response() -> MagicMock:
     c.explanation = "Phát hiện email trong schema"
     c.evidence_json = ["Phát hiện tín hiệu PII: 'email'"]
     c.model_version = "gpt-4o"
-    c.prompt_version = "classification-v1"
+    c.prompt_version = "classification-v2"
     c.review_status = "approved"
     c.reviewed_by = None
     c.classified_at = datetime(2024, 1, 1, tzinfo=timezone.utc)
+    # ISO/IEC compliance fields (nullable — set to None for backward compat)
+    c.personal_data_category = None
+    c.iso_controls = None
+    c.applicable_regulations = None
+    c.handling_instructions = None
     return c
 
 
