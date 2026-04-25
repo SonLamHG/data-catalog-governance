@@ -4,11 +4,36 @@ set -euo pipefail
 # =======================================================================
 # AI20K-153 Production Deployment
 # =======================================================================
-# Idempotent — seed chỉ chạy lần đầu (khi datasets table trống)
-# Chờ healthcheck thay vì sleep cứng
+# Usage:
+#   ./scripts/deploy.sh           — restart services, chỉ rebuild khi backend/
+#                                   hoặc frontend/ có thay đổi (auto-detect
+#                                   qua git diff).
+#   ./scripts/deploy.sh --build   — force full rebuild (dùng sau khi bump
+#                                   dependency hoặc base image).
+#
+# Idempotent — seed chỉ chạy lần đầu (khi datasets table trống).
+# Chờ healthcheck thay vì sleep cứng.
 # =======================================================================
 
 cd "$(dirname "$0")/.."
+
+# BuildKit + cache mounts cho pip / npm / .next/cache. Compose v2 đã bật
+# Buildx mặc định, nhưng set explicit để tương thích host cũ hơn.
+export DOCKER_BUILDKIT=1
+export COMPOSE_DOCKER_CLI_BUILD=1
+
+# ---------- Parse args ----------
+FORCE_BUILD=0
+for arg in "$@"; do
+    case "$arg" in
+        --build|-b) FORCE_BUILD=1 ;;
+        -h|--help)
+            sed -n '4,14p' "$0"
+            exit 0
+            ;;
+        *) echo "Unknown arg: $arg (use --help)" >&2; exit 1 ;;
+    esac
+done
 
 echo "=== AI20K-153 Deployment ==="
 
@@ -39,39 +64,76 @@ dc() { docker compose -f "$COMPOSE_FILE" "$@"; }
 # ---------- [1/6] Pull code ----------
 if [ "$SKIP_GIT_PULL" != "1" ]; then
     echo "[1/6] Pulling latest code..."
+    OLD_HEAD=$(git rev-parse HEAD)
     git pull origin main
+    NEW_HEAD=$(git rev-parse HEAD)
+
+    # Auto-detect rebuild: chỉ build lại nếu backend/ hoặc frontend/ đổi.
+    # Bỏ qua nếu user đã pass --build (luôn rebuild) hoặc HEAD không đổi.
+    if [ "$FORCE_BUILD" = "0" ] && [ "$OLD_HEAD" != "$NEW_HEAD" ]; then
+        if git diff --name-only "$OLD_HEAD" "$NEW_HEAD" | grep -qE '^(backend/|frontend/)'; then
+            echo "  → backend/ hoặc frontend/ thay đổi → sẽ rebuild image"
+            FORCE_BUILD=1
+        else
+            echo "  → không có thay đổi trong backend/ hoặc frontend/ → skip rebuild"
+        fi
+    fi
 else
     echo "[1/6] Skipping git pull (SKIP_GIT_PULL=1)"
 fi
 
 # ---------- [2/6] Build & start ----------
-echo "[2/6] Building and starting services..."
-dc up -d --build --remove-orphans
+if [ "$FORCE_BUILD" = "1" ]; then
+    echo "[2/6] Building & starting services (with --build)..."
+    dc up -d --build --remove-orphans
+else
+    echo "[2/6] Starting services (no rebuild — pass --build để force)..."
+    dc up -d --remove-orphans
+fi
 
-# ---------- [3/6] Wait for healthchecks ----------
+# ---------- [3/6] Wait for healthchecks (parallel) ----------
 echo "[3/6] Waiting for services to become healthy..."
 MAX_WAIT=120
 SERVICES=(db backend frontend)
-for svc in "${SERVICES[@]}"; do
-    printf "  %-10s " "$svc"
-    waited=0
-    while [ $waited -lt $MAX_WAIT ]; do
+
+check_health() {
+    local svc="$1"
+    local waited=0
+    local status=""
+    while [ "$waited" -lt "$MAX_WAIT" ]; do
         status=$(dc ps --format json "$svc" 2>/dev/null | grep -oE '"Health":"[^"]*"' | head -1 | cut -d'"' -f4 || true)
         if [ "$status" = "healthy" ]; then
-            echo "healthy (${waited}s)"
-            break
+            printf "  %-10s healthy (%ds)\n" "$svc" "$waited"
+            return 0
         fi
         sleep 3
         waited=$((waited + 3))
-        printf "."
     done
-    if [ "$status" != "healthy" ]; then
-        echo " TIMEOUT"
-        echo "ERROR: $svc did not become healthy within ${MAX_WAIT}s"
-        dc logs --tail=50 "$svc"
-        exit 1
+    printf "  %-10s TIMEOUT after %ds\n" "$svc" "$MAX_WAIT"
+    dc logs --tail=50 "$svc" || true
+    return 1
+}
+
+# Poll cả 3 service song song. Docker-compose tự enforce dependency order
+# (backend chờ db healthy, frontend chờ backend healthy) nên việc parallel
+# polling không phá thứ tự khởi động — chỉ rút bớt overhead `sleep 3` cộng dồn.
+pids=()
+for svc in "${SERVICES[@]}"; do
+    check_health "$svc" &
+    pids+=("$!")
+done
+
+failed=0
+for pid in "${pids[@]}"; do
+    if ! wait "$pid"; then
+        failed=1
     fi
 done
+
+if [ "$failed" = "1" ]; then
+    echo "ERROR: One or more services did not become healthy within ${MAX_WAIT}s"
+    exit 1
+fi
 
 # ---------- [4/6] Run migrations ----------
 echo "[4/6] Running database migrations..."
