@@ -5,7 +5,7 @@ Metadata generation service aligned with:
 
 The service can ingest records from multiple sources, extract metadata,
 infer missing fields from available data, and optionally enrich results
-using an LLM (OpenAI or Anthropic).
+using OpenAI structured output when configured.
 """
 
 from __future__ import annotations
@@ -22,14 +22,86 @@ from pathlib import Path
 import re
 from typing import Any
 
-from .config import (
-    ANTHROPIC_API_KEY,
-    BASE_URL,
-    DEFAULT_MODEL,
-    OPENAI_API_KEY,
-)
+from app.ai.clients.openai_client import call_structured
+from app.core.config import settings
 
 DCAT3_SPEC_URI = "https://www.w3.org/TR/vocab-dcat-3/"
+DEFAULT_MODEL = "gpt-4o-mini"
+ENRICHMENT_MODEL = "gpt-4o"
+ENRICHMENT_PROMPT_VERSION = "enrichment-v1"
+
+def _load_enrichment_system_prompt() -> str:
+    prompt_file = Path(__file__).parent.parent / "prompts" / "enrichment" / "system_v1.txt"
+    return prompt_file.read_text(encoding="utf-8")
+
+ENRICHMENT_JSON_SCHEMA = {
+    "name": "enrichment_result",
+    "strict": True,
+    "schema": {
+        "type": "object",
+        "properties": {
+            "business_description": {
+                "type": "string",
+                "description": "Mo ta business bang tieng Viet, 2-3 cau",
+            },
+            "tags": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": "3-5 domain tags bang tieng Anh, lowercase",
+            },
+            "suggested_owner_team": {
+                "type": "string",
+                "description": "Ten team phu hop nhat de quan ly dataset nay",
+            },
+            "use_case_summary": {
+                "type": "string",
+                "description": "Tom tat use-case chinh bang tieng Viet, 1-2 cau",
+            },
+        },
+        "required": [
+            "business_description",
+            "tags",
+            "suggested_owner_team",
+            "use_case_summary",
+        ],
+        "additionalProperties": False,
+    },
+}
+
+METADATA_ENRICH_JSON_SCHEMA = {
+    "name": "metadata_enrichment",
+    "strict": True,
+    "schema": {
+        "type": "object",
+        "properties": {
+            "description": {
+                "type": "string",
+                "description": "Improved dataset description",
+            },
+            "subject": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": "Keyword list",
+            },
+            "coverage": {
+                "type": "string",
+                "description": "Spatial/temporal coverage",
+            },
+            "relation": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": "Related datasets or references",
+            },
+            "quality_notes": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": "Quality observations",
+            },
+        },
+        "required": ["description", "subject", "coverage", "relation", "quality_notes"],
+        "additionalProperties": False,
+    },
+}
 
 
 def _to_json(obj: Any) -> str:
@@ -144,6 +216,79 @@ def _infer_schema(records: list[dict[str, Any]]) -> dict[str, str]:
                 schema[key] = "string"
 
     return schema
+
+
+def _build_columns_json(columns: list[Any]) -> str:
+    payload = [
+        {
+            "column_name": getattr(col, "column_name", ""),
+            "data_type": getattr(col, "data_type", ""),
+            "nullable": bool(getattr(col, "nullable", True)),
+            "description": getattr(col, "description", None),
+        }
+        for col in columns
+    ]
+    return json.dumps(payload, ensure_ascii=False)
+
+
+def _build_enrichment_user_prompt(dataset: Any, columns: list[Any]) -> str:
+    dataset_name = getattr(dataset, "name", "dataset")
+    source_system = getattr(dataset, "source_system", "unknown")
+    description = getattr(dataset, "description", "") or ""
+    columns_json = _build_columns_json(columns)
+
+    return (
+        "Phan tich dataset sau va tao metadata business:\n\n"
+        f"**Dataset**: {dataset_name}\n"
+        f"**Source system**: {source_system}\n"
+        f"**Technical description**: {description}\n\n"
+        f"**Schema**:\n{columns_json}\n\n"
+        "Tra ve ket qua theo dung JSON schema da dinh nghia."
+    )
+
+
+def _fallback_enrichment(dataset: Any, columns: list[Any]) -> dict[str, Any]:
+    dataset_name = getattr(dataset, "name", "dataset")
+    source_system = getattr(dataset, "source_system", "he thong")
+    description = getattr(dataset, "description", "") or ""
+
+    business_description = (
+        f"Dataset {dataset_name} duoc thu thap tu he thong {source_system}. "
+        "Day la nguon du lieu ky thuat phuc vu van hanh va phan tich nghiep vu. "
+        f"Mo ta ky thuat: {description}".strip()
+    )
+
+    token_pool: list[str] = []
+    token_pool.extend(re.findall(r"[a-zA-Z0-9_]{3,}", dataset_name.lower()))
+    token_pool.extend(re.findall(r"[a-zA-Z0-9_]{3,}", source_system.lower()))
+    for col in columns:
+        token_pool.extend(re.findall(r"[a-zA-Z0-9_]{3,}", getattr(col, "column_name", "").lower()))
+    tags = sorted({t.replace("_", "-") for t in token_pool})[:5] or ["data"]
+
+    owner_name = None
+    if getattr(dataset, "owner", None):
+        owner_name = getattr(dataset.owner, "name", None)
+
+    return {
+        "business_description": business_description,
+        "tags": tags,
+        "suggested_owner_team": owner_name or "data-steward",
+        "use_case_summary": business_description,
+    }
+
+
+def generate_enrichment(dataset: Any, columns: list[Any]) -> dict[str, Any]:
+    """Generate enrichment fields using the AI prompt template."""
+    if not settings.OPENAI_API_KEY:
+        return _fallback_enrichment(dataset, columns)
+
+    return call_structured(
+        system_prompt=_load_enrichment_system_prompt(),
+        user_prompt=_build_enrichment_user_prompt(dataset, columns),
+        json_schema=ENRICHMENT_JSON_SCHEMA,
+        model=ENRICHMENT_MODEL,
+        temperature=0.3,
+    )
 
 
 @dataclass
@@ -739,7 +884,7 @@ class DefaultMetadataRegistry(MetadataRegistry):
     """Simple in-memory ISO/IEC 11179 registry projection for dataset fields."""
 
     def __init__(self, store_path: str | None = None):
-        default_path = Path(__file__).resolve().parents[1] / ".mdr_registry_store.json"
+        default_path = Path(__file__).resolve().parents[2] / ".mdr_registry_store.json"
         self.store_path = Path(store_path) if store_path else default_path
 
     def _load_store(self) -> dict[str, Any]:
@@ -841,9 +986,6 @@ class LLMMetadataEnricher(MetadataEnricher):
     def __init__(self, model: str | None = None):
         self.model = model or DEFAULT_MODEL
 
-    def _is_openai_model(self) -> bool:
-        return self.model.startswith(("gpt-", "o1", "o3", "o4"))
-
     def _build_prompt(
         self,
         draft: dict[str, Any],
@@ -863,49 +1005,21 @@ class LLMMetadataEnricher(MetadataEnricher):
         draft: dict[str, Any],
         sample_records: list[dict[str, Any]],
     ) -> dict[str, Any]:
+        if not settings.OPENAI_API_KEY:
+            return {}
+
         prompt = self._build_prompt(draft, sample_records)
 
         try:
-            if self._is_openai_model() and OPENAI_API_KEY:
-                from openai import OpenAI
-
-                client = OpenAI(api_key=OPENAI_API_KEY, base_url=BASE_URL)
-                resp = client.chat.completions.create(
-                    model=self.model,
-                    temperature=0.2,
-                    response_format={"type": "json_object"},
-                    messages=[
-                        {
-                            "role": "system",
-                            "content": "You output strict JSON only.",
-                        },
-                        {"role": "user", "content": prompt},
-                    ],
-                )
-                content = resp.choices[0].message.content or "{}"
-                return json.loads(content)
-
-            if ANTHROPIC_API_KEY:
-                from anthropic import Anthropic
-
-                client = Anthropic(api_key=ANTHROPIC_API_KEY, base_url=BASE_URL)
-                resp = client.messages.create(
-                    model=self.model,
-                    max_tokens=800,
-                    temperature=0.2,
-                    system="You output strict JSON only.",
-                    messages=[{"role": "user", "content": prompt}],
-                )
-
-                text = "".join(
-                    block.text for block in resp.content if hasattr(block, "text")
-                )
-                cleaned = text.strip().removeprefix("```json").removesuffix("```").strip()
-                return json.loads(cleaned)
+            return call_structured(
+                system_prompt="You output strict JSON only.",
+                user_prompt=prompt,
+                json_schema=METADATA_ENRICH_JSON_SCHEMA,
+                model=self.model,
+                temperature=0.2,
+            )
         except Exception:
             return {}
-
-        return {}
 
 
 class NoopMetadataEnricher(MetadataEnricher):
@@ -1003,7 +1117,7 @@ class MetadataGenerationService:
         notes = self.quality_builder.build(sources=sources, records=records, schema=schema)
         llm_generated: dict[str, Any] = {
             "enabled": self.enable_llm_enrichment,
-            "model": DEFAULT_MODEL if self.enable_llm_enrichment else None,
+            "model": self.model_name,
             "fields": [],
         }
 
@@ -1114,7 +1228,7 @@ class MetadataGenerationService:
             provenance={
                 "generator": "MetadataGenerationService",
                 "llm_enrichment": self.enable_llm_enrichment,
-                "llm_model": DEFAULT_MODEL if self.enable_llm_enrichment else None,
+                "llm_model": self.model_name,
                 "standards": ["ISO/IEC 11179", "ISO 15836", "DCAT-3"],
                 "compact_mode": self.compact_mode,
                 "execution_env": {
@@ -1122,6 +1236,67 @@ class MetadataGenerationService:
                 },
             },
         )
+
+    @property
+    def model_name(self) -> str | None:
+        if not self.enable_llm_enrichment:
+            return None
+        if isinstance(self.enricher, LLMMetadataEnricher):
+            return self.enricher.model
+        return DEFAULT_MODEL
+
+
+# ---------------------------------------------------------------------------
+# Backend integration helpers
+# ---------------------------------------------------------------------------
+
+
+def build_source_from_dataset(
+    dataset,
+    columns,
+    *,
+    source_type: str = "catalog",
+    uri: str | None = None,
+    owner: str | None = None,
+    license: str | None = None,
+    update_frequency: str | None = None,
+    contact_name: str | None = None,
+    contact_email: str | None = None,
+    theme: list[str] | None = None,
+    media_type: str | None = None,
+    byte_size: int | None = None,
+    checksum_sha256: str | None = None,
+    sample_records: list[dict[str, Any]] | None = None,
+) -> DataSource:
+    """Build a DataSource from backend Dataset + columns (no raw records required)."""
+    records = sample_records or []
+    if not records:
+        placeholder: dict[str, Any] = {}
+        for col in columns or []:
+            value = getattr(col, "sample_hint", None)
+            placeholder[getattr(col, "column_name", "col")] = value
+        if placeholder:
+            records = [placeholder]
+
+    owner_name = owner
+    if not owner_name and getattr(dataset, "owner", None):
+        owner_name = getattr(dataset.owner, "name", None)
+
+    return DataSource(
+        source_name=getattr(dataset, "name", "dataset"),
+        source_type=source_type,
+        records=records,
+        uri=uri,
+        owner=owner_name,
+        license=license,
+        update_frequency=update_frequency,
+        contact_name=contact_name,
+        contact_email=contact_email,
+        theme=theme or [],
+        media_type=media_type,
+        byte_size=byte_size,
+        checksum_sha256=checksum_sha256,
+    )
 
 
 def generate_metadata(
