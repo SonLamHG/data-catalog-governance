@@ -28,6 +28,12 @@ class SensitivityLabel(str, Enum):
     confidential = "confidential"
     restricted = "restricted"
 
+class PersonalDataCategory(str, Enum):
+    """ISO/IEC 27701:2019 personal data categorisation."""
+    none = "none"                              # No personal data
+    personal_data = "personal_data"            # Standard PII — §7.3 (name, email, phone, DoB, IP…)
+    sensitive_personal_data = "sensitive_personal_data"  # Special categories — §7.4 (health, biometric, criminal…)
+
 class ReadinessLevel(str, Enum):
     not_assessed = "not_assessed"
     findable = "findable"
@@ -95,19 +101,45 @@ class ColumnSchema(BaseModel):
 
 ### 4.2. SensitivityResult
 
+Kết quả phân loại theo ISO/IEC 27001:2022 A.5.12/A.5.13, 27701:2019, 38505-1:2017.
+
 ```python
 class SensitivityResult(BaseModel):
     id: int
     label: SensitivityLabel
-    confidence: float                # 0.0 - 1.0
-    explanation: str                 # Vietnamese
-    evidence: list[str]              # Vietnamese
-    model_version: str
-    prompt_version: str
+    confidence: float                          # 0.0 - 1.0
+    explanation: str                           # Vietnamese, đề cập tiêu chuẩn ISO
+    evidence: list[str]                        # Vietnamese
+    model_version: str                         # e.g. "gpt-4o-mini" or "rules-v1"
+    prompt_version: str                        # e.g. "classification-v2" or "rules-v1"
     review_status: ReviewStatus
-    reviewed_by: int | None = None   # user_id
+    reviewed_by: int | None = None             # user_id của reviewer
     classified_at: datetime
+    # ISO compliance fields (nullable — có thể None cho records cũ)
+    personal_data_category: PersonalDataCategory | None = None  # ISO/IEC 27701:2019
+    iso_controls: list[str] | None = None      # e.g. ["ISO/IEC 27001:2022 A.5.12", "ISO/IEC 27701:2019 §7.4"]
+    applicable_regulations: list[str] | None = None  # e.g. ["GDPR", "PDPA", "PCI-DSS", "HIPAA"]
+    handling_instructions: str | None = None   # ISO/IEC 27002:2022 A.5.13 — hướng dẫn xử lý dữ liệu
 ```
+
+**Mapping `personal_data_category` → `applicable_regulations`:**
+
+| `label` | `personal_data_category` | `applicable_regulations` |
+|---------|-------------------------|--------------------------|
+| any | `none` | `[]` (trừ restricted → `["PCI-DSS"]`) |
+| any | `personal_data` | `["GDPR", "PDPA"]` |
+| confidential | `sensitive_personal_data` | `["GDPR", "PDPA", "HIPAA"]` |
+| restricted | `sensitive_personal_data` | `["GDPR", "PDPA", "HIPAA", "PCI-DSS"]` |
+
+**Mapping `label` → `iso_controls`:**
+
+| `label` | `personal_data_category` | `iso_controls` |
+|---------|-------------------------|----------------|
+| public | any | `["ISO/IEC 27001:2022 A.5.12"]` |
+| internal | any | `[A.5.12, A.5.13]` |
+| confidential | none | `[A.5.12, A.5.13, ISO/IEC 38505-1:2017]` |
+| confidential | personal_data | `[A.5.12, A.5.13, 38505-1, ISO/IEC 27701:2019 §6.15]` |
+| confidential/restricted | sensitive_personal_data | `[A.5.12, A.5.13, 38505-1, §6.15, ISO/IEC 27701:2019 §7.4]` |
 
 ### 4.3. ReadinessDimensionScore
 

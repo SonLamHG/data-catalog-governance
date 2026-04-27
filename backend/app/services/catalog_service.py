@@ -8,10 +8,9 @@ from datetime import datetime, timezone
 from sqlalchemy.orm import Session
 
 from app.models.dataset import Dataset, DatasetColumn, DatasetTag
-from app.models.lineage import LineageEdge
 from app.models.operations import ImportJob
 from app.models.owner import Owner
-from app.services import readiness_service
+from app.services import lineage_service, policy_service, readiness_service
 
 log = logging.getLogger(__name__)
 
@@ -123,44 +122,36 @@ def import_from_csv(
                     )
                 )
 
-            # Auto-register lineage: source_system → dataset
-            existing_edge = (
-                db.query(LineageEdge)
-                .filter(
-                    LineageEdge.target_dataset_id == dataset.id,
-                    LineageEdge.source_system == dataset.source_system,
-                    LineageEdge.source_dataset_id.is_(None),
-                )
-                .first()
+            # Auto-register lineage: source_system → dataset (OpenLineage import job context)
+            lineage_service.register_import_lineage(
+                db,
+                source_system=dataset.source_system,
+                target_dataset_id=dataset.id,
+                import_job_id=job.id,
             )
-            if not existing_edge:
-                db.add(
-                    LineageEdge(
-                        source_dataset_id=None,
-                        source_system=dataset.source_system,
-                        source_reference=None,
-                        target_dataset_id=dataset.id,
-                        edge_type="derived",
-                    )
-                )
 
             job.processed_rows += 1
 
         except Exception as e:
             errors.append({"row": i, "message": str(e)})
 
-    # Auto-assess readiness for all successfully imported datasets
+    # Auto-assess readiness + detect policy violations for each imported dataset
     db.flush()
     for row in datasets_reader:
         name = row.get("dataset_name", "").strip()
         if not name:
             continue
         dataset = db.query(Dataset).filter(Dataset.name == name).first()
-        if dataset:
-            try:
-                readiness_service.assess_readiness(db, dataset.id)
-            except Exception as e:
-                log.warning(f"Auto-readiness failed for {name}: {e}")
+        if not dataset:
+            continue
+        try:
+            readiness_service.assess_readiness(db, dataset.id)
+        except Exception as e:
+            log.warning(f"Auto-readiness failed for {name}: {e}")
+        try:
+            policy_service.detect_violations(db, dataset.id)
+        except Exception as e:
+            log.warning(f"Auto-violation-detection failed for {name}: {e}")
 
     job.status = "completed" if not errors else "failed"
     job.errors_json = errors if errors else None

@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, status
+from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, get_db, require_role
@@ -14,10 +14,13 @@ from app.schemas.dataset import (
 )
 from app.models.operations import ImportJob
 from app.schemas.import_job import ImportJobResult
-from app.schemas.lineage import LineageEdge as LineageEdgeSchema
+from app.schemas.lineage import LineageEdge as LineageEdgeSchema, LineageGraphResponse
 from app.schemas.readiness import ReadinessDimensionScore, ReadinessResult
 from app.schemas.sensitivity import SensitivityResult
-from app.services import catalog_service
+from app.services import catalog_service, lineage_service
+from app.api.routes.lineage import build_graph_response
+
+MAX_LINEAGE_DEPTH = 10
 
 router = APIRouter(prefix="/datasets", tags=["datasets"])
 
@@ -51,6 +54,13 @@ def _build_lineage_edge(edge, direction: str) -> LineageEdgeSchema:
         target_dataset_name=edge.target_dataset.name if edge.target_dataset else None,
         edge_type=edge.edge_type,
         confidence=edge.confidence,
+        run_id=edge.run_id,
+        job_namespace=edge.job_namespace,
+        job_name=edge.job_name,
+        created_by_id=edge.created_by_id,
+        created_by_name=edge.created_by.full_name if edge.created_by else None,
+        transformation_sql=edge.transformation_sql,
+        facets=edge.facets or {},
         created_at=edge.created_at,
     )
 
@@ -108,11 +118,11 @@ def _build_detail(ds: Dataset, db: Session) -> DatasetDetail:
 def list_datasets(
     page: int = 1,
     page_size: int = 20,
-    source_system: str | None = None,
-    sensitivity: str | None = None,
-    readiness: str | None = None,
+    source_system: list[str] | None = Query(default=None),
+    sensitivity: list[str] | None = Query(default=None),
+    readiness: list[str] | None = Query(default=None),
     owner_id: int | None = None,
-    tag: str | None = None,
+    tag: list[str] | None = Query(default=None),
     q: str | None = None,
     db: Session = Depends(get_db),
 ):
@@ -120,11 +130,11 @@ def list_datasets(
         db,
         page=page,
         page_size=page_size,
-        source_system=source_system,
-        sensitivity=sensitivity,
-        readiness=readiness,
+        source_systems=source_system,
+        sensitivities=sensitivity,
+        readiness_levels=readiness,
         owner_id=owner_id,
-        tag=tag,
+        tags=tag,
         q=q,
     )
     return PaginatedResponse(
@@ -141,6 +151,44 @@ def get_dataset(dataset_id: int, db: Session = Depends(get_db)):
     if not ds:
         raise HTTPException(status_code=404, detail="Dataset not found")
     return _build_detail(ds, db)
+
+
+@router.get("/{dataset_id}/lineage/upstream", response_model=LineageGraphResponse)
+def get_dataset_upstream(
+    dataset_id: int,
+    depth: int = Query(3, ge=1, le=MAX_LINEAGE_DEPTH),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    if db.get(Dataset, dataset_id) is None:
+        raise HTTPException(status_code=404, detail="Dataset not found")
+    pairs = lineage_service.get_upstream(db, dataset_id, max_depth=depth)
+    return build_graph_response(
+        direction="upstream",
+        root_dataset_id=dataset_id,
+        edge_depth_pairs=pairs,
+        max_depth=depth,
+        db=db,
+    )
+
+
+@router.get("/{dataset_id}/lineage/downstream", response_model=LineageGraphResponse)
+def get_dataset_downstream(
+    dataset_id: int,
+    depth: int = Query(3, ge=1, le=MAX_LINEAGE_DEPTH),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    if db.get(Dataset, dataset_id) is None:
+        raise HTTPException(status_code=404, detail="Dataset not found")
+    pairs = lineage_service.get_downstream(db, dataset_id, max_depth=depth)
+    return build_graph_response(
+        direction="downstream",
+        root_dataset_id=dataset_id,
+        edge_depth_pairs=pairs,
+        max_depth=depth,
+        db=db,
+    )
 
 
 @router.patch("/{dataset_id}", response_model=DatasetDetail)

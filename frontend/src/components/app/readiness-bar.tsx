@@ -1,0 +1,39 @@
+import { cn } from "@/lib/utils";
+import { READINESS_LABEL_VI, readinessColor } from "@/lib/format";
+
+export function ReadinessBar({
+  score,
+  level,
+  compact = false,
+}: {
+  score: number | null | undefined;
+  level: string | null | undefined;
+  compact?: boolean;
+}) {
+  const val = score ?? 0;
+  return (
+    <div className={cn("flex items-center gap-2", compact ? "text-xs" : "text-sm")}>
+      <div className="flex-1 h-1.5 bg-slate-100 rounded-full overflow-hidden min-w-[60px]">
+        <div
+          className={cn(
+            "h-full rounded-full transition-all",
+            val >= 80
+              ? "bg-emerald-500"
+              : val >= 60
+                ? "bg-amber-500"
+                : "bg-red-500",
+          )}
+          style={{ width: `${Math.min(100, val)}%` }}
+        />
+      </div>
+      <span className={cn("font-mono tabular-nums shrink-0 w-10 text-right", readinessColor(val))}>
+        {val.toFixed(0)}
+      </span>
+      {level && !compact && (
+        <span className="text-xs text-slate-500 shrink-0">
+          {READINESS_LABEL_VI[level] ?? level}
+        </span>
+      )}
+    </div>
+  );
+}
