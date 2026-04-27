@@ -30,9 +30,13 @@ def enrich_dataset(db: Session, dataset_id: int) -> dict:
 
     dataset.business_description = enrichment["business_description"]
 
-    db.query(DatasetTag).filter(DatasetTag.dataset_id == dataset.id).delete()
-    for tag in enrichment["tags"]:
-        db.add(DatasetTag(dataset_id=dataset.id, tag=tag))
-    db.flush()
+    existing_tags = {tag.tag for tag in dataset.tags}
+    new_tags = {tag.strip() for tag in enrichment.get("tags", []) if isinstance(tag, str) and tag.strip()}
+    if new_tags:
+        merged_tags = sorted(existing_tags | new_tags)
+        db.query(DatasetTag).filter(DatasetTag.dataset_id == dataset.id).delete()
+        for tag in merged_tags:
+            db.add(DatasetTag(dataset_id=dataset.id, tag=tag))
+        db.flush()
 
     return enrichment

@@ -11,6 +11,7 @@ using OpenAI structured output when configured.
 from __future__ import annotations
 
 import csv
+import errno
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -20,6 +21,8 @@ import json
 import os
 from pathlib import Path
 import re
+import tempfile
+import time
 from typing import Any
 
 from app.ai.clients.openai_client import call_structured
@@ -218,6 +221,25 @@ def _infer_schema(records: list[dict[str, Any]]) -> dict[str, str]:
     return schema
 
 
+def _estimate_payload_metrics(records: list[dict[str, Any]]) -> tuple[int, str]:
+    hasher = hashlib.sha256()
+    size = 0
+
+    hasher.update(b"[")
+    size += 1
+    for idx, record in enumerate(records):
+        if idx:
+            hasher.update(b",")
+            size += 1
+        chunk = json.dumps(record, ensure_ascii=False, default=str).encode("utf-8")
+        hasher.update(chunk)
+        size += len(chunk)
+    hasher.update(b"]")
+    size += 1
+
+    return size, hasher.hexdigest()
+
+
 def _build_columns_json(columns: list[Any]) -> str:
     payload = [
         {
@@ -393,7 +415,7 @@ class MetadataExtractor:
     ) -> DataSource:
         """Create DataSource from raw payload."""
         records = MetadataExtractor.extract_records(payload)
-        payload_text = _to_json(records)
+        payload_size, payload_checksum = _estimate_payload_metrics(records)
         return DataSource(
             source_name=source_name,
             source_type=source_type,
@@ -406,11 +428,11 @@ class MetadataExtractor:
             contact_email=contact_email,
             theme=theme or [],
             media_type=media_type,
-            byte_size=byte_size if byte_size is not None else len(payload_text.encode("utf-8")),
+            byte_size=byte_size if byte_size is not None else payload_size,
             checksum_sha256=(
                 checksum_sha256
                 if checksum_sha256
-                else hashlib.sha256(payload_text.encode("utf-8")).hexdigest()
+                else payload_checksum
             ),
         )
 
@@ -887,6 +909,33 @@ class DefaultMetadataRegistry(MetadataRegistry):
         default_path = Path(__file__).resolve().parents[2] / ".mdr_registry_store.json"
         self.store_path = Path(store_path) if store_path else default_path
 
+    def _lock_path(self) -> Path:
+        return self.store_path.with_suffix(self.store_path.suffix + ".lock")
+
+    def _acquire_lock(self, timeout_seconds: float = 5.0) -> int:
+        lock_path = self._lock_path()
+        deadline = time.monotonic() + timeout_seconds
+        while True:
+            try:
+                fd = os.open(str(lock_path), os.O_CREAT | os.O_EXCL | os.O_RDWR)
+                os.write(fd, str(os.getpid()).encode("utf-8"))
+                return fd
+            except FileExistsError:
+                if time.monotonic() >= deadline:
+                    raise TimeoutError(f"Metadata registry lock timeout: {lock_path}")
+                time.sleep(0.05)
+
+    def _release_lock(self, fd: int) -> None:
+        lock_path = self._lock_path()
+        try:
+            os.close(fd)
+        finally:
+            try:
+                lock_path.unlink(missing_ok=True)
+            except OSError as exc:
+                if exc.errno != errno.ENOENT:
+                    raise
+
     def _load_store(self) -> dict[str, Any]:
         if not self.store_path.exists():
             return {
@@ -906,64 +955,79 @@ class DefaultMetadataRegistry(MetadataRegistry):
             }
 
     def _save_store(self, store: dict[str, Any]) -> None:
-        self.store_path.write_text(_to_json(store), encoding="utf-8")
+        payload = _to_json(store)
+        with tempfile.NamedTemporaryFile(
+            "w",
+            encoding="utf-8",
+            delete=False,
+            dir=str(self.store_path.parent),
+            prefix=self.store_path.name,
+            suffix=".tmp",
+        ) as tmp:
+            tmp.write(payload)
+            tmp_path = Path(tmp.name)
+        tmp_path.replace(self.store_path)
 
     def register(
         self,
         dataset_id: str,
         elements: list[Iso11179DataElement],
     ) -> dict[str, Any]:
-        store = self._load_store()
-        canonical_index = store.setdefault("canonical_index", {})
-        canonical_items_store = store.setdefault("canonical_items", {})
-        dataset_bindings_store = store.setdefault("dataset_bindings", {})
+        lock_fd = self._acquire_lock()
+        try:
+            store = self._load_store()
+            canonical_index = store.setdefault("canonical_index", {})
+            canonical_items_store = store.setdefault("canonical_items", {})
+            dataset_bindings_store = store.setdefault("dataset_bindings", {})
 
-        canonical_map: dict[str, str] = dict(canonical_index)
-        canonical_items: list[dict[str, Any]] = []
-        bindings: list[dict[str, Any]] = []
+            canonical_map: dict[str, str] = dict(canonical_index)
+            canonical_items: list[dict[str, Any]] = []
+            bindings: list[dict[str, Any]] = []
 
-        for element in elements:
-            canonical_key = (
-                f"{element.object_class_term.lower()}::"
-                f"{element.property_term.lower()}::"
-                f"{element.representation_term.lower()}::"
-                f"{element.data_type.lower()}"
-            )
-            canonical_id = canonical_map.get(canonical_key)
-            if not canonical_id:
-                canonical_id = f"mdr-ce-{int(store.get('next_id', 1)):06d}"
-                store["next_id"] = int(store.get("next_id", 1)) + 1
-                canonical_map[canonical_key] = canonical_id
-
-                canonical_items_store[canonical_id] = {
-                    "registry_item_id": canonical_id,
-                    "definition": element.definition,
-                    "object_class_term": element.object_class_term,
-                    "property_term": element.property_term,
-                    "representation_term": element.representation_term,
-                    "data_type": element.data_type,
-                    "registration_status": element.registration_status,
-                    "version": element.version,
-                    "steward": element.steward,
-                    "workflow": element.workflow,
-                }
-
-                canonical_items.append(
-                    dict(canonical_items_store[canonical_id])
+            for element in elements:
+                canonical_key = (
+                    f"{element.object_class_term.lower()}::"
+                    f"{element.property_term.lower()}::"
+                    f"{element.representation_term.lower()}::"
+                    f"{element.data_type.lower()}"
                 )
-            elif canonical_id in canonical_items_store:
-                canonical_items.append(dict(canonical_items_store[canonical_id]))
+                canonical_id = canonical_map.get(canonical_key)
+                if not canonical_id:
+                    canonical_id = f"mdr-ce-{int(store.get('next_id', 1)):06d}"
+                    store["next_id"] = int(store.get("next_id", 1)) + 1
+                    canonical_map[canonical_key] = canonical_id
 
-            bindings.append(
-                {
-                    "column_name": element.designation,
-                    "registry_item_id": canonical_id,
-                }
-            )
+                    canonical_items_store[canonical_id] = {
+                        "registry_item_id": canonical_id,
+                        "definition": element.definition,
+                        "object_class_term": element.object_class_term,
+                        "property_term": element.property_term,
+                        "representation_term": element.representation_term,
+                        "data_type": element.data_type,
+                        "registration_status": element.registration_status,
+                        "version": element.version,
+                        "steward": element.steward,
+                        "workflow": element.workflow,
+                    }
 
-        store["canonical_index"] = canonical_map
-        dataset_bindings_store[dataset_id] = bindings
-        self._save_store(store)
+                    canonical_items.append(
+                        dict(canonical_items_store[canonical_id])
+                    )
+                elif canonical_id in canonical_items_store:
+                    canonical_items.append(dict(canonical_items_store[canonical_id]))
+
+                bindings.append(
+                    {
+                        "column_name": element.designation,
+                        "registry_item_id": canonical_id,
+                    }
+                )
+
+            store["canonical_index"] = canonical_map
+            dataset_bindings_store[dataset_id] = bindings
+            self._save_store(store)
+        finally:
+            self._release_lock(lock_fd)
 
         return {
             "registry_id": f"mdr-{dataset_id}",
