@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -50,7 +51,9 @@ export function ThemeToggle() {
         <Icon className="size-4" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-44">
-        <DropdownMenuLabel>Giao diện</DropdownMenuLabel>
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>Giao diện</DropdownMenuLabel>
+        </DropdownMenuGroup>
         <DropdownMenuSeparator />
         {OPTIONS.map((opt) => {
           const OptIcon = opt.icon;

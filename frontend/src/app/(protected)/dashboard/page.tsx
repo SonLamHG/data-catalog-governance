@@ -350,19 +350,17 @@ function SensitivityChart({ data }: { data: Record<string, number> }) {
   }
 
   return (
-    <div className="h-40">
-      <ResponsiveContainer width="100%" height="100%">
+    <div className="w-full text-muted-foreground">
+      <ResponsiveContainer width="100%" height={160} debounce={50}>
         <BarChart data={entries} margin={{ top: 4, right: 8, left: -20, bottom: 0 }}>
           <XAxis
             dataKey="label"
             tick={{ fontSize: 11, fill: "currentColor" }}
-            className="text-muted-foreground"
             axisLine={false}
             tickLine={false}
           />
           <YAxis
             tick={{ fontSize: 11, fill: "currentColor" }}
-            className="text-muted-foreground"
             axisLine={false}
             tickLine={false}
             allowDecimals={false}
@@ -415,19 +413,17 @@ function ReadinessChart({ data }: { data: Record<string, number> }) {
   }
 
   return (
-    <div className="h-40">
-      <ResponsiveContainer width="100%" height="100%">
+    <div className="w-full text-muted-foreground">
+      <ResponsiveContainer width="100%" height={160} debounce={50}>
         <BarChart data={entries} margin={{ top: 4, right: 8, left: -20, bottom: 0 }}>
           <XAxis
             dataKey="label"
             tick={{ fontSize: 10, fill: "currentColor" }}
-            className="text-muted-foreground"
             axisLine={false}
             tickLine={false}
           />
           <YAxis
             tick={{ fontSize: 11, fill: "currentColor" }}
-            className="text-muted-foreground"
             axisLine={false}
             tickLine={false}
             allowDecimals={false}

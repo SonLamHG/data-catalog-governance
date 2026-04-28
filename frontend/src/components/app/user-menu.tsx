@@ -1,10 +1,11 @@
 "use client";
 
-import { LogOut, User as UserIcon } from "lucide-react";
+import { ChevronDown, LogOut, User as UserIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -38,27 +39,31 @@ export function UserMenu() {
           {initials}
         </span>
         <span className="hidden sm:inline">{user.full_name}</span>
+        <ChevronDown className="size-3 text-muted-foreground transition-transform group-aria-expanded/button:rotate-180" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56">
-        <DropdownMenuLabel>
-          <div className="font-medium truncate">{user.full_name}</div>
-          <div className="text-xs text-muted-foreground truncate">
-            {user.email}
-          </div>
-          <div className="mt-2 flex flex-wrap gap-1">
-            {user.roles.map((r) => (
-              <Badge key={r} variant="secondary" className="text-[10px]">
-                {r}
-              </Badge>
-            ))}
-          </div>
-        </DropdownMenuLabel>
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>
+            <div className="font-medium truncate">{user.full_name}</div>
+            <div className="text-xs text-muted-foreground truncate">
+              {user.email}
+            </div>
+            <div className="mt-2 flex flex-wrap gap-1">
+              {user.roles.map((r) => (
+                <Badge key={r} variant="secondary" className="text-[10px]">
+                  {r}
+                </Badge>
+              ))}
+            </div>
+          </DropdownMenuLabel>
+        </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuItem disabled>
           <UserIcon className="size-4 mr-2" />
           Hồ sơ
         </DropdownMenuItem>
         <DropdownMenuItem
+          variant="destructive"
           onClick={() => {
             clear();
             router.push("/login");
