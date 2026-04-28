@@ -10,6 +10,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
+import { useTranslations } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { Logo } from "@/components/app/logo";
 
@@ -25,31 +26,32 @@ type NavSection = {
   items: NavItem[];
 };
 
-const SECTIONS: NavSection[] = [
-  {
-    title: "Khám phá",
-    items: [
-      { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-      { href: "/catalog", label: "Catalog", icon: Database },
-    ],
-  },
-  {
-    title: "Governance",
-    items: [
-      { href: "/violations", label: "Vi phạm", icon: ShieldAlert },
-      {
-        href: "/import",
-        label: "Import",
-        icon: Upload,
-        roles: ["admin", "data_steward"],
-      },
-    ],
-  },
-];
-
 export function Sidebar() {
   const pathname = usePathname();
   const userRoles = useAuth((s) => s.user?.roles ?? []);
+  const t = useTranslations();
+
+  const SECTIONS: NavSection[] = [
+    {
+      title: t("nav.section.explore"),
+      items: [
+        { href: "/dashboard", label: t("nav.dashboard"), icon: LayoutDashboard },
+        { href: "/catalog", label: t("nav.catalog"), icon: Database },
+      ],
+    },
+    {
+      title: t("nav.section.governance"),
+      items: [
+        { href: "/violations", label: t("nav.violations"), icon: ShieldAlert },
+        {
+          href: "/import",
+          label: t("nav.import"),
+          icon: Upload,
+          roles: ["admin", "data_steward"],
+        },
+      ],
+    },
+  ];
 
   return (
     <aside className="w-56 border-r border-sidebar-border bg-sidebar text-sidebar-foreground flex flex-col shrink-0">

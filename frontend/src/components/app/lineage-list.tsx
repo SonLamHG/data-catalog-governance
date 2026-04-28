@@ -1,8 +1,11 @@
+"use client";
+
 import { Database, User } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { components } from "@/types/api";
+import { useTranslations } from "@/lib/i18n";
 
 type LineageEdge = components["schemas"]["LineageEdge"];
 
@@ -43,11 +46,12 @@ export function LineageList({
   incoming: LineageEdge[];
   outgoing: LineageEdge[];
 }) {
+  const t = useTranslations();
   return (
     <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
       <Card>
         <CardHeader className="pb-2">
-          <CardTitle className="text-sm">Đầu vào ({incoming.length})</CardTitle>
+          <CardTitle className="text-sm">{t("lineage.list.incoming", { count: incoming.length })}</CardTitle>
         </CardHeader>
         <CardContent>
           {incoming.length === 0 ? (
@@ -78,7 +82,7 @@ export function LineageList({
       </Card>
       <Card>
         <CardHeader className="pb-2">
-          <CardTitle className="text-sm">Đầu ra ({outgoing.length})</CardTitle>
+          <CardTitle className="text-sm">{t("lineage.list.outgoing", { count: outgoing.length })}</CardTitle>
         </CardHeader>
         <CardContent>
           {outgoing.length === 0 ? (

@@ -22,17 +22,14 @@ import { Logo } from "@/components/app/logo";
 import { useAuth } from "@/lib/auth";
 import { endpoints } from "@/lib/endpoints";
 import { ApiError } from "@/lib/api";
+import { useTranslations } from "@/lib/i18n";
 
-const schema = z.object({
-  email: z.string().email("Email không hợp lệ"),
-  password: z.string().min(1, "Nhập mật khẩu"),
-});
-
-type FormValues = z.infer<typeof schema>;
+type FormValues = { email: string; password: string };
 
 export default function LoginPage() {
   const router = useRouter();
   const { setAuth, token } = useAuth();
+  const t = useTranslations();
   const [hydrated, setHydrated] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
@@ -40,6 +37,11 @@ export default function LoginPage() {
   useEffect(() => {
     if (hydrated && token) router.replace("/dashboard");
   }, [hydrated, token, router]);
+
+  const schema = z.object({
+    email: z.string().email(t("login.error.email")),
+    password: z.string().min(1, t("login.error.password")),
+  });
 
   const form = useForm<FormValues>({
     resolver: zodResolver(schema),
@@ -54,12 +56,12 @@ export default function LoginPage() {
     try {
       const res = await endpoints.auth.login(values.email, values.password);
       setAuth(res.access_token, res.user);
-      toast.success(`Xin chào, ${res.user.full_name}`);
+      toast.success(t("login.toast.success", { name: res.user.full_name }));
       router.replace("/dashboard");
     } catch (err) {
       const msg =
-        err instanceof ApiError ? String(err.message) : "Lỗi kết nối";
-      toast.error("Đăng nhập thất bại", { description: msg });
+        err instanceof ApiError ? String(err.message) : t("login.toast.error.connection");
+      toast.error(t("login.toast.error"), { description: msg });
     } finally {
       setSubmitting(false);
     }
@@ -81,8 +83,8 @@ export default function LoginPage() {
         <CardHeader className="space-y-4">
           <Logo size="lg" />
           <div>
-            <CardTitle className="text-xl">AI20K Data Catalog</CardTitle>
-            <CardDescription>Đăng nhập để truy cập hệ thống</CardDescription>
+            <CardTitle className="text-xl">{t("login.title")}</CardTitle>
+            <CardDescription>{t("login.description")}</CardDescription>
           </div>
         </CardHeader>
         <CardContent>
@@ -92,7 +94,7 @@ export default function LoginPage() {
             noValidate
           >
             <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
+              <Label htmlFor="email">{t("login.email")}</Label>
               <Input
                 id="email"
                 type="email"
@@ -106,7 +108,7 @@ export default function LoginPage() {
               )}
             </div>
             <div className="space-y-2">
-              <Label htmlFor="password">Mật khẩu</Label>
+              <Label htmlFor="password">{t("login.password")}</Label>
               <Input
                 id="password"
                 type="password"
@@ -121,11 +123,11 @@ export default function LoginPage() {
             </div>
             <Button type="submit" className="w-full" disabled={submitting}>
               {submitting && <Loader2 className="size-4 mr-2 animate-spin" />}
-              Đăng nhập
+              {submitting ? t("login.submitting") : t("login.submit")}
             </Button>
 
             <div className="text-xs text-muted-foreground pt-2 border-t border-border space-y-1">
-              <div className="font-medium text-foreground">Tài khoản demo:</div>
+              <div className="font-medium text-foreground">{t("login.demo.heading")}</div>
               <div>
                 <code className="bg-muted px-1.5 py-0.5 rounded font-mono">
                   steward@example.com

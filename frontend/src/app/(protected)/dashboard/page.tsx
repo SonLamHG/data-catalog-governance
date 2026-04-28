@@ -24,13 +24,14 @@ import {
 import { endpoints } from "@/lib/endpoints";
 import {
   READINESS_BAR_COLORS,
-  READINESS_LABEL_VI,
   READINESS_ORDER,
   SENSITIVITY_BAR_COLORS,
   SENSITIVITY_COLOR,
-  SENSITIVITY_LABEL_VI,
+  getSensitivityLabel,
+  getReadinessLabel,
   readinessColor,
 } from "@/lib/format";
+import { useTranslations } from "@/lib/i18n";
 import {
   Card,
   CardContent,
@@ -43,6 +44,7 @@ import { EmptyState } from "@/components/app/empty-state";
 import { cn } from "@/lib/utils";
 
 export default function DashboardPage() {
+  const t = useTranslations();
   const { data, isLoading } = useQuery({
     queryKey: ["dashboard"],
     queryFn: () => endpoints.dashboard.get(),
@@ -56,9 +58,9 @@ export default function DashboardPage() {
   return (
     <div className="p-6 space-y-6 max-w-7xl">
       <div>
-        <h1 className="text-xl font-semibold">Dashboard</h1>
+        <h1 className="text-xl font-semibold">{t("dashboard.title")}</h1>
         <p className="text-sm text-muted-foreground">
-          Tổng quan tình trạng catalog và governance
+          {t("dashboard.subtitle")}
         </p>
       </div>
 
@@ -80,13 +82,13 @@ export default function DashboardPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
             <MetricCard
               icon={Database}
-              label="Tổng số dataset"
+              label={t("dashboard.kpi.total")}
               value={data.total_datasets}
-              hint={`${Object.keys(data.datasets_by_source).length} nguồn`}
+              hint={t("dashboard.kpi.sources", { count: Object.keys(data.datasets_by_source).length })}
             />
             <MetricCard
               icon={Activity}
-              label="Readiness trung bình"
+              label={t("dashboard.kpi.readiness")}
               value={
                 data.avg_readiness_score != null
                   ? data.avg_readiness_score.toFixed(1)
@@ -97,18 +99,18 @@ export default function DashboardPage() {
                   ? readinessColor(data.avg_readiness_score)
                   : "text-muted-foreground"
               }
-              hint="Thang 0–100"
+              hint={t("dashboard.kpi.readiness.hint")}
             />
             <MetricCard
               icon={FileText}
-              label="Thiếu description"
+              label={t("dashboard.kpi.missing_desc")}
               value={data.datasets_missing_description}
-              hint={`${data.datasets_missing_owner} thiếu owner`}
+              hint={t("dashboard.kpi.missing_owner", { count: data.datasets_missing_owner })}
               tone={data.datasets_missing_description > 0 ? "warn" : "ok"}
             />
             <MetricCard
               icon={ShieldAlert}
-              label="Vi phạm đang mở"
+              label={t("dashboard.kpi.violations")}
               value={data.recent_violations_count}
               tone={data.recent_violations_count > 0 ? "danger" : "ok"}
               hint={
@@ -117,7 +119,7 @@ export default function DashboardPage() {
                     href="/violations"
                     className="text-destructive hover:underline font-medium"
                   >
-                    Xem chi tiết →
+                    {t("dashboard.kpi.violations.detail")}
                   </Link>
                 ) : undefined
               }
@@ -128,19 +130,19 @@ export default function DashboardPage() {
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <Card>
               <CardHeader className="pb-2">
-                <CardTitle className="text-sm">Phân bố Sensitivity</CardTitle>
+                <CardTitle className="text-sm">{t("dashboard.chart.sensitivity")}</CardTitle>
               </CardHeader>
               <CardContent>
-                <SensitivityChart data={data.datasets_by_sensitivity} />
+                <SensitivityChart data={data.datasets_by_sensitivity} t={t} />
               </CardContent>
             </Card>
 
             <Card>
               <CardHeader className="pb-2">
-                <CardTitle className="text-sm">Phân bố Readiness</CardTitle>
+                <CardTitle className="text-sm">{t("dashboard.chart.readiness")}</CardTitle>
               </CardHeader>
               <CardContent>
-                <ReadinessChart data={data.datasets_by_readiness_level} />
+                <ReadinessChart data={data.datasets_by_readiness_level} t={t} />
               </CardContent>
             </Card>
           </div>
@@ -149,13 +151,13 @@ export default function DashboardPage() {
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
             <Card>
               <CardHeader className="pb-2">
-                <CardTitle className="text-sm">Theo nguồn hệ thống</CardTitle>
+                <CardTitle className="text-sm">{t("dashboard.source.title")}</CardTitle>
               </CardHeader>
               <CardContent className="space-y-2">
                 {Object.entries(data.datasets_by_source).length === 0 ? (
                   <EmptyState
                     icon={BarChart3}
-                    title="Chưa có nguồn"
+                    title={t("dashboard.source.empty")}
                     size="sm"
                   />
                 ) : (
@@ -193,7 +195,7 @@ export default function DashboardPage() {
               <CardHeader className="pb-2">
                 <CardTitle className="text-sm flex items-center gap-2">
                   <CheckCircle2 className="size-4 text-muted-foreground" />
-                  Chờ review
+                  {t("dashboard.review.title")}
                 </CardTitle>
               </CardHeader>
               <CardContent>
@@ -201,14 +203,14 @@ export default function DashboardPage() {
                   {data.datasets_pending_review}
                 </div>
                 <div className="text-xs text-muted-foreground mt-1">
-                  assessment đang chờ steward duyệt
+                  {t("dashboard.review.hint")}
                 </div>
                 {data.datasets_pending_review > 0 && (
                   <Link
                     href="/catalog"
                     className="mt-3 inline-flex text-xs text-primary hover:underline font-medium"
                   >
-                    Đi đến Catalog →
+                    {t("dashboard.review.goto")}
                   </Link>
                 )}
               </CardContent>
@@ -218,13 +220,13 @@ export default function DashboardPage() {
               <CardHeader className="pb-2 flex-row items-center justify-between">
                 <CardTitle className="text-sm flex items-center gap-2">
                   <Users className="size-4 text-muted-foreground" />
-                  Vi phạm gần đây
+                  {t("dashboard.violations.title")}
                 </CardTitle>
                 <Link
                   href="/violations"
                   className="text-xs text-muted-foreground hover:text-foreground hover:underline transition-colors"
                 >
-                  Xem tất cả →
+                  {t("dashboard.violations.viewall")}
                 </Link>
               </CardHeader>
               <CardContent>
@@ -268,8 +270,8 @@ export default function DashboardPage() {
                 ) : (
                   <EmptyState
                     icon={Inbox}
-                    title="Sạch sẽ"
-                    description="Không có vi phạm chính sách nào."
+                    title={t("dashboard.violations.empty.title")}
+                    description={t("dashboard.violations.empty.desc")}
                     size="sm"
                   />
                 )}
@@ -334,18 +336,19 @@ function MetricCard({
 }
 
 type ChartEntry = { name: string; count: number; color: string; label: string };
+type TFunc = ReturnType<typeof useTranslations>;
 
-function SensitivityChart({ data }: { data: Record<string, number> }) {
+function SensitivityChart({ data, t }: { data: Record<string, number>; t: TFunc }) {
   const entries: ChartEntry[] = Object.entries(data).map(([key, count]) => ({
     name: key,
     count,
     color: SENSITIVITY_BAR_COLORS[key] ?? "#94a3b8",
-    label: SENSITIVITY_LABEL_VI[key] ?? key,
+    label: getSensitivityLabel(key, t),
   }));
 
   if (entries.length === 0) {
     return (
-      <EmptyState icon={BarChart3} title="Chưa có dữ liệu" size="sm" />
+      <EmptyState icon={BarChart3} title={t("dashboard.chart.empty")} size="sm" />
     );
   }
 
@@ -396,19 +399,19 @@ function SensitivityChart({ data }: { data: Record<string, number> }) {
   );
 }
 
-function ReadinessChart({ data }: { data: Record<string, number> }) {
+function ReadinessChart({ data, t }: { data: Record<string, number>; t: TFunc }) {
   const entries: ChartEntry[] = READINESS_ORDER.filter(
     (k) => data[k] !== undefined,
   ).map((key) => ({
     name: key,
     count: data[key],
     color: READINESS_BAR_COLORS[key] ?? "#94a3b8",
-    label: READINESS_LABEL_VI[key] ?? key,
+    label: getReadinessLabel(key, t),
   }));
 
   if (entries.length === 0) {
     return (
-      <EmptyState icon={BarChart3} title="Chưa có dữ liệu" size="sm" />
+      <EmptyState icon={BarChart3} title={t("dashboard.chart.empty")} size="sm" />
     );
   }
 

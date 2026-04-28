@@ -10,6 +10,7 @@ import {
   VIOLATION_STATUS_COLOR,
   formatDate,
 } from "@/lib/format";
+import { useTranslations, useI18n } from "@/lib/i18n";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -21,6 +22,8 @@ const SEVERITIES = ["critical", "high", "medium", "low"] as const;
 type Severity = (typeof SEVERITIES)[number];
 
 export default function ViolationsPage() {
+  const t = useTranslations();
+  const locale = useI18n((s) => s.locale);
   const [severity, setSeverity] = useState<Severity | "all">("all");
 
   const { data, isLoading } = useQuery({
@@ -32,9 +35,9 @@ export default function ViolationsPage() {
   return (
     <div className="p-6 space-y-5 max-w-6xl">
       <div>
-        <h1 className="text-xl font-semibold">Vi phạm chính sách</h1>
+        <h1 className="text-xl font-semibold">{t("violations.title")}</h1>
         <p className="text-sm text-muted-foreground">
-          Các vi phạm policy phát hiện trên dataset
+          {t("violations.subtitle")}
         </p>
       </div>
 
@@ -44,7 +47,7 @@ export default function ViolationsPage() {
           variant={severity === "all" ? "default" : "outline"}
           onClick={() => setSeverity("all")}
         >
-          Tất cả
+          {t("violations.filter.all")}
         </Button>
         {SEVERITIES.map((s) => (
           <Button
@@ -104,7 +107,7 @@ export default function ViolationsPage() {
                       {v.message}
                     </p>
                     <div className="text-xs text-muted-foreground mt-2">
-                      {formatDate(v.created_at)}
+                      {formatDate(v.created_at, locale)}
                     </div>
                   </div>
                 </div>
@@ -117,11 +120,11 @@ export default function ViolationsPage() {
           <CardContent>
             <EmptyState
               icon={ShieldCheck}
-              title="Không có vi phạm"
+              title={t("violations.empty.title")}
               description={
                 severity !== "all"
-                  ? `Không có vi phạm nào ở mức "${severity}".`
-                  : "Toàn bộ catalog đang tuân thủ chính sách."
+                  ? t("violations.empty.desc.filtered", { severity })
+                  : t("violations.empty.desc")
               }
               action={
                 severity !== "all" ? (
@@ -130,7 +133,7 @@ export default function ViolationsPage() {
                     variant="outline"
                     onClick={() => setSeverity("all")}
                   >
-                    Xem tất cả mức độ
+                    {t("violations.show_all")}
                   </Button>
                 ) : undefined
               }

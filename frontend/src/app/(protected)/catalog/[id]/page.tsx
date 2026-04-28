@@ -8,12 +8,13 @@ import { toast } from "sonner";
 
 import { endpoints } from "@/lib/endpoints";
 import {
-  DIMENSION_LABEL_VI,
-  READINESS_LABEL_VI,
-  REVIEW_STATUS_LABEL_VI,
+  getDimensionLabel,
+  getReadinessLabel,
+  getReviewStatusLabel,
   formatDate,
   readinessColor,
 } from "@/lib/format";
+import { useTranslations, useI18n } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -50,6 +51,8 @@ export default function DatasetDetailPage({
   const { id } = use(params);
   const datasetId = Number(id);
   const { hasRole } = useAuth();
+  const t = useTranslations();
+  const locale = useI18n((s) => s.locale);
   const canWrite = hasRole("admin", "data_steward");
   const [reassessing, setReassessing] = useState(false);
   const [lineageView, setLineageView] = useState<"graph" | "list" | "impact">("graph");
@@ -63,15 +66,13 @@ export default function DatasetDetailPage({
     setReassessing(true);
     try {
       const res = await endpoints.ai.assessReadiness(datasetId);
-      toast.success("Đã chấm điểm lại", {
-        description: `Score ${res.overall_score.toFixed(1)} · ${
-          READINESS_LABEL_VI[res.current_level] ?? res.current_level
-        }`,
+      toast.success(t("detail.reassess.success"), {
+        description: `Score ${res.overall_score.toFixed(1)} · ${getReadinessLabel(res.current_level, t)}`,
       });
       await query.refetch();
     } catch (err) {
-      toast.error("Không thể chấm điểm lại", {
-        description: err instanceof Error ? err.message : "Lỗi không xác định",
+      toast.error(t("detail.reassess.error"), {
+        description: err instanceof Error ? err.message : t("detail.reassess.error.unknown"),
       });
     } finally {
       setReassessing(false);
@@ -92,9 +93,9 @@ export default function DatasetDetailPage({
     return (
       <div className="p-6">
         <Link href="/catalog" className="text-sm text-foreground/80 hover:underline">
-          ← Quay lại catalog
+          {t("detail.back.link")}
         </Link>
-        <div className="mt-6 text-foreground/80">Không tìm thấy dataset.</div>
+        <div className="mt-6 text-foreground/80">{t("detail.notfound")}</div>
       </div>
     );
   }
@@ -131,10 +132,10 @@ export default function DatasetDetailPage({
             <p className="text-xs text-muted-foreground max-w-3xl">{ds.description}</p>
           )}
           <div className="flex gap-4 text-xs text-muted-foreground pt-1">
-            <span>Owner: {ds.owner?.name ?? "—"}</span>
-            <span>Cập nhật: {formatDate(ds.updated_at)}</span>
+            <span>{t("detail.owner")} {ds.owner?.name ?? "—"}</span>
+            <span>{t("detail.updated")} {formatDate(ds.updated_at, locale)}</span>
             {ds.last_scanned_at && (
-              <span>Scan: {formatDate(ds.last_scanned_at)}</span>
+              <span>{t("detail.scan")} {formatDate(ds.last_scanned_at, locale)}</span>
             )}
           </div>
           <div className="flex flex-wrap gap-1 pt-1">
@@ -153,7 +154,7 @@ export default function DatasetDetailPage({
               trigger={
                 <Button variant="outline" size="sm">
                   <Pencil className="size-3.5 mr-1" />
-                  Sửa metadata
+                  {t("detail.edit")}
                 </Button>
               }
               onSaved={() => query.refetch()}
@@ -168,7 +169,7 @@ export default function DatasetDetailPage({
               ) : (
                 <Sparkles className="size-3.5 mr-1" />
               )}
-              AI chấm lại Readiness
+              {t("detail.reassess")}
             </Button>
           </div>
         )}
@@ -176,15 +177,14 @@ export default function DatasetDetailPage({
 
       <Tabs defaultValue="overview">
         <TabsList>
-          <TabsTrigger value="overview">Tổng quan</TabsTrigger>
+          <TabsTrigger value="overview">{t("detail.tab.overview")}</TabsTrigger>
           <TabsTrigger value="schema">
-            Schema ({ds.columns.length})
+            {t("detail.tab.schema", { count: ds.columns.length })}
           </TabsTrigger>
-          <TabsTrigger value="readiness">Readiness</TabsTrigger>
-          <TabsTrigger value="sensitivity">Sensitivity</TabsTrigger>
+          <TabsTrigger value="readiness">{t("detail.tab.readiness")}</TabsTrigger>
+          <TabsTrigger value="sensitivity">{t("detail.tab.sensitivity")}</TabsTrigger>
           <TabsTrigger value="lineage">
-            Lineage (
-            {ds.lineage_incoming.length + ds.lineage_outgoing.length})
+            {t("detail.tab.lineage", { count: ds.lineage_incoming.length + ds.lineage_outgoing.length })}
           </TabsTrigger>
         </TabsList>
 
@@ -193,7 +193,7 @@ export default function DatasetDetailPage({
             <Card>
               <CardHeader className="pb-2">
                 <CardTitle className="text-sm text-muted-foreground">
-                  Readiness Score
+                  {t("detail.overview.score")}
                 </CardTitle>
               </CardHeader>
               <CardContent>
@@ -206,40 +206,38 @@ export default function DatasetDetailPage({
                 </div>
                 <div className="text-xs text-muted-foreground mt-1">
                   {ds.readiness
-                    ? READINESS_LABEL_VI[ds.readiness.current_level] ??
-                      ds.readiness.current_level
-                    : "Chưa chấm"}
+                    ? getReadinessLabel(ds.readiness.current_level, t)
+                    : t("detail.overview.not_assessed")}
                 </div>
               </CardContent>
             </Card>
             <Card>
               <CardHeader className="pb-2">
                 <CardTitle className="text-sm text-muted-foreground">
-                  Sensitivity
+                  {t("detail.overview.sensitivity")}
                 </CardTitle>
               </CardHeader>
               <CardContent>
                 <SensitivityBadge value={ds.sensitivity?.label ?? null} />
                 {ds.sensitivity && (
                   <div className="text-xs text-muted-foreground mt-2">
-                    Confidence:{" "}
+                    {t("detail.overview.confidence")}{" "}
                     <span className="font-mono">
                       {(ds.sensitivity.confidence * 100).toFixed(0)}%
                     </span>
                     {" · "}
-                    {REVIEW_STATUS_LABEL_VI[ds.sensitivity.review_status] ??
-                      ds.sensitivity.review_status}
+                    {getReviewStatusLabel(ds.sensitivity.review_status, t)}
                   </div>
                 )}
               </CardContent>
             </Card>
             <Card>
               <CardHeader className="pb-2">
-                <CardTitle className="text-sm text-muted-foreground">Schema</CardTitle>
+                <CardTitle className="text-sm text-muted-foreground">{t("detail.overview.schema")}</CardTitle>
               </CardHeader>
               <CardContent>
                 <div className="text-3xl font-semibold">{ds.columns.length}</div>
-                <div className="text-xs text-muted-foreground mt-1">cột</div>
+                <div className="text-xs text-muted-foreground mt-1">{t("detail.overview.columns")}</div>
               </CardContent>
             </Card>
           </div>
@@ -250,10 +248,10 @@ export default function DatasetDetailPage({
             <Table zebra>
               <TableHeader sticky>
                 <TableRow>
-                  <TableHead>Tên cột</TableHead>
-                  <TableHead>Kiểu dữ liệu</TableHead>
-                  <TableHead>Nullable</TableHead>
-                  <TableHead>Mô tả</TableHead>
+                  <TableHead>{t("detail.schema.name")}</TableHead>
+                  <TableHead>{t("detail.schema.type")}</TableHead>
+                  <TableHead>{t("detail.schema.nullable")}</TableHead>
+                  <TableHead>{t("detail.schema.desc")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -292,7 +290,7 @@ export default function DatasetDetailPage({
           {!ds.readiness ? (
             <Card>
               <CardContent className="py-8 text-center text-muted-foreground">
-                Dataset chưa có readiness assessment.
+                {t("detail.readiness.empty")}
               </CardContent>
             </Card>
           ) : (
@@ -302,7 +300,7 @@ export default function DatasetDetailPage({
                   <CardHeader className="pb-3">
                     <div className="flex items-center justify-between">
                       <CardTitle className="text-sm">
-                        5 Dimensions (DAMA)
+                        {t("detail.readiness.dimensions")}
                       </CardTitle>
                       <Badge variant="outline" className="font-mono text-[10px]">
                         {ds.readiness.model_version}
@@ -314,8 +312,7 @@ export default function DatasetDetailPage({
                       <div key={d.dimension_name}>
                         <div className="flex items-center justify-between text-xs text-foreground/80 mb-1">
                           <span className="font-medium">
-                            {DIMENSION_LABEL_VI[d.dimension_name] ??
-                              d.dimension_name}
+                            {getDimensionLabel(d.dimension_name, t)}
                           </span>
                           <span className={`font-mono ${readinessColor(d.score)}`}>
                             {d.score.toFixed(0)}
@@ -335,12 +332,12 @@ export default function DatasetDetailPage({
                 <div className="space-y-4">
                   <Card>
                     <CardHeader className="pb-2">
-                      <CardTitle className="text-sm">Blocking Gaps</CardTitle>
+                      <CardTitle className="text-sm">{t("detail.readiness.gaps")}</CardTitle>
                     </CardHeader>
                     <CardContent>
                       {ds.readiness.blocking_gaps.length === 0 ? (
                         <div className="text-sm text-muted-foreground">
-                          Không có gap nào cần lưu ý.
+                          {t("detail.readiness.gaps.empty")}
                         </div>
                       ) : (
                         <ul className="space-y-1.5 text-sm">
@@ -358,7 +355,7 @@ export default function DatasetDetailPage({
                   <Card>
                     <CardHeader className="pb-2">
                       <CardTitle className="text-sm">
-                        Recommended Actions
+                        {t("detail.readiness.actions")}
                       </CardTitle>
                     </CardHeader>
                     <CardContent>
@@ -383,9 +380,8 @@ export default function DatasetDetailPage({
 
               <div className="flex items-center justify-between text-xs text-muted-foreground pt-2">
                 <span>
-                  Chấm lúc: {formatDate(ds.readiness.assessed_at)} · Review:{" "}
-                  {REVIEW_STATUS_LABEL_VI[ds.readiness.review_status] ??
-                    ds.readiness.review_status}
+                  {t("detail.readiness.assessed_at")} {formatDate(ds.readiness.assessed_at, locale)} · {t("detail.readiness.review")}{" "}
+                  {getReviewStatusLabel(ds.readiness.review_status, t)}
                 </span>
                 {canWrite && (
                   <ReadinessReviewDialog
@@ -404,7 +400,7 @@ export default function DatasetDetailPage({
           {!ds.sensitivity ? (
             <Card>
               <CardContent className="py-8 text-center text-muted-foreground">
-                Dataset chưa được phân loại sensitivity.
+                {t("detail.sensitivity.empty")}
               </CardContent>
             </Card>
           ) : (
@@ -413,7 +409,7 @@ export default function DatasetDetailPage({
                 <div className="flex items-center gap-3">
                   <SensitivityBadge value={ds.sensitivity.label} />
                   <span className="text-sm text-foreground/80">
-                    Confidence:{" "}
+                    {t("detail.overview.confidence")}{" "}
                     <span className="font-mono">
                       {(ds.sensitivity.confidence * 100).toFixed(0)}%
                     </span>
@@ -422,20 +418,19 @@ export default function DatasetDetailPage({
                     {ds.sensitivity.model_version}
                   </Badge>
                   <Badge variant="secondary">
-                    {REVIEW_STATUS_LABEL_VI[ds.sensitivity.review_status] ??
-                      ds.sensitivity.review_status}
+                    {getReviewStatusLabel(ds.sensitivity.review_status, t)}
                   </Badge>
                 </div>
                 <div>
                   <div className="text-xs font-semibold text-muted-foreground uppercase mb-1">
-                    Giải thích
+                    {t("detail.sensitivity.explanation_label")}
                   </div>
                   <p className="text-sm">{ds.sensitivity.explanation}</p>
                 </div>
                 {ds.sensitivity.evidence.length > 0 && (
                   <div>
                     <div className="text-xs font-semibold text-muted-foreground uppercase mb-1">
-                      Evidence
+                      {t("detail.sensitivity.evidence_label")}
                     </div>
                     <ul className="text-sm space-y-1">
                       {ds.sensitivity.evidence.map((e, i) => (
@@ -448,7 +443,7 @@ export default function DatasetDetailPage({
                   </div>
                 )}
                 <div className="flex items-center justify-between pt-3 border-t text-xs text-muted-foreground">
-                  <span>Chấm lúc: {formatDate(ds.sensitivity.classified_at)}</span>
+                  <span>{t("detail.sensitivity.classified_at")} {formatDate(ds.sensitivity.classified_at, locale)}</span>
                   {canWrite && (
                     <SensitivityReviewDialog
                       datasetId={datasetId}
@@ -466,7 +461,7 @@ export default function DatasetDetailPage({
         <TabsContent value="lineage" className="pt-4">
           <div className="mb-3 flex items-center justify-between">
             <div className="text-xs text-muted-foreground">
-              {ds.lineage_incoming.length} đầu vào · {ds.lineage_outgoing.length} đầu ra
+              {t("detail.lineage.incoming", { count: ds.lineage_incoming.length })} · {t("detail.lineage.outgoing", { count: ds.lineage_outgoing.length })}
             </div>
             <div className="inline-flex rounded-md border border-border p-0.5">
               <Button
