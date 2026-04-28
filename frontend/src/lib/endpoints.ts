@@ -25,6 +25,8 @@ type LoginResponse =
   paths["/api/v1/auth/login"]["post"]["responses"]["200"]["content"]["application/json"];
 type AuthMe =
   paths["/api/v1/auth/me"]["get"]["responses"]["200"]["content"]["application/json"];
+type ImportJobResult =
+  paths["/api/v1/datasets/imports/{import_id}"]["get"]["responses"]["200"]["content"]["application/json"];
 
 export type {
   DatasetSummary,
@@ -39,6 +41,7 @@ export type {
   AuthMe,
   LineageGraphResponse,
   ColumnLineageEdgeRead,
+  ImportJobResult,
 };
 
 export type DatasetListParams = {
@@ -80,6 +83,18 @@ export const endpoints = {
         method: "PATCH",
         body,
       }),
+  },
+
+  imports: {
+    create: (datasetsFile: File, columnsFile: File) => {
+      const fd = new FormData();
+      fd.append("datasets_file", datasetsFile);
+      fd.append("columns_file", columnsFile);
+      return api<ImportJobResult>("/datasets/import", {
+        method: "POST",
+        body: fd,
+      });
+    },
   },
 
   search: {

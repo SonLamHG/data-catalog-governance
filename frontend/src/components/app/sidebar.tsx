@@ -7,10 +7,19 @@ import {
   LayoutDashboard,
   ShieldAlert,
   Sparkles,
+  Upload,
 } from "lucide-react";
+import { useAuth } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 
-const NAV = [
+type NavItem = {
+  href: string;
+  label: string;
+  icon: typeof Database;
+  roles?: string[];
+};
+
+const NAV: NavItem[] = [
   {
     href: "/dashboard",
     label: "Dashboard",
@@ -22,6 +31,12 @@ const NAV = [
     icon: Database,
   },
   {
+    href: "/import",
+    label: "Import",
+    icon: Upload,
+    roles: ["admin", "data_steward"],
+  },
+  {
     href: "/violations",
     label: "Vi phạm",
     icon: ShieldAlert,
@@ -30,6 +45,7 @@ const NAV = [
 
 export function Sidebar() {
   const pathname = usePathname();
+  const userRoles = useAuth((s) => s.user?.roles ?? []);
 
   return (
     <aside className="w-56 border-r border-slate-200 bg-white flex flex-col shrink-0">
@@ -47,6 +63,9 @@ export function Sidebar() {
 
       <nav className="flex-1 p-3 space-y-1">
         {NAV.map((item) => {
+          if (item.roles && !item.roles.some((r) => userRoles.includes(r))) {
+            return null;
+          }
           const Icon = item.icon;
           const active =
             pathname === item.href || pathname.startsWith(item.href + "/");
