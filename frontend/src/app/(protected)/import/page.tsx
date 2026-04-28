@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { endpoints, type ImportJobResult } from "@/lib/endpoints";
 import { useAuth } from "@/lib/auth";
+import { useTranslations } from "@/lib/i18n";
 import {
   Card,
   CardContent,
@@ -28,6 +29,7 @@ const MAX_SIZE = 10 * 1024 * 1024;
 const ACCEPT = ".csv,text/csv";
 
 export default function ImportPage() {
+  const t = useTranslations();
   const userRoles = useAuth((s) => s.user?.roles ?? []);
   const canImport = userRoles.some((r) =>
     ["admin", "data_steward"].includes(r),
@@ -45,20 +47,20 @@ export default function ImportPage() {
       const errCount = job.errors?.length ?? 0;
       if (job.status === "completed" && errCount === 0) {
         toast.success(
-          `Import thành công ${job.processed_rows}/${job.total_rows} dataset`,
+          t("import.toast.success", { processed: job.processed_rows, total: job.total_rows }),
         );
       } else if (job.status === "completed") {
-        toast.warning(`Import xong với ${errCount} lỗi`, {
+        toast.warning(t("import.toast.warning", { count: errCount }), {
           description: "Xem chi tiết bên dưới",
         });
       } else {
-        toast.error("Import thất bại", {
+        toast.error(t("import.toast.error"), {
           description: "Xem chi tiết lỗi bên dưới",
         });
       }
     },
     onError: (err: Error) => {
-      toast.error("Không thể gửi file", {
+      toast.error(t("import.toast.send_error"), {
         description: err.message,
       });
     },
@@ -66,7 +68,7 @@ export default function ImportPage() {
 
   function handleSubmit() {
     if (!datasetsFile || !columnsFile) {
-      toast.error("Vui lòng chọn cả 2 file CSV");
+      toast.error(t("import.need_both"));
       return;
     }
     mutation.mutate({ d: datasetsFile, c: columnsFile });
@@ -83,8 +85,7 @@ export default function ImportPage() {
       <div className="p-6 max-w-2xl">
         <Card>
           <CardContent className="p-6 text-sm text-foreground/80">
-            Bạn không có quyền truy cập trang Import. Chức năng này dành cho
-            admin và data steward.
+            {t("import.no_permission")}
           </CardContent>
         </Card>
       </div>
@@ -94,31 +95,32 @@ export default function ImportPage() {
   return (
     <div className="p-6 space-y-5 max-w-3xl">
       <div>
-        <h1 className="text-xl font-semibold">Import Dataset</h1>
+        <h1 className="text-xl font-semibold">{t("import.title")}</h1>
         <p className="text-sm text-muted-foreground mt-1">
-          Upload metadata datasets và columns dưới dạng CSV. File phải UTF-8,
-          tối đa 10MB mỗi file.
+          {t("import.subtitle")}
         </p>
       </div>
 
       <Card>
         <CardHeader>
-          <CardTitle>Upload CSV</CardTitle>
+          <CardTitle>{t("import.upload.title")}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <Dropzone
-            label="Datasets CSV"
+            label={t("import.datasets_csv")}
             description="Headers: dataset_name, source_system, description, owner_team, tags, refresh_frequency, row_count_estimate, last_updated"
             file={datasetsFile}
             onChange={setDatasetsFile}
             disabled={mutation.isPending}
+            t={t}
           />
           <Dropzone
-            label="Columns CSV"
+            label={t("import.columns_csv")}
             description="Headers: dataset_name, column_name, data_type, nullable, description"
             file={columnsFile}
             onChange={setColumnsFile}
             disabled={mutation.isPending}
+            t={t}
           />
           <div className="flex gap-2 pt-2">
             <Button
@@ -127,18 +129,18 @@ export default function ImportPage() {
                 !datasetsFile || !columnsFile || mutation.isPending
               }
             >
-              {mutation.isPending ? "Đang import..." : "Import"}
+              {mutation.isPending ? t("import.submitting") : t("import.submit")}
             </Button>
             {(datasetsFile || columnsFile) && !mutation.isPending && (
               <Button variant="outline" onClick={reset}>
-                Xoá form
+                {t("import.reset")}
               </Button>
             )}
           </div>
         </CardContent>
       </Card>
 
-      {result && <StatusCard result={result} onReset={reset} />}
+      {result && <StatusCard result={result} onReset={reset} t={t} />}
     </div>
   );
 }
@@ -149,6 +151,7 @@ type DropzoneProps = {
   file: File | null;
   onChange: (file: File | null) => void;
   disabled?: boolean;
+  t: ReturnType<typeof useTranslations>;
 };
 
 function Dropzone({
@@ -157,13 +160,14 @@ function Dropzone({
   file,
   onChange,
   disabled,
+  t,
 }: DropzoneProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragOver, setDragOver] = useState(false);
 
   function validate(f: File): string | null {
-    if (!/\.csv$/i.test(f.name)) return "Chỉ chấp nhận file .csv";
-    if (f.size > MAX_SIZE) return "File vượt quá 10MB";
+    if (!/\.csv$/i.test(f.name)) return t("import.dropzone.error.type");
+    if (f.size > MAX_SIZE) return t("import.dropzone.error.size");
     return null;
   }
 
@@ -234,8 +238,8 @@ function Dropzone({
           <div className="text-center">
             <Upload className="mx-auto size-6 text-muted-foreground mb-2" />
             <div className="text-sm text-foreground/80">
-              Kéo thả file vào đây hoặc{" "}
-              <span className="text-primary font-medium">click để chọn</span>
+              {t("import.dropzone.hint")}{" "}
+              <span className="text-primary font-medium">{t("import.dropzone.click")}</span>
             </div>
             <div className="text-xs text-muted-foreground mt-1">{description}</div>
           </div>
@@ -259,9 +263,11 @@ function Dropzone({
 function StatusCard({
   result,
   onReset,
+  t,
 }: {
   result: ImportJobResult;
   onReset: () => void;
+  t: ReturnType<typeof useTranslations>;
 }) {
   const errCount = result.errors?.length ?? 0;
   const failed = result.status === "failed";
@@ -277,7 +283,7 @@ function StatusCard({
   return (
     <Card>
       <CardHeader className="flex-row items-center justify-between gap-3 space-y-0">
-        <CardTitle className="text-base">Kết quả import</CardTitle>
+        <CardTitle className="text-base">{t("import.result.title")}</CardTitle>
         <Badge variant="outline" className={cn("font-medium", badgeCls)}>
           <Icon className="size-3.5 mr-1" />
           {result.status}
@@ -285,18 +291,18 @@ function StatusCard({
       </CardHeader>
       <CardContent className="space-y-3 text-sm">
         <div className="grid grid-cols-3 gap-3">
-          <KV label="File" value={result.filename} />
+          <KV label={t("import.result.file")} value={result.filename} />
           <KV
-            label="Rows xử lý"
+            label={t("import.result.rows")}
             value={`${result.processed_rows}/${result.total_rows}`}
           />
-          <KV label="Lỗi" value={String(errCount)} />
+          <KV label={t("import.result.errors")} value={String(errCount)} />
         </div>
 
         {hasErrors && (
           <div className="rounded-md border border-amber-200 bg-amber-50 p-3">
             <div className="text-xs font-semibold text-amber-800 mb-1.5">
-              Errors:
+              {t("import.result.errors.label")}
             </div>
             <ul className="text-xs text-amber-900 space-y-1 max-h-48 overflow-auto">
               {result.errors!.map((err, i) => (
@@ -310,10 +316,10 @@ function StatusCard({
 
         <div className="flex gap-2 pt-2">
           <Link href="/catalog" className={buttonVariants({ size: "sm" })}>
-            Xem trong Catalog
+            {t("import.result.view")}
           </Link>
           <Button variant="outline" size="sm" onClick={onReset}>
-            Import file khác
+            {t("import.result.another")}
           </Button>
         </div>
       </CardContent>

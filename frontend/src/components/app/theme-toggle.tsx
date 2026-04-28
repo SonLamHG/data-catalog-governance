@@ -14,15 +14,17 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+import { useTranslations } from "@/lib/i18n";
 
 const OPTIONS = [
-  { value: "light", label: "Sáng", icon: Sun },
-  { value: "dark", label: "Tối", icon: Moon },
-  { value: "system", label: "Theo hệ thống", icon: Monitor },
+  { value: "light", icon: Sun },
+  { value: "dark", icon: Moon },
+  { value: "system", icon: Monitor },
 ] as const;
 
 export function ThemeToggle() {
   const { theme, setTheme, resolvedTheme } = useTheme();
+  const t = useTranslations();
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
 
@@ -43,8 +45,8 @@ export function ThemeToggle() {
           <Button
             variant="ghost"
             size="icon-sm"
-            aria-label="Đổi giao diện"
-            title="Đổi giao diện"
+            aria-label={t("theme.aria")}
+            title={t("theme.aria")}
           />
         }
       >
@@ -52,7 +54,7 @@ export function ThemeToggle() {
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-44">
         <DropdownMenuGroup>
-          <DropdownMenuLabel>Giao diện</DropdownMenuLabel>
+          <DropdownMenuLabel>{t("theme.label")}</DropdownMenuLabel>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
         {OPTIONS.map((opt) => {
@@ -65,7 +67,7 @@ export function ThemeToggle() {
               className={cn(active && "text-primary")}
             >
               <OptIcon className="size-4 mr-2" />
-              <span className="flex-1">{opt.label}</span>
+              <span className="flex-1">{t(`theme.${opt.value}`)}</span>
               {active && <Check className="size-3.5" />}
             </DropdownMenuItem>
           );

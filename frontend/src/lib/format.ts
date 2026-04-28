@@ -1,8 +1,8 @@
-export function formatDate(iso: string | null | undefined): string {
+export function formatDate(iso: string | null | undefined, locale: "vi" | "en" = "vi"): string {
   if (!iso) return "—";
   try {
     const d = new Date(iso);
-    return d.toLocaleString("vi-VN", {
+    return d.toLocaleString(locale === "en" ? "en-US" : "vi-VN", {
       year: "numeric",
       month: "2-digit",
       day: "2-digit",
@@ -59,6 +59,41 @@ export const REVIEW_STATUS_LABEL_VI: Record<string, string> = {
   approved: "Đã duyệt",
   rejected: "Từ chối",
 };
+
+// Locale-aware label getters — pass the t() function from useTranslations()
+type TFunc = (key: import("@/lib/i18n").TranslationKey) => string;
+
+export function getSensitivityLabel(key: string, t: TFunc): string {
+  try {
+    return t(`sensitivity.${key}` as import("@/lib/i18n").TranslationKey);
+  } catch {
+    return SENSITIVITY_LABEL_VI[key] ?? key;
+  }
+}
+
+export function getReadinessLabel(key: string, t: TFunc): string {
+  try {
+    return t(`readiness.${key}` as import("@/lib/i18n").TranslationKey);
+  } catch {
+    return READINESS_LABEL_VI[key] ?? key;
+  }
+}
+
+export function getDimensionLabel(key: string, t: TFunc): string {
+  try {
+    return t(`dimension.${key}` as import("@/lib/i18n").TranslationKey);
+  } catch {
+    return DIMENSION_LABEL_VI[key] ?? key;
+  }
+}
+
+export function getReviewStatusLabel(key: string, t: TFunc): string {
+  try {
+    return t(`review_status.${key}` as import("@/lib/i18n").TranslationKey);
+  } catch {
+    return REVIEW_STATUS_LABEL_VI[key] ?? key;
+  }
+}
 
 export function readinessColor(score: number | null | undefined): string {
   if (score === null || score === undefined) return "text-muted-foreground";

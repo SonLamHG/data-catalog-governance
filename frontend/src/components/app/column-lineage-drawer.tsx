@@ -12,14 +12,8 @@ import {
 } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { endpoints } from "@/lib/endpoints";
-
-const TRANSFORMATION_TYPE_LABEL_VI: Record<string, string> = {
-  identity: "Sao chép",
-  transformation: "Biến đổi",
-  aggregation: "Tổng hợp",
-  join: "Kết hợp",
-  filter: "Lọc",
-};
+import { useTranslations } from "@/lib/i18n";
+import type { TranslationKey } from "@/lib/i18n";
 
 const TRANSFORMATION_TYPE_COLOR: Record<string, string> = {
   identity: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300",
@@ -41,6 +35,7 @@ export function ColumnLineageDrawer({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const t = useTranslations();
   const query = useQuery({
     queryKey: ["lineage-columns", edgeId],
     queryFn: () => endpoints.lineage.columns(edgeId!),
@@ -71,13 +66,13 @@ export function ColumnLineageDrawer({
         {query.isError && (
           <div className="rounded border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700 dark:border-rose-800 dark:bg-rose-950/30 dark:text-rose-300">
             <Loader2 className="mr-2 inline h-4 w-4" />
-            Không tải được column lineage
+            {t("lineage.column.error")}
           </div>
         )}
 
         {query.data && query.data.length === 0 && (
           <div className="rounded-md border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
-            Chưa có column-level lineage cho edge này.
+            {t("lineage.column.empty")}
           </div>
         )}
 
@@ -103,7 +98,7 @@ export function ColumnLineageDrawer({
                       (TRANSFORMATION_TYPE_COLOR[m.transformation_type] ?? "")
                     }
                   >
-                    {TRANSFORMATION_TYPE_LABEL_VI[m.transformation_type] ??
+                    {t((`transformation.${m.transformation_type}`) as TranslationKey) ??
                       m.transformation_type}
                   </Badge>
                 </div>

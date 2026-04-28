@@ -1,5 +1,8 @@
+"use client";
+
 import { cn } from "@/lib/utils";
-import { READINESS_LABEL_VI, readinessColor } from "@/lib/format";
+import { getReadinessLabel, readinessColor } from "@/lib/format";
+import { useTranslations } from "@/lib/i18n";
 
 export function ReadinessBar({
   score,
@@ -10,6 +13,7 @@ export function ReadinessBar({
   level: string | null | undefined;
   compact?: boolean;
 }) {
+  const t = useTranslations();
   const val = score ?? 0;
   return (
     <div className={cn("flex items-center gap-2", compact ? "text-xs" : "text-sm")}>
@@ -31,7 +35,7 @@ export function ReadinessBar({
       </span>
       {level && !compact && (
         <span className="text-xs text-muted-foreground shrink-0">
-          {READINESS_LABEL_VI[level] ?? level}
+          {getReadinessLabel(level, t)}
         </span>
       )}
     </div>

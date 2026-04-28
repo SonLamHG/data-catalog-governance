@@ -27,6 +27,7 @@ import {
   type FlowNodeData,
 } from "@/lib/lineage-graph";
 import type { components } from "@/types/api";
+import { useTranslations } from "@/lib/i18n";
 
 type LineageEdge = components["schemas"]["LineageEdge"];
 
@@ -229,13 +230,15 @@ function LineageGraphInner({
 }
 
 export function LineageGraph(props: LineageGraphProps) {
+  const t = useTranslations();
+
   if (props.incoming.length === 0 && props.outgoing.length === 0) {
     return (
       <div className="rounded-lg border border-dashed border-border bg-muted/30">
         <EmptyState
           icon={Network}
-          title="Chưa có lineage cho dataset này"
-          description="Import từ CSV hoặc đăng ký lineage qua API để hiển thị sơ đồ."
+          title={t("lineage.empty.title")}
+          description={t("lineage.empty.desc")}
         />
       </div>
     );
@@ -250,7 +253,7 @@ export function LineageGraph(props: LineageGraphProps) {
         <LineageGraphInner key={`lineage-${props.datasetId}`} {...props} />
       </ReactFlowProvider>
       <div className="pointer-events-none absolute right-3 top-3 rounded-full border border-border bg-card/85 px-2.5 py-1 text-[10px] font-medium text-muted-foreground backdrop-blur-sm">
-        {totalEdges} cạnh · {nodeCount} nút
+        {t("detail.lineage.nodes_edges", { edges: totalEdges, nodes: nodeCount })}
       </div>
     </div>
   );

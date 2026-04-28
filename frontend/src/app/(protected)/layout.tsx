@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Sidebar } from "@/components/app/sidebar";
 import { UserMenu } from "@/components/app/user-menu";
 import { ThemeToggle } from "@/components/app/theme-toggle";
+import { LanguageToggle } from "@/components/app/language-toggle";
 import { AuthGuard } from "@/components/app/auth-guard";
 
 export default function ProtectedLayout({ children }: { children: ReactNode }) {
@@ -15,6 +16,7 @@ export default function ProtectedLayout({ children }: { children: ReactNode }) {
               Data Catalog &amp; Governance
             </div>
             <div className="flex items-center gap-2">
+              <LanguageToggle />
               <ThemeToggle />
               <UserMenu />
             </div>

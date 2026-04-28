@@ -23,6 +23,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { endpoints, type DatasetDetail } from "@/lib/endpoints";
+import { useTranslations } from "@/lib/i18n";
 
 export function DatasetEditDialog({
   dataset,
@@ -33,6 +34,7 @@ export function DatasetEditDialog({
   trigger: ReactElement;
   onSaved?: () => void;
 }) {
+  const t = useTranslations();
   const [open, setOpen] = useState(false);
   const [description, setDescription] = useState(dataset.description ?? "");
   const [status, setStatus] = useState<string>(dataset.status ?? "active");
@@ -52,12 +54,12 @@ export function DatasetEditDialog({
         status,
         tags: tagList,
       });
-      toast.success("Đã cập nhật metadata");
+      toast.success(t("edit.toast.success"));
       setOpen(false);
       onSaved?.();
     } catch (err) {
-      toast.error("Cập nhật thất bại", {
-        description: err instanceof Error ? err.message : "Không xác định",
+      toast.error(t("edit.toast.error"), {
+        description: err instanceof Error ? err.message : t("edit.toast.error.unknown"),
       });
     } finally {
       setSubmitting(false);
@@ -69,11 +71,11 @@ export function DatasetEditDialog({
       <DialogTrigger render={trigger} />
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Sửa metadata — {dataset.name}</DialogTitle>
+          <DialogTitle>{t("edit.title", { name: dataset.name })}</DialogTitle>
         </DialogHeader>
         <div className="space-y-4 py-2">
           <div className="space-y-2">
-            <Label htmlFor="desc">Mô tả kỹ thuật</Label>
+            <Label htmlFor="desc">{t("edit.desc_label")}</Label>
             <Textarea
               id="desc"
               rows={3}
@@ -82,7 +84,7 @@ export function DatasetEditDialog({
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="status">Trạng thái</Label>
+            <Label htmlFor="status">{t("edit.status_label")}</Label>
             <Select
               value={status}
               onValueChange={(v) => setStatus(v ?? "active")}
@@ -98,7 +100,7 @@ export function DatasetEditDialog({
             </Select>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="tags">Tags (phân cách bằng dấu phẩy)</Label>
+            <Label htmlFor="tags">{t("edit.tags_label")}</Label>
             <Input
               id="tags"
               value={tags}
@@ -113,11 +115,11 @@ export function DatasetEditDialog({
             onClick={() => setOpen(false)}
             disabled={submitting}
           >
-            Huỷ
+            {t("edit.cancel")}
           </Button>
           <Button onClick={handleSubmit} disabled={submitting}>
             {submitting && <Loader2 className="size-4 mr-2 animate-spin" />}
-            Lưu
+            {t("edit.save")}
           </Button>
         </DialogFooter>
       </DialogContent>

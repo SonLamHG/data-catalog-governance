@@ -12,7 +12,8 @@ import {
   Rows4,
 } from "lucide-react";
 import { endpoints, type DatasetListParams } from "@/lib/endpoints";
-import { READINESS_LABEL_VI, SENSITIVITY_LABEL_VI } from "@/lib/format";
+import { getSensitivityLabel, getReadinessLabel } from "@/lib/format";
+import { useTranslations } from "@/lib/i18n";
 import {
   Table,
   TableBody,
@@ -49,6 +50,7 @@ const EMPTY_FILTERS: FilterState = {
 type Density = "comfortable" | "compact";
 
 export default function CatalogPage() {
+  const t = useTranslations();
   const [page, setPage] = useState(1);
   const [searchInput, setSearchInput] = useState("");
   const [activeSearch, setActiveSearch] = useState<string | null>(null);
@@ -140,16 +142,19 @@ export default function CatalogPage() {
         counts={counts}
         onToggle={toggleFilter}
         totalActive={totalActiveFilters}
+        t={t}
       />
 
       <div className="flex-1 min-w-0 p-6 space-y-4">
         <div className="flex items-center justify-between gap-4 flex-wrap">
           <div>
-            <h1 className="text-xl font-semibold">Catalog</h1>
+            <h1 className="text-xl font-semibold">{t("catalog.title")}</h1>
             <p className="text-sm text-muted-foreground">
               {datasetsQuery.isLoading
-                ? "Đang tải…"
-                : `${total} dataset${hasFilters ? " (đã lọc)" : ""}`}
+                ? t("catalog.loading")
+                : hasFilters
+                  ? t("catalog.count.filtered", { count: total })
+                  : t("catalog.count", { count: total })}
             </p>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
@@ -157,21 +162,21 @@ export default function CatalogPage() {
               <div className="relative">
                 <Search className="size-4 text-muted-foreground absolute left-2.5 top-1/2 -translate-y-1/2" />
                 <Input
-                  placeholder="Tìm dataset…"
+                  placeholder={t("catalog.search.placeholder")}
                   className="pl-8 w-60"
                   value={searchInput}
                   onChange={(e) => setSearchInput(e.target.value)}
                 />
               </div>
               <Button type="submit" variant="secondary">
-                Tìm
+                {t("catalog.search.button")}
               </Button>
             </form>
-            <DensityToggle value={density} onChange={setDensity} />
+            <DensityToggle value={density} onChange={setDensity} t={t} />
             {hasFilters && (
               <Button type="button" variant="ghost" onClick={clearAll} size="sm">
                 <X className="size-4 mr-1" />
-                Xoá lọc
+                {t("catalog.clear")}
                 {totalActiveFilters > 0 && (
                   <span className="ml-1 bg-primary/10 text-primary text-[10px] font-semibold px-1.5 py-0.5 rounded-full">
                     {totalActiveFilters}
@@ -195,14 +200,14 @@ export default function CatalogPage() {
             {filters.sensitivity.map((v) => (
               <FilterChip
                 key={`sen-${v}`}
-                label={SENSITIVITY_LABEL_VI[v] ?? v}
+                label={getSensitivityLabel(v, t)}
                 onRemove={() => toggleFilter("sensitivity", v)}
               />
             ))}
             {filters.readiness.map((v) => (
               <FilterChip
                 key={`rd-${v}`}
-                label={READINESS_LABEL_VI[v] ?? v}
+                label={getReadinessLabel(v, t)}
                 onRemove={() => toggleFilter("readiness", v)}
               />
             ))}
@@ -221,12 +226,12 @@ export default function CatalogPage() {
             <Table density={density} zebra>
               <TableHeader sticky>
                 <TableRow>
-                  <TableHead>Tên dataset</TableHead>
-                  <TableHead>Nguồn</TableHead>
-                  <TableHead>Owner</TableHead>
-                  <TableHead>Sensitivity</TableHead>
-                  <TableHead className="w-56">Readiness</TableHead>
-                  <TableHead>Tags</TableHead>
+                  <TableHead>{t("catalog.table.name")}</TableHead>
+                  <TableHead>{t("catalog.table.source")}</TableHead>
+                  <TableHead>{t("catalog.table.owner")}</TableHead>
+                  <TableHead>{t("catalog.table.sensitivity")}</TableHead>
+                  <TableHead className="w-56">{t("catalog.table.readiness")}</TableHead>
+                  <TableHead>{t("catalog.table.tags")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -243,11 +248,11 @@ export default function CatalogPage() {
                     <TableCell colSpan={6} className="whitespace-normal">
                       <EmptyState
                         icon={Inbox}
-                        title="Không có dataset phù hợp"
+                        title={t("catalog.empty.title")}
                         description={
                           hasFilters
-                            ? "Thử bỏ bớt vài bộ lọc, hoặc tìm bằng từ khoá khác."
-                            : "Chưa có dataset nào trong catalog."
+                            ? t("catalog.empty.desc.filtered")
+                            : t("catalog.empty.desc.none")
                         }
                         action={
                           hasFilters ? (
@@ -256,7 +261,7 @@ export default function CatalogPage() {
                               variant="outline"
                               onClick={clearAll}
                             >
-                              Xoá tất cả bộ lọc
+                              {t("catalog.empty.clear")}
                             </Button>
                           ) : undefined
                         }
@@ -330,7 +335,7 @@ export default function CatalogPage() {
         {total > 0 && (
           <div className="flex items-center justify-between text-sm">
             <div className="text-muted-foreground">
-              Trang {page} / {totalPages} &middot; {total} datasets
+              {t("catalog.pagination", { page, total: totalPages, count: total })}
             </div>
             <div className="flex gap-2">
               <Button
@@ -339,7 +344,7 @@ export default function CatalogPage() {
                 disabled={page <= 1}
                 onClick={() => setPage((p) => p - 1)}
               >
-                Trước
+                {t("catalog.prev")}
               </Button>
               <Button
                 variant="outline"
@@ -347,7 +352,7 @@ export default function CatalogPage() {
                 disabled={page >= totalPages}
                 onClick={() => setPage((p) => p + 1)}
               >
-                Sau
+                {t("catalog.next")}
               </Button>
             </div>
           </div>
@@ -360,20 +365,22 @@ export default function CatalogPage() {
 function DensityToggle({
   value,
   onChange,
+  t,
 }: {
   value: Density;
   onChange: (d: Density) => void;
+  t: ReturnType<typeof useTranslations>;
 }) {
   return (
     <div
       role="group"
-      aria-label="Mật độ bảng"
+      aria-label={t("catalog.density.label")}
       className="inline-flex rounded-lg border border-border bg-card p-0.5 shadow-sm"
     >
       <button
         type="button"
         aria-pressed={value === "comfortable"}
-        title="Thoải mái"
+        title={t("catalog.density.comfortable")}
         onClick={() => onChange("comfortable")}
         className={cn(
           "size-7 rounded-md grid place-items-center transition-colors",
@@ -387,7 +394,7 @@ function DensityToggle({
       <button
         type="button"
         aria-pressed={value === "compact"}
-        title="Gọn"
+        title={t("catalog.density.compact")}
         onClick={() => onChange("compact")}
         className={cn(
           "size-7 rounded-md grid place-items-center transition-colors",
@@ -416,7 +423,7 @@ function FilterChip({
         type="button"
         onClick={onRemove}
         className="hover:text-primary/70 transition-colors"
-        aria-label={`Bỏ ${label}`}
+        aria-label={label}
       >
         <X className="size-3" />
       </button>
@@ -430,6 +437,7 @@ function FilterSidebar({
   counts,
   onToggle,
   totalActive,
+  t,
 }: {
   filterOptions:
     | {
@@ -447,12 +455,13 @@ function FilterSidebar({
   };
   onToggle: (key: keyof FilterState, value: string) => void;
   totalActive: number;
+  t: ReturnType<typeof useTranslations>;
 }) {
   return (
     <aside className="w-60 border-r border-border bg-card p-5 space-y-6 shrink-0 overflow-y-auto">
       <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
         <SlidersHorizontal className="size-4" />
-        Bộ lọc
+        {t("filter.title")}
         {totalActive > 0 && (
           <span className="ml-auto bg-primary text-primary-foreground text-[10px] font-bold px-1.5 py-0.5 rounded-full">
             {totalActive}
@@ -461,31 +470,31 @@ function FilterSidebar({
       </div>
 
       <FilterGroup
-        title="Nguồn hệ thống"
+        title={t("filter.source")}
         options={filterOptions?.source_systems ?? []}
         selected={active.source_system}
         counts={counts.by_source}
         onToggle={(v) => onToggle("source_system", v)}
       />
       <FilterGroup
-        title="Sensitivity"
+        title={t("filter.sensitivity")}
         options={filterOptions?.sensitivity_levels ?? []}
         selected={active.sensitivity}
         counts={counts.by_sensitivity}
-        labelMap={SENSITIVITY_LABEL_VI}
+        getLabelFn={(v) => getSensitivityLabel(v, t)}
         onToggle={(v) => onToggle("sensitivity", v)}
       />
       <FilterGroup
-        title="Readiness"
+        title={t("filter.readiness")}
         options={filterOptions?.readiness_levels ?? []}
         selected={active.readiness}
         counts={counts.by_readiness}
-        labelMap={READINESS_LABEL_VI}
+        getLabelFn={(v) => getReadinessLabel(v, t)}
         onToggle={(v) => onToggle("readiness", v)}
       />
       {filterOptions && filterOptions.tags.length > 0 && (
         <FilterGroup
-          title="Tags"
+          title={t("filter.tags")}
           options={filterOptions.tags.slice(0, 15)}
           selected={active.tag}
           counts={{}}
@@ -501,14 +510,14 @@ function FilterGroup({
   options,
   selected,
   counts,
-  labelMap,
+  getLabelFn,
   onToggle,
 }: {
   title: string;
   options: string[];
   selected: string[];
   counts: Record<string, number>;
-  labelMap?: Record<string, string>;
+  getLabelFn?: (v: string) => string;
   onToggle: (v: string) => void;
 }) {
   if (options.length === 0) return null;
@@ -552,7 +561,7 @@ function FilterGroup({
                 )}
               </span>
               <span className="flex-1 truncate">
-                {labelMap?.[opt] ?? opt}
+                {getLabelFn ? getLabelFn(opt) : opt}
               </span>
               {count !== undefined && (
                 <span

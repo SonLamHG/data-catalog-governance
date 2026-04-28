@@ -25,6 +25,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { endpoints, type LineageGraphResponse } from "@/lib/endpoints";
 import { EmptyState } from "@/components/app/empty-state";
+import { useTranslations } from "@/lib/i18n";
 
 import { ColumnLineageDrawer } from "./column-lineage-drawer";
 
@@ -306,9 +307,7 @@ function ImpactGraphInner({
   return (
     <>
       {isLoading && (
-        <div className="absolute right-3 top-3 z-10 flex items-center gap-1 rounded-full border border-border bg-card/85 px-2.5 py-1 text-[10px] font-medium text-muted-foreground backdrop-blur-sm">
-          <Loader2 className="h-3 w-3 animate-spin" /> Đang tải...
-        </div>
+        <LoadingBadge />
       )}
       <ReactFlow
         nodes={nodes}
@@ -340,6 +339,15 @@ function ImpactGraphInner({
   );
 }
 
+function LoadingBadge() {
+  const t = useTranslations();
+  return (
+    <div className="absolute right-3 top-3 z-10 flex items-center gap-1 rounded-full border border-border bg-card/85 px-2.5 py-1 text-[10px] font-medium text-muted-foreground backdrop-blur-sm">
+      <Loader2 className="h-3 w-3 animate-spin" /> {t("lineage.loading")}
+    </div>
+  );
+}
+
 export function LineageImpactView({
   datasetId,
   datasetName,
@@ -349,6 +357,7 @@ export function LineageImpactView({
   datasetName: string;
   rootSystem: string | null;
 }) {
+  const t = useTranslations();
   const [depth, setDepth] = useState(3);
   const [drawerEdge, setDrawerEdge] = useState<ImpactEdge | null>(null);
 
@@ -378,8 +387,8 @@ export function LineageImpactView({
       <div className="rounded-lg border border-dashed border-border bg-muted/30">
         <EmptyState
           icon={Network}
-          title="Không có lineage trên/dưới dòng"
-          description="Tăng độ sâu hoặc thêm lineage qua API."
+          title={t("lineage.impact.empty.title")}
+          description={t("lineage.impact.empty.desc")}
         />
       </div>
     );
@@ -392,7 +401,7 @@ export function LineageImpactView({
   return (
     <>
       <div className="mb-3 flex items-center gap-2 text-xs">
-        <span className="text-muted-foreground">Độ sâu:</span>
+        <span className="text-muted-foreground">{t("detail.lineage.depth")}</span>
         {[1, 2, 3, 5].map((d) => (
           <Button
             key={d}
@@ -405,7 +414,7 @@ export function LineageImpactView({
           </Button>
         ))}
         <span className="ml-auto text-[10px] text-muted-foreground">
-          {totalEdges} cạnh — Click vào edge để xem column lineage
+          {t("detail.lineage.edges", { count: totalEdges })}
         </span>
       </div>
 

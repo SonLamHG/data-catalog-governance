@@ -14,10 +14,12 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/lib/auth";
+import { useTranslations } from "@/lib/i18n";
 
 export function UserMenu() {
   const { user, clear } = useAuth();
   const router = useRouter();
+  const t = useTranslations();
 
   if (!user) return null;
 
@@ -60,7 +62,7 @@ export function UserMenu() {
         <DropdownMenuSeparator />
         <DropdownMenuItem disabled>
           <UserIcon className="size-4 mr-2" />
-          Hồ sơ
+          {t("user.profile")}
         </DropdownMenuItem>
         <DropdownMenuItem
           variant="destructive"
@@ -70,7 +72,7 @@ export function UserMenu() {
           }}
         >
           <LogOut className="size-4 mr-2" />
-          Đăng xuất
+          {t("user.logout")}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
