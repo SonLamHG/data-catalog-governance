@@ -20,6 +20,7 @@ import "@xyflow/react/dist/style.css";
 import { Database, Eye, Network, Server } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import { EmptyState } from "@/components/app/empty-state";
 import {
   buildLineageGraph,
   layoutLR,
@@ -42,7 +43,7 @@ const DatasetNode = memo(function DatasetNode({
       <Handle
         type="target"
         position={Position.Left}
-        className="!h-2 !w-2 !border-none !bg-slate-300 dark:!bg-slate-600"
+        className="!h-2 !w-2 !border-none !bg-border"
       />
       <div
         role={clickable ? "button" : undefined}
@@ -61,8 +62,8 @@ const DatasetNode = memo(function DatasetNode({
           isFocus
             ? "border-emerald-400 bg-emerald-50 text-emerald-900 ring-2 ring-emerald-400/50 dark:border-emerald-500 dark:bg-emerald-950/60 dark:text-emerald-100"
             : clickable
-              ? "cursor-pointer border-slate-200 bg-white hover:border-slate-400 hover:shadow-md dark:border-slate-700 dark:bg-slate-900 dark:hover:border-slate-500"
-              : "border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900",
+              ? "cursor-pointer border-border bg-card text-card-foreground hover:border-foreground/30 hover:shadow-md"
+              : "border-border bg-card text-card-foreground",
         )}
       >
         <div
@@ -70,7 +71,7 @@ const DatasetNode = memo(function DatasetNode({
             "flex h-8 w-8 shrink-0 items-center justify-center rounded-md",
             isFocus
               ? "bg-emerald-500 text-white dark:bg-emerald-600"
-              : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300",
+              : "bg-muted text-muted-foreground",
           )}
         >
           {isFocus ? <Eye className="h-4 w-4" /> : <Database className="h-4 w-4" />}
@@ -80,7 +81,7 @@ const DatasetNode = memo(function DatasetNode({
       <Handle
         type="source"
         position={Position.Right}
-        className="!h-2 !w-2 !border-none !bg-slate-300 dark:!bg-slate-600"
+        className="!h-2 !w-2 !border-none !bg-border"
       />
     </>
   );
@@ -221,7 +222,7 @@ function LineageGraphInner({
       />
       <Controls
         showInteractive={false}
-        className="!bottom-3 !left-3 !rounded-md !border !border-slate-200 !bg-white !shadow-sm dark:!border-slate-700 dark:!bg-slate-900"
+        className="!bottom-3 !left-3 !rounded-md !border !border-border !bg-card !text-card-foreground !shadow-sm [&_button]:!bg-card [&_button]:!text-card-foreground [&_button]:!border-border"
       />
     </ReactFlow>
   );
@@ -230,10 +231,12 @@ function LineageGraphInner({
 export function LineageGraph(props: LineageGraphProps) {
   if (props.incoming.length === 0 && props.outgoing.length === 0) {
     return (
-      <div className="flex h-[320px] flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-slate-200 bg-slate-50/50 dark:border-slate-800 dark:bg-slate-900/30">
-        <Network className="h-8 w-8 text-slate-400" />
-        <p className="text-sm text-slate-500 dark:text-slate-400">Chưa có lineage cho dataset này</p>
-        <p className="text-xs text-slate-400">Import từ CSV hoặc đăng ký lineage qua API để hiển thị sơ đồ</p>
+      <div className="rounded-lg border border-dashed border-border bg-muted/30">
+        <EmptyState
+          icon={Network}
+          title="Chưa có lineage cho dataset này"
+          description="Import từ CSV hoặc đăng ký lineage qua API để hiển thị sơ đồ."
+        />
       </div>
     );
   }
@@ -242,11 +245,11 @@ export function LineageGraph(props: LineageGraphProps) {
   const nodeCount = countLineageNodes(props.incoming, props.outgoing);
 
   return (
-    <div className="relative h-[520px] overflow-hidden rounded-lg border border-slate-200 bg-gradient-to-br from-slate-50 to-white dark:border-slate-800 dark:from-slate-950 dark:to-slate-900">
+    <div className="relative h-[520px] overflow-hidden rounded-xl border border-border bg-gradient-to-br from-muted/40 to-card shadow-sm">
       <ReactFlowProvider>
         <LineageGraphInner key={`lineage-${props.datasetId}`} {...props} />
       </ReactFlowProvider>
-      <div className="pointer-events-none absolute right-3 top-3 rounded-full border border-slate-200 bg-white/90 px-2.5 py-1 text-[10px] font-medium text-slate-600 backdrop-blur-sm dark:border-slate-700 dark:bg-slate-900/90 dark:text-slate-300">
+      <div className="pointer-events-none absolute right-3 top-3 rounded-full border border-border bg-card/85 px-2.5 py-1 text-[10px] font-medium text-muted-foreground backdrop-blur-sm">
         {totalEdges} cạnh · {nodeCount} nút
       </div>
     </div>
