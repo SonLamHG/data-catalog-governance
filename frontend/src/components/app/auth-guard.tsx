@@ -20,7 +20,7 @@ export function AuthGuard({ children }: { children: ReactNode }) {
   if (!hydrated) {
     return (
       <div className="flex-1 flex items-center justify-center">
-        <div className="text-sm text-slate-500">Đang tải…</div>
+        <div className="text-sm text-muted-foreground">Đang tải…</div>
       </div>
     );
   }

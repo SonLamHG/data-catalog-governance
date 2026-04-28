@@ -3,26 +3,22 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
+import { ShieldCheck } from "lucide-react";
 import { endpoints } from "@/lib/endpoints";
-import { formatDate } from "@/lib/format";
 import {
-  Card,
-  CardContent,
-} from "@/components/ui/card";
+  SEVERITY_COLOR,
+  VIOLATION_STATUS_COLOR,
+  formatDate,
+} from "@/lib/format";
+import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/app/empty-state";
 import { cn } from "@/lib/utils";
 
 const SEVERITIES = ["critical", "high", "medium", "low"] as const;
 type Severity = (typeof SEVERITIES)[number];
-
-const SEVERITY_COLOR: Record<Severity, string> = {
-  critical: "border-red-400 bg-red-50 text-red-700",
-  high: "border-red-300 bg-red-50 text-red-700",
-  medium: "border-amber-300 bg-amber-50 text-amber-700",
-  low: "border-slate-300 bg-slate-50 text-slate-700",
-};
 
 export default function ViolationsPage() {
   const [severity, setSeverity] = useState<Severity | "all">("all");
@@ -37,12 +33,12 @@ export default function ViolationsPage() {
     <div className="p-6 space-y-5 max-w-6xl">
       <div>
         <h1 className="text-xl font-semibold">Vi phạm chính sách</h1>
-        <p className="text-sm text-slate-500">
+        <p className="text-sm text-muted-foreground">
           Các vi phạm policy phát hiện trên dataset
         </p>
       </div>
 
-      <div className="flex gap-2">
+      <div className="flex gap-2 flex-wrap">
         <Button
           size="sm"
           variant={severity === "all" ? "default" : "outline"}
@@ -71,15 +67,14 @@ export default function ViolationsPage() {
       ) : data && data.items.length > 0 ? (
         <div className="space-y-3">
           {data.items.map((v) => (
-            <Card key={v.id}>
+            <Card key={v.id} interactive>
               <CardContent className="pt-5">
                 <div className="flex items-start gap-3">
                   <Badge
                     variant="outline"
                     className={cn(
                       "font-normal shrink-0",
-                      SEVERITY_COLOR[v.severity as Severity] ??
-                        "border-slate-200",
+                      SEVERITY_COLOR[v.severity] ?? "border-border",
                     )}
                   >
                     {v.severity}
@@ -88,7 +83,7 @@ export default function ViolationsPage() {
                     <div className="flex items-center gap-2 flex-wrap">
                       <Link
                         href={`/catalog/${v.dataset_id}`}
-                        className="font-semibold hover:underline"
+                        className="font-semibold hover:text-primary hover:underline transition-colors"
                       >
                         {v.dataset_name}
                       </Link>
@@ -99,18 +94,16 @@ export default function ViolationsPage() {
                         variant="outline"
                         className={cn(
                           "text-[10px] font-normal",
-                          v.status === "open"
-                            ? "border-red-300 text-red-700 bg-red-50"
-                            : v.status === "resolved"
-                              ? "border-emerald-300 text-emerald-700 bg-emerald-50"
-                              : "",
+                          VIOLATION_STATUS_COLOR[v.status] ?? "",
                         )}
                       >
                         {v.status}
                       </Badge>
                     </div>
-                    <p className="text-sm text-slate-700 mt-1">{v.message}</p>
-                    <div className="text-xs text-slate-500 mt-2">
+                    <p className="text-sm text-foreground/80 mt-1">
+                      {v.message}
+                    </p>
+                    <div className="text-xs text-muted-foreground mt-2">
                       {formatDate(v.created_at)}
                     </div>
                   </div>
@@ -121,9 +114,27 @@ export default function ViolationsPage() {
         </div>
       ) : (
         <Card>
-          <CardContent className="py-12 text-center text-slate-500">
-            Không có vi phạm nào
-            {severity !== "all" ? ` ở mức "${severity}"` : ""}.
+          <CardContent>
+            <EmptyState
+              icon={ShieldCheck}
+              title="Không có vi phạm"
+              description={
+                severity !== "all"
+                  ? `Không có vi phạm nào ở mức "${severity}".`
+                  : "Toàn bộ catalog đang tuân thủ chính sách."
+              }
+              action={
+                severity !== "all" ? (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setSeverity("all")}
+                  >
+                    Xem tất cả mức độ
+                  </Button>
+                ) : undefined
+              }
+            />
           </CardContent>
         </Card>
       )}

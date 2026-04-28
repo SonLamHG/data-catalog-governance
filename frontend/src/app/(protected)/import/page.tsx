@@ -82,7 +82,7 @@ export default function ImportPage() {
     return (
       <div className="p-6 max-w-2xl">
         <Card>
-          <CardContent className="p-6 text-sm text-slate-600">
+          <CardContent className="p-6 text-sm text-foreground/80">
             Bạn không có quyền truy cập trang Import. Chức năng này dành cho
             admin và data steward.
           </CardContent>
@@ -95,7 +95,7 @@ export default function ImportPage() {
     <div className="p-6 space-y-5 max-w-3xl">
       <div>
         <h1 className="text-xl font-semibold">Import Dataset</h1>
-        <p className="text-sm text-slate-500 mt-1">
+        <p className="text-sm text-muted-foreground mt-1">
           Upload metadata datasets và columns dưới dạng CSV. File phải UTF-8,
           tối đa 10MB mỗi file.
         </p>
@@ -202,7 +202,7 @@ function Dropzone({
             ? "border-emerald-300 bg-emerald-50"
             : dragOver
               ? "border-primary bg-primary/5 cursor-pointer"
-              : "border-slate-300 hover:border-slate-400 cursor-pointer",
+              : "border-border hover:border-foreground/30 cursor-pointer",
           disabled && "opacity-60 cursor-not-allowed",
         )}
       >
@@ -212,7 +212,7 @@ function Dropzone({
               <FileText className="size-5 text-emerald-600 shrink-0" />
               <div className="min-w-0">
                 <div className="text-sm font-medium truncate">{file.name}</div>
-                <div className="text-xs text-slate-500">
+                <div className="text-xs text-muted-foreground">
                   {(file.size / 1024).toFixed(1)} KB
                 </div>
               </div>
@@ -232,12 +232,12 @@ function Dropzone({
           </div>
         ) : (
           <div className="text-center">
-            <Upload className="mx-auto size-6 text-slate-400 mb-2" />
-            <div className="text-sm text-slate-600">
+            <Upload className="mx-auto size-6 text-muted-foreground mb-2" />
+            <div className="text-sm text-foreground/80">
               Kéo thả file vào đây hoặc{" "}
               <span className="text-primary font-medium">click để chọn</span>
             </div>
-            <div className="text-xs text-slate-500 mt-1">{description}</div>
+            <div className="text-xs text-muted-foreground mt-1">{description}</div>
           </div>
         )}
         <input
@@ -324,7 +324,7 @@ function StatusCard({
 function KV({ label, value }: { label: string; value: string }) {
   return (
     <div className="min-w-0">
-      <div className="text-xs text-slate-500">{label}</div>
+      <div className="text-xs text-muted-foreground">{label}</div>
       <div className="text-sm font-medium truncate" title={value}>
         {value}
       </div>

@@ -6,7 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { toast } from "sonner";
-import { Sparkles, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -18,6 +18,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { Logo } from "@/components/app/logo";
 import { useAuth } from "@/lib/auth";
 import { endpoints } from "@/lib/endpoints";
 import { ApiError } from "@/lib/api";
@@ -65,12 +66,20 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex-1 flex items-center justify-center bg-slate-50 p-4">
-      <Card className="w-full max-w-md">
+    <div className="flex-1 flex items-center justify-center bg-app-bg p-4 relative overflow-hidden">
+      {/* Decorative gradient */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 opacity-50 dark:opacity-30"
+        style={{
+          background:
+            "radial-gradient(60% 50% at 30% 20%, oklch(0.85 0.12 264.4 / 0.5), transparent 60%), radial-gradient(50% 40% at 80% 80%, oklch(0.85 0.12 200 / 0.35), transparent 60%)",
+        }}
+      />
+
+      <Card className="w-full max-w-md relative">
         <CardHeader className="space-y-4">
-          <div className="size-10 rounded-lg bg-primary text-primary-foreground flex items-center justify-center">
-            <Sparkles className="size-5" />
-          </div>
+          <Logo size="lg" />
           <div>
             <CardTitle className="text-xl">AI20K Data Catalog</CardTitle>
             <CardDescription>Đăng nhập để truy cập hệ thống</CardDescription>
@@ -91,7 +100,7 @@ export default function LoginPage() {
                 {...form.register("email")}
               />
               {form.formState.errors.email && (
-                <p className="text-xs text-red-600">
+                <p className="text-xs text-destructive">
                   {form.formState.errors.email.message}
                 </p>
               )}
@@ -105,7 +114,7 @@ export default function LoginPage() {
                 {...form.register("password")}
               />
               {form.formState.errors.password && (
-                <p className="text-xs text-red-600">
+                <p className="text-xs text-destructive">
                   {form.formState.errors.password.message}
                 </p>
               )}
@@ -115,21 +124,25 @@ export default function LoginPage() {
               Đăng nhập
             </Button>
 
-            <div className="text-xs text-slate-500 pt-2 border-t space-y-1">
-              <div className="font-medium text-slate-700">
-                Tài khoản demo:
-              </div>
+            <div className="text-xs text-muted-foreground pt-2 border-t border-border space-y-1">
+              <div className="font-medium text-foreground">Tài khoản demo:</div>
               <div>
-                <code className="bg-slate-100 px-1 rounded">
+                <code className="bg-muted px-1.5 py-0.5 rounded font-mono">
                   steward@example.com
                 </code>{" "}
-                / <code className="bg-slate-100 px-1 rounded">password123</code>
+                /{" "}
+                <code className="bg-muted px-1.5 py-0.5 rounded font-mono">
+                  password123
+                </code>
               </div>
               <div>
-                <code className="bg-slate-100 px-1 rounded">
+                <code className="bg-muted px-1.5 py-0.5 rounded font-mono">
                   admin@example.com
                 </code>{" "}
-                / <code className="bg-slate-100 px-1 rounded">password123</code>
+                /{" "}
+                <code className="bg-muted px-1.5 py-0.5 rounded font-mono">
+                  password123
+                </code>
               </div>
             </div>
           </form>

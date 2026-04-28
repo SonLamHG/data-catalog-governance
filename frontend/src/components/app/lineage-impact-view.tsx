@@ -24,6 +24,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { endpoints, type LineageGraphResponse } from "@/lib/endpoints";
+import { EmptyState } from "@/components/app/empty-state";
 
 import { ColumnLineageDrawer } from "./column-lineage-drawer";
 
@@ -53,7 +54,7 @@ const DatasetNode = memo(function DatasetNode({
       <Handle
         type="target"
         position={Position.Left}
-        className="!h-2 !w-2 !border-none !bg-slate-300 dark:!bg-slate-600"
+        className="!h-2 !w-2 !border-none !bg-border"
       />
       <div
         role={clickable ? "button" : undefined}
@@ -75,8 +76,8 @@ const DatasetNode = memo(function DatasetNode({
           isRoot
             ? "border-emerald-400 bg-emerald-50 text-emerald-900 ring-2 ring-emerald-400/50 dark:border-emerald-500 dark:bg-emerald-950/60 dark:text-emerald-100"
             : clickable
-              ? "cursor-pointer border-slate-200 bg-white hover:border-slate-400 hover:shadow-md dark:border-slate-700 dark:bg-slate-900 dark:hover:border-slate-500"
-              : "border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900",
+              ? "cursor-pointer border-border bg-card text-card-foreground hover:border-foreground/30 hover:shadow-md"
+              : "border-border bg-card text-card-foreground",
         )}
       >
         <div
@@ -84,7 +85,7 @@ const DatasetNode = memo(function DatasetNode({
             "flex h-8 w-8 shrink-0 items-center justify-center rounded-md",
             isRoot
               ? "bg-emerald-500 text-white dark:bg-emerald-600"
-              : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300",
+              : "bg-muted text-muted-foreground",
           )}
         >
           {isRoot ? <Eye className="h-4 w-4" /> : <Database className="h-4 w-4" />}
@@ -94,7 +95,7 @@ const DatasetNode = memo(function DatasetNode({
       <Handle
         type="source"
         position={Position.Right}
-        className="!h-2 !w-2 !border-none !bg-slate-300 dark:!bg-slate-600"
+        className="!h-2 !w-2 !border-none !bg-border"
       />
     </>
   );
@@ -305,7 +306,7 @@ function ImpactGraphInner({
   return (
     <>
       {isLoading && (
-        <div className="absolute right-3 top-3 z-10 flex items-center gap-1 rounded-full border border-slate-200 bg-white/90 px-2.5 py-1 text-[10px] font-medium text-slate-600 backdrop-blur-sm dark:border-slate-700 dark:bg-slate-900/90 dark:text-slate-300">
+        <div className="absolute right-3 top-3 z-10 flex items-center gap-1 rounded-full border border-border bg-card/85 px-2.5 py-1 text-[10px] font-medium text-muted-foreground backdrop-blur-sm">
           <Loader2 className="h-3 w-3 animate-spin" /> Đang tải...
         </div>
       )}
@@ -332,7 +333,7 @@ function ImpactGraphInner({
         />
         <Controls
           showInteractive={false}
-          className="!bottom-3 !left-3 !rounded-md !border !border-slate-200 !bg-white !shadow-sm dark:!border-slate-700 dark:!bg-slate-900"
+          className="!bottom-3 !left-3 !rounded-md !border !border-border !bg-card !text-card-foreground !shadow-sm [&_button]:!bg-card [&_button]:!text-card-foreground [&_button]:!border-border"
         />
       </ReactFlow>
     </>
@@ -374,10 +375,12 @@ export function LineageImpactView({
 
   if (totalEdges === 0) {
     return (
-      <div className="flex h-[320px] flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-slate-200 bg-slate-50/50 dark:border-slate-800 dark:bg-slate-900/30">
-        <Network className="h-8 w-8 text-slate-400" />
-        <p className="text-sm text-slate-500 dark:text-slate-400">Không có lineage trên/dưới dòng</p>
-        <p className="text-xs text-slate-400">Tăng độ sâu hoặc thêm lineage qua API</p>
+      <div className="rounded-lg border border-dashed border-border bg-muted/30">
+        <EmptyState
+          icon={Network}
+          title="Không có lineage trên/dưới dòng"
+          description="Tăng độ sâu hoặc thêm lineage qua API."
+        />
       </div>
     );
   }
@@ -389,7 +392,7 @@ export function LineageImpactView({
   return (
     <>
       <div className="mb-3 flex items-center gap-2 text-xs">
-        <span className="text-slate-500">Độ sâu:</span>
+        <span className="text-muted-foreground">Độ sâu:</span>
         {[1, 2, 3, 5].map((d) => (
           <Button
             key={d}
@@ -401,12 +404,12 @@ export function LineageImpactView({
             {d}
           </Button>
         ))}
-        <span className="ml-auto text-[10px] text-slate-400">
+        <span className="ml-auto text-[10px] text-muted-foreground">
           {totalEdges} cạnh — Click vào edge để xem column lineage
         </span>
       </div>
 
-      <div className="relative h-[520px] overflow-hidden rounded-lg border border-slate-200 bg-gradient-to-br from-slate-50 to-white dark:border-slate-800 dark:from-slate-950 dark:to-slate-900">
+      <div className="relative h-[520px] overflow-hidden rounded-xl border border-border bg-gradient-to-br from-muted/40 to-card shadow-sm">
         <ReactFlowProvider>
           <ImpactGraphInner
             datasetId={datasetId}

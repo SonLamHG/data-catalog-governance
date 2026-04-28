@@ -8,7 +8,7 @@ export function SensitivityBadge({
 }) {
   if (!value) {
     return (
-      <span className="inline-flex items-center px-2 py-0.5 rounded text-xs border bg-slate-50 text-slate-500 border-slate-200">
+      <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs border bg-muted text-muted-foreground border-border">
         Chưa phân loại
       </span>
     );
@@ -16,9 +16,9 @@ export function SensitivityBadge({
   return (
     <span
       className={cn(
-        "inline-flex items-center px-2 py-0.5 rounded text-xs border font-medium",
+        "inline-flex items-center px-2 py-0.5 rounded-md text-xs border font-medium",
         SENSITIVITY_COLOR[value] ??
-          "bg-slate-100 text-slate-700 border-slate-200",
+          "bg-muted text-muted-foreground border-border",
       )}
     >
       {SENSITIVITY_LABEL_VI[value] ?? value}

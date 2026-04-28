@@ -91,10 +91,10 @@ export default function DatasetDetailPage({
   if (query.isError || !query.data) {
     return (
       <div className="p-6">
-        <Link href="/catalog" className="text-sm text-slate-600 hover:underline">
+        <Link href="/catalog" className="text-sm text-foreground/80 hover:underline">
           ← Quay lại catalog
         </Link>
-        <div className="mt-6 text-slate-600">Không tìm thấy dataset.</div>
+        <div className="mt-6 text-foreground/80">Không tìm thấy dataset.</div>
       </div>
     );
   }
@@ -106,7 +106,7 @@ export default function DatasetDetailPage({
       <div>
         <Link
           href="/catalog"
-          className="text-sm text-slate-600 hover:underline inline-flex items-center gap-1"
+          className="text-sm text-foreground/80 hover:underline inline-flex items-center gap-1"
         >
           <ArrowLeft className="size-3.5" />
           Catalog
@@ -123,14 +123,14 @@ export default function DatasetDetailPage({
             <SensitivityBadge value={ds.sensitivity?.label ?? null} />
           </div>
           {ds.business_description && (
-            <p className="text-sm text-slate-700 max-w-3xl">
+            <p className="text-sm text-foreground/90 max-w-3xl">
               {ds.business_description}
             </p>
           )}
           {ds.description && (
-            <p className="text-xs text-slate-500 max-w-3xl">{ds.description}</p>
+            <p className="text-xs text-muted-foreground max-w-3xl">{ds.description}</p>
           )}
-          <div className="flex gap-4 text-xs text-slate-500 pt-1">
+          <div className="flex gap-4 text-xs text-muted-foreground pt-1">
             <span>Owner: {ds.owner?.name ?? "—"}</span>
             <span>Cập nhật: {formatDate(ds.updated_at)}</span>
             {ds.last_scanned_at && (
@@ -192,7 +192,7 @@ export default function DatasetDetailPage({
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <Card>
               <CardHeader className="pb-2">
-                <CardTitle className="text-sm text-slate-500">
+                <CardTitle className="text-sm text-muted-foreground">
                   Readiness Score
                 </CardTitle>
               </CardHeader>
@@ -204,7 +204,7 @@ export default function DatasetDetailPage({
                 >
                   {ds.readiness ? ds.readiness.overall_score.toFixed(1) : "—"}
                 </div>
-                <div className="text-xs text-slate-500 mt-1">
+                <div className="text-xs text-muted-foreground mt-1">
                   {ds.readiness
                     ? READINESS_LABEL_VI[ds.readiness.current_level] ??
                       ds.readiness.current_level
@@ -214,14 +214,14 @@ export default function DatasetDetailPage({
             </Card>
             <Card>
               <CardHeader className="pb-2">
-                <CardTitle className="text-sm text-slate-500">
+                <CardTitle className="text-sm text-muted-foreground">
                   Sensitivity
                 </CardTitle>
               </CardHeader>
               <CardContent>
                 <SensitivityBadge value={ds.sensitivity?.label ?? null} />
                 {ds.sensitivity && (
-                  <div className="text-xs text-slate-500 mt-2">
+                  <div className="text-xs text-muted-foreground mt-2">
                     Confidence:{" "}
                     <span className="font-mono">
                       {(ds.sensitivity.confidence * 100).toFixed(0)}%
@@ -235,21 +235,21 @@ export default function DatasetDetailPage({
             </Card>
             <Card>
               <CardHeader className="pb-2">
-                <CardTitle className="text-sm text-slate-500">Schema</CardTitle>
+                <CardTitle className="text-sm text-muted-foreground">Schema</CardTitle>
               </CardHeader>
               <CardContent>
                 <div className="text-3xl font-semibold">{ds.columns.length}</div>
-                <div className="text-xs text-slate-500 mt-1">cột</div>
+                <div className="text-xs text-muted-foreground mt-1">cột</div>
               </CardContent>
             </Card>
           </div>
         </TabsContent>
 
         <TabsContent value="schema" className="pt-4">
-          <div className="bg-white rounded-lg border border-slate-200 overflow-hidden">
-            <Table>
-              <TableHeader>
-                <TableRow className="bg-slate-50">
+          <div className="bg-card rounded-xl border border-border overflow-hidden shadow-sm">
+            <Table zebra>
+              <TableHeader sticky>
+                <TableRow>
                   <TableHead>Tên cột</TableHead>
                   <TableHead>Kiểu dữ liệu</TableHead>
                   <TableHead>Nullable</TableHead>
@@ -262,7 +262,7 @@ export default function DatasetDetailPage({
                     <TableCell className="font-mono text-sm">
                       {c.column_name}
                     </TableCell>
-                    <TableCell className="text-sm text-slate-600">
+                    <TableCell className="text-sm text-foreground/80">
                       {c.data_type}
                     </TableCell>
                     <TableCell>
@@ -276,9 +276,9 @@ export default function DatasetDetailPage({
                         </Badge>
                       )}
                     </TableCell>
-                    <TableCell className="text-sm text-slate-600">
+                    <TableCell className="text-sm text-foreground/80">
                       {c.description || (
-                        <span className="text-slate-400">—</span>
+                        <span className="text-muted-foreground/70">—</span>
                       )}
                     </TableCell>
                   </TableRow>
@@ -291,7 +291,7 @@ export default function DatasetDetailPage({
         <TabsContent value="readiness" className="pt-4 space-y-4">
           {!ds.readiness ? (
             <Card>
-              <CardContent className="py-8 text-center text-slate-500">
+              <CardContent className="py-8 text-center text-muted-foreground">
                 Dataset chưa có readiness assessment.
               </CardContent>
             </Card>
@@ -312,7 +312,7 @@ export default function DatasetDetailPage({
                   <CardContent className="space-y-3">
                     {ds.readiness.dimension_scores.map((d) => (
                       <div key={d.dimension_name}>
-                        <div className="flex items-center justify-between text-xs text-slate-600 mb-1">
+                        <div className="flex items-center justify-between text-xs text-foreground/80 mb-1">
                           <span className="font-medium">
                             {DIMENSION_LABEL_VI[d.dimension_name] ??
                               d.dimension_name}
@@ -323,7 +323,7 @@ export default function DatasetDetailPage({
                         </div>
                         <ReadinessBar score={d.score} level={null} compact />
                         {d.explanation && (
-                          <div className="text-[11px] text-slate-500 mt-1">
+                          <div className="text-[11px] text-muted-foreground mt-1">
                             {d.explanation}
                           </div>
                         )}
@@ -339,7 +339,7 @@ export default function DatasetDetailPage({
                     </CardHeader>
                     <CardContent>
                       {ds.readiness.blocking_gaps.length === 0 ? (
-                        <div className="text-sm text-slate-500">
+                        <div className="text-sm text-muted-foreground">
                           Không có gap nào cần lưu ý.
                         </div>
                       ) : (
@@ -363,7 +363,7 @@ export default function DatasetDetailPage({
                     </CardHeader>
                     <CardContent>
                       {ds.readiness.recommended_actions.length === 0 ? (
-                        <div className="text-sm text-slate-500">—</div>
+                        <div className="text-sm text-muted-foreground">—</div>
                       ) : (
                         <ul className="space-y-1.5 text-sm">
                           {ds.readiness.recommended_actions.map((a, i) => (
@@ -381,7 +381,7 @@ export default function DatasetDetailPage({
                 </div>
               </div>
 
-              <div className="flex items-center justify-between text-xs text-slate-500 pt-2">
+              <div className="flex items-center justify-between text-xs text-muted-foreground pt-2">
                 <span>
                   Chấm lúc: {formatDate(ds.readiness.assessed_at)} · Review:{" "}
                   {REVIEW_STATUS_LABEL_VI[ds.readiness.review_status] ??
@@ -403,7 +403,7 @@ export default function DatasetDetailPage({
         <TabsContent value="sensitivity" className="pt-4">
           {!ds.sensitivity ? (
             <Card>
-              <CardContent className="py-8 text-center text-slate-500">
+              <CardContent className="py-8 text-center text-muted-foreground">
                 Dataset chưa được phân loại sensitivity.
               </CardContent>
             </Card>
@@ -412,7 +412,7 @@ export default function DatasetDetailPage({
               <CardContent className="pt-6 space-y-4">
                 <div className="flex items-center gap-3">
                   <SensitivityBadge value={ds.sensitivity.label} />
-                  <span className="text-sm text-slate-600">
+                  <span className="text-sm text-foreground/80">
                     Confidence:{" "}
                     <span className="font-mono">
                       {(ds.sensitivity.confidence * 100).toFixed(0)}%
@@ -427,27 +427,27 @@ export default function DatasetDetailPage({
                   </Badge>
                 </div>
                 <div>
-                  <div className="text-xs font-semibold text-slate-500 uppercase mb-1">
+                  <div className="text-xs font-semibold text-muted-foreground uppercase mb-1">
                     Giải thích
                   </div>
                   <p className="text-sm">{ds.sensitivity.explanation}</p>
                 </div>
                 {ds.sensitivity.evidence.length > 0 && (
                   <div>
-                    <div className="text-xs font-semibold text-slate-500 uppercase mb-1">
+                    <div className="text-xs font-semibold text-muted-foreground uppercase mb-1">
                       Evidence
                     </div>
                     <ul className="text-sm space-y-1">
                       {ds.sensitivity.evidence.map((e, i) => (
                         <li key={i} className="flex gap-2">
-                          <span className="text-slate-400">•</span>
+                          <span className="text-muted-foreground/70">•</span>
                           <span>{e}</span>
                         </li>
                       ))}
                     </ul>
                   </div>
                 )}
-                <div className="flex items-center justify-between pt-3 border-t text-xs text-slate-500">
+                <div className="flex items-center justify-between pt-3 border-t text-xs text-muted-foreground">
                   <span>Chấm lúc: {formatDate(ds.sensitivity.classified_at)}</span>
                   {canWrite && (
                     <SensitivityReviewDialog
@@ -465,10 +465,10 @@ export default function DatasetDetailPage({
 
         <TabsContent value="lineage" className="pt-4">
           <div className="mb-3 flex items-center justify-between">
-            <div className="text-xs text-slate-500">
+            <div className="text-xs text-muted-foreground">
               {ds.lineage_incoming.length} đầu vào · {ds.lineage_outgoing.length} đầu ra
             </div>
-            <div className="inline-flex rounded-md border border-slate-200 p-0.5 dark:border-slate-700">
+            <div className="inline-flex rounded-md border border-border p-0.5">
               <Button
                 size="sm"
                 variant={lineageView === "graph" ? "default" : "ghost"}

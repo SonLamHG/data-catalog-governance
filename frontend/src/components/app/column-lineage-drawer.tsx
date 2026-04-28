@@ -55,7 +55,7 @@ export function ColumnLineageDrawer({
         </DialogHeader>
 
         {edgeLabel && (
-          <div className="text-xs text-slate-500 dark:text-slate-400">
+          <div className="text-xs text-muted-foreground">
             Edge: <span className="font-mono">{edgeLabel}</span>
           </div>
         )}
@@ -76,7 +76,7 @@ export function ColumnLineageDrawer({
         )}
 
         {query.data && query.data.length === 0 && (
-          <div className="rounded border border-dashed border-slate-200 p-6 text-center text-sm text-slate-500 dark:border-slate-700">
+          <div className="rounded-md border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
             Chưa có column-level lineage cho edge này.
           </div>
         )}
@@ -86,13 +86,13 @@ export function ColumnLineageDrawer({
             {query.data.map((m) => (
               <li
                 key={m.id}
-                className="rounded border border-slate-200 p-3 text-sm dark:border-slate-700"
+                className="rounded-md border border-border bg-muted/20 p-3 text-sm transition-colors hover:bg-muted/40"
               >
                 <div className="flex items-center gap-2 font-mono text-xs">
-                  <span className="text-slate-700 dark:text-slate-300">
+                  <span className="text-foreground/90">
                     {m.source_column_name ?? m.source_field_name ?? "—"}
                   </span>
-                  <ArrowRight className="h-3 w-3 text-slate-400" />
+                  <ArrowRight className="h-3 w-3 text-muted-foreground" />
                   <span className="text-emerald-700 dark:text-emerald-300">
                     {m.target_column_name ?? `col#${m.target_column_id}`}
                   </span>
@@ -108,7 +108,7 @@ export function ColumnLineageDrawer({
                   </Badge>
                 </div>
                 {m.transformation_description && (
-                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                  <p className="mt-1 text-xs text-muted-foreground">
                     {m.transformation_description}
                   </p>
                 )}
