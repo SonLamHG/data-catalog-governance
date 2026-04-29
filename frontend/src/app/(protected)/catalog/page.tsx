@@ -200,7 +200,7 @@ export default function CatalogPage() {
             {filters.sensitivity.map((v) => (
               <FilterChip
                 key={`sen-${v}`}
-                label={getSensitivityLabel(v, t)}
+                label={v === "unclassified" ? t("filter.sensitivity.unclassified") : getSensitivityLabel(v, t)}
                 onRemove={() => toggleFilter("sensitivity", v)}
               />
             ))}
@@ -297,7 +297,12 @@ export default function CatalogPage() {
                         {ds.owner?.name ?? "—"}
                       </TableCell>
                       <TableCell>
-                        <SensitivityBadge value={ds.sensitivity_level} />
+                        <div className="flex items-center gap-1.5">
+                          <SensitivityBadge value={ds.sensitivity_level} />
+                          {!ds.sensitivity_level && (
+                            <span className="size-1.5 rounded-full bg-amber-400 shrink-0" title="Unclassified" />
+                          )}
+                        </div>
                       </TableCell>
                       <TableCell>
                         <ReadinessBar
@@ -457,6 +462,12 @@ function FilterSidebar({
   totalActive: number;
   t: ReturnType<typeof useTranslations>;
 }) {
+  // Prepend "unclassified" as a virtual filter option to the sensitivity list
+  const sensitivityOptions = filterOptions
+    ? ["unclassified", ...filterOptions.sensitivity_levels]
+    : [];
+  const sensitivityCounts = counts.by_sensitivity;
+
   return (
     <aside className="w-60 border-r border-border bg-card p-5 space-y-6 shrink-0 overflow-y-auto">
       <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
@@ -478,10 +489,10 @@ function FilterSidebar({
       />
       <FilterGroup
         title={t("filter.sensitivity")}
-        options={filterOptions?.sensitivity_levels ?? []}
+        options={sensitivityOptions}
         selected={active.sensitivity}
-        counts={counts.by_sensitivity}
-        getLabelFn={(v) => getSensitivityLabel(v, t)}
+        counts={sensitivityCounts}
+        getLabelFn={(v) => v === "unclassified" ? t("filter.sensitivity.unclassified") : getSensitivityLabel(v, t)}
         onToggle={(v) => onToggle("sensitivity", v)}
       />
       <FilterGroup

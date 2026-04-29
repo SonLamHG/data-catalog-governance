@@ -199,3 +199,99 @@ class TestReviewEndpoint:
 
         assert resp.status_code == 500
         mock_db.rollback.assert_called_once()
+
+
+# ---------------------------------------------------------------------------
+# POST /api/v1/ai/classify-batch
+# ---------------------------------------------------------------------------
+
+
+class TestBatchClassifyEndpoint:
+    def test_classify_batch_all_success(self, client: TestClient, mock_db: MagicMock):
+        """All datasets in batch are classified successfully."""
+        c1 = _make_classification_response()
+        c2 = _make_classification_response()
+        c2.id = 2
+        c2.dataset_id = 2
+        c2.label = "public"
+
+        mock_db.get.return_value = MagicMock()  # all datasets exist
+        call_count = 0
+
+        def side_effect(_db, dataset_id):
+            nonlocal call_count
+            call_count += 1
+            return c1 if dataset_id == 1 else c2
+
+        with patch("app.services.classification_service.classify_sensitivity", side_effect=side_effect):
+            resp = client.post("/api/v1/ai/classify-batch", json={"dataset_ids": [1, 2]})
+
+        assert resp.status_code == 200
+        body = resp.json()
+        assert len(body) == 2
+        assert all(item["success"] for item in body)
+        assert body[0]["dataset_id"] == 1
+        assert body[0]["result"]["label"] == "confidential"
+        assert body[1]["dataset_id"] == 2
+
+    def test_classify_batch_partial_failure(self, client: TestClient, mock_db: MagicMock):
+        """One dataset fails, rest succeed — partial errors reported per item."""
+        c1 = _make_classification_response()
+        mock_db.get.return_value = MagicMock()
+
+        def side_effect(_db, dataset_id):
+            if dataset_id == 2:
+                raise RuntimeError("DB timeout on dataset 2")
+            return c1
+
+        with patch("app.services.classification_service.classify_sensitivity", side_effect=side_effect):
+            resp = client.post("/api/v1/ai/classify-batch", json={"dataset_ids": [1, 2]})
+
+        assert resp.status_code == 200
+        body = resp.json()
+        assert len(body) == 2
+        assert body[0]["success"] is True
+        assert body[0]["result"] is not None
+        assert body[1]["success"] is False
+        assert body[1]["result"] is None
+        assert "DB timeout" in body[1]["error"]
+
+    def test_classify_batch_dataset_not_found(self, client: TestClient, mock_db: MagicMock):
+        """Non-existent dataset_id reported as failure in the batch item."""
+        mock_db.get.return_value = None  # dataset doesn't exist
+
+        resp = client.post("/api/v1/ai/classify-batch", json={"dataset_ids": [999]})
+
+        assert resp.status_code == 200
+        body = resp.json()
+        assert len(body) == 1
+        assert body[0]["success"] is False
+        assert body[0]["error"] == "Dataset not found"
+
+    def test_classify_batch_exceeds_limit_returns_400(self, client: TestClient, mock_db: MagicMock):
+        """Batch of more than 20 datasets returns 400."""
+        resp = client.post(
+            "/api/v1/ai/classify-batch",
+            json={"dataset_ids": list(range(1, 22))},  # 21 items
+        )
+
+        assert resp.status_code == 400
+        assert "20" in resp.json()["detail"]
+
+    def test_classify_batch_empty_list_returns_empty(self, client: TestClient, mock_db: MagicMock):
+        """Empty dataset_ids list returns an empty result list."""
+        resp = client.post("/api/v1/ai/classify-batch", json={"dataset_ids": []})
+
+        assert resp.status_code == 200
+        assert resp.json() == []
+
+    def test_classify_batch_commits_per_dataset(self, client: TestClient, mock_db: MagicMock):
+        """Commit is called for each successfully classified dataset."""
+        c = _make_classification_response()
+        mock_db.get.return_value = MagicMock()
+
+        with patch("app.services.classification_service.classify_sensitivity", return_value=c):
+            resp = client.post("/api/v1/ai/classify-batch", json={"dataset_ids": [1, 2, 3]})
+
+        assert resp.status_code == 200
+        assert mock_db.commit.call_count == 3
