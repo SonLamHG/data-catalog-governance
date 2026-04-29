@@ -26,7 +26,17 @@ def get_datasets_paginated(
     if source_systems:
         filter_query = filter_query.filter(Dataset.source_system.in_(source_systems))
     if sensitivities:
-        filter_query = filter_query.filter(Dataset.sensitivity_level.in_(sensitivities))
+        # "unclassified" is a virtual filter value meaning sensitivity_level IS NULL
+        has_unclassified = "unclassified" in sensitivities
+        classified_values = [s for s in sensitivities if s != "unclassified"]
+        if has_unclassified and classified_values:
+            filter_query = filter_query.filter(
+                or_(Dataset.sensitivity_level.in_(classified_values), Dataset.sensitivity_level.is_(None))
+            )
+        elif has_unclassified:
+            filter_query = filter_query.filter(Dataset.sensitivity_level.is_(None))
+        else:
+            filter_query = filter_query.filter(Dataset.sensitivity_level.in_(classified_values))
     if readiness_levels:
         filter_query = filter_query.filter(Dataset.readiness_level.in_(readiness_levels))
     if owner_id:

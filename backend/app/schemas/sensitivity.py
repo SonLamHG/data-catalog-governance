@@ -39,3 +39,14 @@ class SensitivityReviewRequest(BaseModel):
     review_status: ReviewStatus
     override_label: SensitivityLabel | None = None
     comment: str | None = None
+
+
+class BatchClassifyRequest(BaseModel):
+    dataset_ids: list[int]
+
+
+class BatchClassifyItem(BaseModel):
+    dataset_id: int
+    success: bool
+    result: SensitivityResult | None = None
+    error: str | None = None

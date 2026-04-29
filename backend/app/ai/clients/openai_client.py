@@ -3,7 +3,8 @@
 import json
 import logging
 
-from openai import OpenAI
+from openai import OpenAI, APITimeoutError, APIConnectionError
+from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception_type
 
 from app.core.config import settings
 
@@ -11,16 +12,25 @@ log = logging.getLogger(__name__)
 
 _client: OpenAI | None = None
 
+# Timeout in seconds for a single OpenAI API call
+OPENAI_TIMEOUT = 30.0
+
 
 def get_client() -> OpenAI:
     global _client
     if _client is None:
         if not settings.OPENAI_API_KEY:
             raise RuntimeError("OPENAI_API_KEY not configured")
-        _client = OpenAI(api_key=settings.OPENAI_API_KEY)
+        _client = OpenAI(api_key=settings.OPENAI_API_KEY, timeout=OPENAI_TIMEOUT)
     return _client
 
 
+@retry(
+    stop=stop_after_attempt(3),
+    wait=wait_exponential(multiplier=1, min=1, max=10),
+    retry=retry_if_exception_type((APITimeoutError, APIConnectionError)),
+    reraise=True,
+)
 def call_structured(
     *,
     system_prompt: str,
@@ -31,6 +41,7 @@ def call_structured(
 ) -> dict:
     """Call OpenAI with structured output (JSON schema enforcement).
 
+    Retries up to 3 times on timeout/connection errors with exponential backoff.
     Returns parsed dict from model response.
     Raises ValueError if response cannot be parsed.
     """
@@ -56,7 +67,7 @@ def call_structured(
     try:
         result = json.loads(content)
     except json.JSONDecodeError as e:
-        log.error(f"Failed to parse OpenAI response: {content[:200]}")
+        log.error("Failed to parse OpenAI response: %s", content[:200])
         raise ValueError(f"Invalid JSON from OpenAI: {e}") from e
 
     return result

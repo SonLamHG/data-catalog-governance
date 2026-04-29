@@ -3,7 +3,7 @@
 import { use, useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Sparkles, Loader2, Pencil } from "lucide-react";
+import { ArrowLeft, Sparkles, Loader2, Pencil, ShieldCheck, ChevronDown, ChevronUp } from "lucide-react";
 import { toast } from "sonner";
 
 import { endpoints } from "@/lib/endpoints";
@@ -43,6 +43,89 @@ import { LineageImpactView } from "@/components/app/lineage-impact-view";
 import { LineageList } from "@/components/app/lineage-list";
 import { useAuth } from "@/lib/auth";
 
+type SensitivityData = NonNullable<import("@/lib/endpoints").DatasetDetail["sensitivity"]>;
+
+function SensitivityComplianceSection({
+  sensitivity,
+  t,
+}: {
+  sensitivity: SensitivityData;
+  t: ReturnType<typeof useTranslations>;
+}) {
+  const [open, setOpen] = useState(false);
+
+  const pdcKey = sensitivity.personal_data_category
+    ? `detail.sensitivity.pdc.${sensitivity.personal_data_category}` as import("@/lib/i18n").TranslationKey
+    : null;
+
+  const pdcColors: Record<string, string> = {
+    none: "bg-gray-100 text-gray-700 border-gray-200 dark:bg-gray-500/15 dark:text-gray-300",
+    personal_data: "bg-amber-100 text-amber-700 border-amber-200 dark:bg-amber-500/15 dark:text-amber-300",
+    sensitive_personal_data: "bg-red-100 text-red-700 border-red-200 dark:bg-red-500/15 dark:text-red-300",
+  };
+
+  return (
+    <div className="border rounded-lg overflow-hidden">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="w-full flex items-center justify-between px-4 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wide hover:bg-muted/50 transition-colors"
+      >
+        {t("detail.sensitivity.compliance_label")}
+        {open ? <ChevronUp className="size-3.5" /> : <ChevronDown className="size-3.5" />}
+      </button>
+
+      {open && (
+        <div className="px-4 pb-4 space-y-3 border-t">
+          {/* Personal Data Category */}
+          {pdcKey && (
+            <div className="pt-3">
+              <div className="text-[11px] text-muted-foreground mb-1.5">{t("detail.sensitivity.pdc_label")}</div>
+              <span className={`inline-flex items-center text-xs px-2 py-0.5 rounded-full border font-medium ${pdcColors[sensitivity.personal_data_category!] ?? ""}`}>
+                {t(pdcKey)}
+              </span>
+            </div>
+          )}
+
+          {/* Applicable Regulations */}
+          {sensitivity.applicable_regulations && sensitivity.applicable_regulations.length > 0 && (
+            <div>
+              <div className="text-[11px] text-muted-foreground mb-1.5">{t("detail.sensitivity.regulations_label")}</div>
+              <div className="flex flex-wrap gap-1.5">
+                {sensitivity.applicable_regulations.map((reg) => (
+                  <span key={reg} className="inline-flex items-center text-xs px-2 py-0.5 rounded-full border font-medium bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-500/15 dark:text-blue-300 dark:border-blue-500/30">
+                    {reg}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* ISO Controls */}
+          {sensitivity.iso_controls && sensitivity.iso_controls.length > 0 && (
+            <div>
+              <div className="text-[11px] text-muted-foreground mb-1.5">{t("detail.sensitivity.iso_controls_label")}</div>
+              <ul className="space-y-0.5">
+                {sensitivity.iso_controls.map((ctrl) => (
+                  <li key={ctrl} className="text-xs text-foreground/80 font-mono">{ctrl}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {/* Handling Instructions */}
+          {sensitivity.handling_instructions && (
+            <div>
+              <div className="text-[11px] text-muted-foreground mb-1.5">{t("detail.sensitivity.handling_label")}</div>
+              <p className="text-xs text-foreground/80 leading-relaxed">{sensitivity.handling_instructions}</p>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function DatasetDetailPage({
   params,
 }: {
@@ -55,6 +138,7 @@ export default function DatasetDetailPage({
   const locale = useI18n((s) => s.locale);
   const canWrite = hasRole("admin", "data_steward");
   const [reassessing, setReassessing] = useState(false);
+  const [classifying, setClassifying] = useState(false);
   const [lineageView, setLineageView] = useState<"graph" | "list" | "impact">("graph");
 
   const query = useQuery({
@@ -76,6 +160,21 @@ export default function DatasetDetailPage({
       });
     } finally {
       setReassessing(false);
+    }
+  }
+
+  async function triggerClassify() {
+    setClassifying(true);
+    try {
+      await endpoints.ai.classify(datasetId);
+      toast.success(t("detail.sensitivity.classify.success"));
+      await query.refetch();
+    } catch (err) {
+      toast.error(t("detail.sensitivity.classify.error"), {
+        description: err instanceof Error ? err.message : undefined,
+      });
+    } finally {
+      setClassifying(false);
     }
   }
 
@@ -399,49 +498,112 @@ export default function DatasetDetailPage({
         <TabsContent value="sensitivity" className="pt-4">
           {!ds.sensitivity ? (
             <Card>
-              <CardContent className="py-8 text-center text-muted-foreground">
-                {t("detail.sensitivity.empty")}
+              <CardContent className="py-10 text-center space-y-4">
+                <p className="text-muted-foreground">{t("detail.sensitivity.empty")}</p>
+                {canWrite && (
+                  <Button onClick={triggerClassify} disabled={classifying}>
+                    {classifying ? (
+                      <Loader2 className="size-3.5 mr-1.5 animate-spin" />
+                    ) : (
+                      <ShieldCheck className="size-3.5 mr-1.5" />
+                    )}
+                    {classifying ? t("detail.sensitivity.classifying") : t("detail.sensitivity.classify")}
+                  </Button>
+                )}
               </CardContent>
             </Card>
           ) : (
             <Card>
-              <CardContent className="pt-6 space-y-4">
-                <div className="flex items-center gap-3">
+              <CardContent className="pt-6 space-y-5">
+                {/* Header row: badge + model badge + review status */}
+                <div className="flex items-center gap-3 flex-wrap">
                   <SensitivityBadge value={ds.sensitivity.label} />
-                  <span className="text-sm text-foreground/80">
-                    {t("detail.overview.confidence")}{" "}
-                    <span className="font-mono">
-                      {(ds.sensitivity.confidence * 100).toFixed(0)}%
-                    </span>
-                  </span>
                   <Badge variant="outline" className="font-mono text-[10px]">
                     {ds.sensitivity.model_version}
                   </Badge>
                   <Badge variant="secondary">
                     {getReviewStatusLabel(ds.sensitivity.review_status, t)}
                   </Badge>
+                  {canWrite && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="ml-auto h-7 text-xs"
+                      onClick={triggerClassify}
+                      disabled={classifying}
+                    >
+                      {classifying ? (
+                        <Loader2 className="size-3 mr-1 animate-spin" />
+                      ) : (
+                        <Sparkles className="size-3 mr-1" />
+                      )}
+                      {classifying ? t("detail.sensitivity.classifying") : t("detail.sensitivity.reclassify")}
+                    </Button>
+                  )}
                 </div>
+
+                {/* Confidence progress bar */}
                 <div>
-                  <div className="text-xs font-semibold text-muted-foreground uppercase mb-1">
+                  <div className="flex items-center justify-between text-xs text-muted-foreground mb-1">
+                    <span>{t("detail.overview.confidence")}</span>
+                    <span className={`font-mono font-medium ${
+                      ds.sensitivity.confidence >= 0.8
+                        ? "text-emerald-600 dark:text-emerald-400"
+                        : ds.sensitivity.confidence >= 0.7
+                          ? "text-amber-600 dark:text-amber-400"
+                          : "text-red-600 dark:text-red-400"
+                    }`}>
+                      {(ds.sensitivity.confidence * 100).toFixed(0)}%
+                    </span>
+                  </div>
+                  <div className="h-2 w-full rounded-full bg-muted overflow-hidden">
+                    <div
+                      className={`h-full rounded-full transition-all ${
+                        ds.sensitivity.confidence >= 0.8
+                          ? "bg-emerald-500"
+                          : ds.sensitivity.confidence >= 0.7
+                            ? "bg-amber-500"
+                            : "bg-red-500"
+                      }`}
+                      style={{ width: `${(ds.sensitivity.confidence * 100).toFixed(0)}%` }}
+                    />
+                  </div>
+                </div>
+
+                {/* Explanation */}
+                <div>
+                  <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-1">
                     {t("detail.sensitivity.explanation_label")}
                   </div>
                   <p className="text-sm">{ds.sensitivity.explanation}</p>
                 </div>
+
+                {/* Evidence */}
                 {ds.sensitivity.evidence.length > 0 && (
                   <div>
-                    <div className="text-xs font-semibold text-muted-foreground uppercase mb-1">
+                    <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-1">
                       {t("detail.sensitivity.evidence_label")}
                     </div>
                     <ul className="text-sm space-y-1">
                       {ds.sensitivity.evidence.map((e, i) => (
                         <li key={i} className="flex gap-2">
-                          <span className="text-muted-foreground/70">•</span>
+                          <span className="text-muted-foreground/70 shrink-0">•</span>
                           <span>{e}</span>
                         </li>
                       ))}
                     </ul>
                   </div>
                 )}
+
+                {/* ISO / Regulatory Compliance */}
+                {(ds.sensitivity.personal_data_category ||
+                  (ds.sensitivity.applicable_regulations && ds.sensitivity.applicable_regulations.length > 0) ||
+                  (ds.sensitivity.iso_controls && ds.sensitivity.iso_controls.length > 0) ||
+                  ds.sensitivity.handling_instructions) && (
+                  <SensitivityComplianceSection sensitivity={ds.sensitivity} t={t} />
+                )}
+
+                {/* Footer: classified_at + review button */}
                 <div className="flex items-center justify-between pt-3 border-t text-xs text-muted-foreground">
                   <span>{t("detail.sensitivity.classified_at")} {formatDate(ds.sensitivity.classified_at, locale)}</span>
                   {canWrite && (

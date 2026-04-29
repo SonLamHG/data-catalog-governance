@@ -114,6 +114,13 @@ export const endpoints = {
         current_level: string;
         status: string;
       }>(`/ai/assess-readiness/${id}`, { method: "POST" }),
+    classify: (id: number) =>
+      api<SensitivityResult>(`/ai/classify/${id}`, { method: "POST" }),
+    classifyBatch: (datasetIds: number[]) =>
+      api<Array<{ dataset_id: number; success: boolean; result: SensitivityResult | null; error: string | null }>>(
+        "/ai/classify-batch",
+        { method: "POST", body: { dataset_ids: datasetIds } },
+      ),
   },
 
   readiness: {
