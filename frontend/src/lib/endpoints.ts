@@ -181,4 +181,117 @@ export const endpoints = {
     openLineageEvent: (edgeId: number) =>
       api<Record<string, unknown>>(`/lineage/${edgeId}/openlineage-event`),
   },
+
+  // ---- AI-Readiness v2 (Phase 1+) — see backend/app/api/routes/readiness_v2.py
+  readinessV2: {
+    profiles: () => api<ReadinessV2Profile[]>("/readiness/profiles"),
+    measures: (pillar?: "A" | "B" | "C" | "D" | "E") =>
+      api<ReadinessV2Measure[]>("/readiness/measures", {
+        query: pillar ? { pillar } : {},
+      }),
+    latest: (datasetId: number, profile?: string) =>
+      api<ReadinessV2Assessment>(`/datasets/${datasetId}/readiness`, {
+        query: { version: "v2", profile: profile ?? null },
+      }),
+    assess: (datasetId: number, profileCode?: string) =>
+      api<ReadinessV2Assessment>(
+        `/readiness/datasets/${datasetId}/assess`,
+        {
+          method: "POST",
+          body: { profile_code: profileCode ?? null, force_recompute: false },
+        },
+      ),
+    history: (datasetId: number, profile?: string, limit = 20) =>
+      api<ReadinessV2Assessment[]>(`/readiness/datasets/${datasetId}/history`, {
+        query: { profile: profile ?? null, limit },
+      }),
+    measureHistory: (
+      datasetId: number,
+      measureCode: string,
+      profile?: string,
+      limit = 30,
+    ) =>
+      api<ReadinessV2MeasureResult[]>(
+        `/readiness/datasets/${datasetId}/measures/${measureCode}/history`,
+        { query: { profile: profile ?? null, limit } },
+      ),
+  },
+};
+
+// ---- v2 types (hand-written; openapi-typescript regen will replace) ------
+
+export type ReadinessV2Pillar = "A" | "B" | "C" | "D" | "E";
+
+export type ReadinessV2Profile = {
+  id: number;
+  code: string;
+  name: string;
+  description: string | null;
+  pillar_weights: Record<string, number>;
+  measure_weights: Record<string, number>;
+  is_default: boolean;
+  active: boolean;
+};
+
+export type ReadinessV2Measure = {
+  id: number;
+  code: string;
+  pillar: ReadinessV2Pillar;
+  name_vi: string;
+  name_en: string | null;
+  description: string | null;
+  method: "computed" | "asserted" | "inferred";
+  unit: string | null;
+  tier_thresholds: Record<string, number> | null;
+  is_hard_veto: boolean;
+  compliance_tags: string[] | null;
+  active: boolean;
+};
+
+export type ReadinessV2MeasureResult = {
+  id: number;
+  measure_id: number;
+  measure_code: string;
+  measure_pillar: ReadinessV2Pillar;
+  tier: number;
+  score: number;
+  raw_value: Record<string, unknown> | null;
+  evidence: Record<string, unknown> | null;
+  method_used: "computed" | "asserted" | "inferred" | null;
+  computed_at: string;
+};
+
+export type ReadinessV2PillarScore = {
+  tier: number;
+  score: number;
+  measure_count: number;
+};
+
+export type ReadinessV2AssessmentState =
+  | "draft"
+  | "computed"
+  | "reviewed"
+  | "certified"
+  | "rejected"
+  | "in_use"
+  | "expired"
+  | "re_certify_required";
+
+export type ReadinessV2Assessment = {
+  id: number;
+  dataset_id: number;
+  profile_id: number;
+  profile_code: string;
+  tier: number;
+  score: number;
+  veto_failed: string[] | null;
+  pillar_scores: Record<ReadinessV2Pillar, ReadinessV2PillarScore>;
+  state: ReadinessV2AssessmentState;
+  certified_by: number | null;
+  certified_at: string | null;
+  expires_at: string | null;
+  computed_at: string;
+  computed_by: string | null;
+  measure_results: ReadinessV2MeasureResult[];
+  has_veto: boolean;
 };

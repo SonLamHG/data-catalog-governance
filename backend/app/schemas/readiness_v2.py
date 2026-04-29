@@ -3,7 +3,6 @@
 Naming: V2 suffix to distinguish from legacy app.schemas.readiness.
 """
 from datetime import datetime
-from decimal import Decimal
 from enum import Enum
 from typing import Any
 
@@ -83,7 +82,7 @@ class MeasureResultResponse(BaseModel):
     measure_code: str  # denormalized for FE convenience
     measure_pillar: Pillar
     tier: int = Field(ge=0, le=5)
-    score: Decimal
+    score: float
     raw_value: dict[str, Any] | None = None
     evidence: dict[str, Any] | None = None
     method_used: MeasureMethod | None = None
@@ -97,7 +96,7 @@ class MeasureResultResponse(BaseModel):
 
 class PillarScore(BaseModel):
     tier: int = Field(ge=0, le=5)
-    score: Decimal
+    score: float
     measure_count: int
 
 
@@ -110,7 +109,7 @@ class AssessmentV2Response(BaseModel):
     profile_id: int
     profile_code: str  # denormalized
     tier: int = Field(ge=0, le=5)
-    score: Decimal
+    score: float
     veto_failed: list[str] | None = None
     pillar_scores: dict[str, PillarScore]
     state: AssessmentState

@@ -1,7 +1,17 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routes import auth, datasets, search, ai, readiness, dashboard, violations, lineage
+from app.api.routes import (
+    ai,
+    auth,
+    dashboard,
+    datasets,
+    lineage,
+    readiness,
+    readiness_v2,
+    search,
+    violations,
+)
 from app.core.config import settings
 
 app = FastAPI(
@@ -27,6 +37,7 @@ app.include_router(datasets.router, prefix=prefix)
 app.include_router(search.router, prefix=prefix)
 app.include_router(ai.router, prefix=prefix)
 app.include_router(readiness.router, prefix=prefix)
+app.include_router(readiness_v2.router, prefix=prefix)
 app.include_router(dashboard.router, prefix=prefix)
 app.include_router(violations.router, prefix=prefix)
 app.include_router(lineage.router, prefix=prefix)
