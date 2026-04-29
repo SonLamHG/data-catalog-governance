@@ -135,6 +135,32 @@ class AssessmentRequest(BaseModel):
     force_recompute: bool = False
 
 
+class TransitionRequest(BaseModel):
+    """Body for POST /assessments/{id}/transition."""
+    to_state: AssessmentState
+    reason: str | None = None
+
+
+class CertifyRequest(BaseModel):
+    """Body for POST /assessments/{id}/certify."""
+    target_tier: int = Field(ge=1, le=5)
+    confirm_checklist: bool = False  # FE forces user to tick a checkbox
+    notes: str | None = None
+
+
+class CertEligibilityResponse(BaseModel):
+    allowed: bool
+    reason: str
+    required_roles: list[str]
+
+
+class SlaRunResponse(BaseModel):
+    expired_count: int
+    violations_created: int
+    skipped_already_expired: int
+    expired_assessment_ids: list[int]
+
+
 # --- Evidence -------------------------------------------------------------
 
 

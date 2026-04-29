@@ -16,6 +16,10 @@ from app.services.readiness.measures.quality import (
     currentness,
     uniqueness,
 )
+from app.services.readiness.measures.risk import (
+    privacy as risk_privacy,
+    security as risk_security,
+)
 
 # Single source of truth for compute fn lookup.
 # Code → callable(dataset, source, db, ctx) -> MeasureResult
@@ -34,6 +38,10 @@ COMPUTE_FNS = {
     "governance.owner": gov_owner.compute_owner,
     "governance.lineage_completeness": gov_lineage.compute_lineage_completeness,
     "governance.review_cadence": gov_review.compute_review_cadence,
+    # Pillar D (risk)
+    "risk.privacy.pii_detected": risk_privacy.compute_pii_detected,
+    "risk.privacy.consent": risk_privacy.compute_consent,
+    "risk.security.access_control": risk_security.compute_access_control,
 }
 
 __all__ = ["COMPUTE_FNS"]

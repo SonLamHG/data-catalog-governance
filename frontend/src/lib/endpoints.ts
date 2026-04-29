@@ -215,7 +215,158 @@ export const endpoints = {
         `/readiness/datasets/${datasetId}/measures/${measureCode}/history`,
         { query: { profile: profile ?? null, limit } },
       ),
+
+    // Phase 2: governance
+    transition: (
+      assessmentId: number,
+      to_state: ReadinessV2AssessmentState,
+      reason?: string,
+    ) =>
+      api<ReadinessV2Assessment>(
+        `/readiness/assessments/${assessmentId}/transition`,
+        { method: "POST", body: { to_state, reason: reason ?? null } },
+      ),
+    certify: (
+      assessmentId: number,
+      target_tier: number,
+      notes?: string,
+    ) =>
+      api<ReadinessV2Assessment>(
+        `/readiness/assessments/${assessmentId}/certify`,
+        {
+          method: "POST",
+          body: { target_tier, confirm_checklist: true, notes: notes ?? null },
+        },
+      ),
+    certEligibility: (datasetId: number, target_tier: number) =>
+      api<ReadinessV2CertEligibility>(
+        `/readiness/datasets/${datasetId}/cert-eligibility`,
+        { query: { target_tier } },
+      ),
+    certificateUrl: (assessmentId: number) =>
+      `/readiness/assessments/${assessmentId}/certificate.pdf`,
+    runSla: () =>
+      api<ReadinessV2SlaRun>("/readiness/sla/run", { method: "POST" }),
+
+    // Phase 3 — compliance
+    frameworks: () => api<ReadinessV2Framework[]>("/readiness/frameworks"),
+    compliance: (datasetId: number, framework: string, profile?: string) =>
+      api<ReadinessV2ComplianceReport>(
+        `/readiness/datasets/${datasetId}/compliance`,
+        { query: { framework, profile: profile ?? null } },
+      ),
   },
+
+  // Phase 3 — DPIA workflow
+  dpia: {
+    list: (datasetId: number) => api<DPIAItem[]>(`/datasets/${datasetId}/dpia`),
+    create: (datasetId: number, body: DPIACreateBody) =>
+      api<DPIAItem>(`/datasets/${datasetId}/dpia`, { method: "POST", body }),
+    submit: (dpiaId: number) =>
+      api<DPIAItem>(`/dpia/${dpiaId}/submit`, { method: "POST" }),
+    review: (
+      dpiaId: number,
+      decision: "approve" | "reject",
+      reason?: string,
+      expiry_days = 365,
+    ) =>
+      api<DPIAItem>(`/dpia/${dpiaId}/review`, {
+        method: "POST",
+        body: { decision, reason: reason ?? null, expiry_days },
+      }),
+  },
+};
+
+export type ReadinessV2CertEligibility = {
+  allowed: boolean;
+  reason: string;
+  required_roles: string[];
+};
+
+export type ReadinessV2SlaRun = {
+  expired_count: number;
+  violations_created: number;
+  skipped_already_expired: number;
+  expired_assessment_ids: number[];
+};
+
+// Phase 3 — Compliance + DPIA
+export type ReadinessV2Framework = { code: string; name: string };
+
+export type ReadinessV2ControlStatus =
+  | "conforms"
+  | "partial"
+  | "gap"
+  | "not_applicable";
+
+export type ReadinessV2Control = {
+  control_id: string;
+  control_name: string;
+  status: ReadinessV2ControlStatus;
+  measures: Array<{
+    code: string;
+    tier: number;
+    score: number;
+    status: ReadinessV2ControlStatus;
+  }>;
+};
+
+export type ReadinessV2ComplianceReport = {
+  framework: string;
+  overall_status:
+    | "conforms"
+    | "partial"
+    | "non_compliant"
+    | "not_applicable";
+  controls: ReadinessV2Control[];
+  control_count: number;
+  summary: { conforms: number; partial: number; gap: number };
+};
+
+export type DPIALegalBasis =
+  | "consent"
+  | "contract"
+  | "legal_obligation"
+  | "vital_interest"
+  | "public_task"
+  | "legitimate_interest";
+
+export type DPIAStatus =
+  | "draft"
+  | "submitted"
+  | "approved"
+  | "rejected"
+  | "expired";
+
+export type DPIAItem = {
+  id: number;
+  dataset_id: number;
+  purpose: string;
+  legal_basis: DPIALegalBasis;
+  data_subjects: string[] | null;
+  data_categories: string[] | null;
+  risks: string | null;
+  mitigations: string | null;
+  retention_days: number | null;
+  status: DPIAStatus;
+  submitted_by: number | null;
+  submitted_at: string | null;
+  approved_by: number | null;
+  approved_at: string | null;
+  rejection_reason: string | null;
+  expires_at: string | null;
+  created_at: string;
+};
+
+export type DPIACreateBody = {
+  purpose: string;
+  legal_basis: DPIALegalBasis;
+  data_subjects?: string[] | null;
+  data_categories?: string[] | null;
+  risks?: string | null;
+  mitigations?: string | null;
+  retention_days?: number | null;
+  submit?: boolean;
 };
 
 // ---- v2 types (hand-written; openapi-typescript regen will replace) ------

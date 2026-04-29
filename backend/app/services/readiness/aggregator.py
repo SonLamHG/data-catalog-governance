@@ -48,16 +48,16 @@ def _check_veto(
     measure: ReadinessMeasure,
     result: MeasureResult,
     dataset: Dataset,
+    rows: list["PerMeasureRow"],
 ) -> bool:
     """Return True if this measure's veto condition is *triggered* (= veto fail).
 
-    Conditions supported in Phase 1:
-      {"requires": "<other_measure_code>"}      — veto unless required measure passes
-      {"applies_to_sensitivity": ["confidential","restricted"]} — only veto for matching sensitivity
-    Plus the implicit rule: veto fires when score < 50.
-
-    Phase 3 will extend with cross-measure conditions (e.g. PII detected AND
-    consent missing).
+    Conditions supported:
+      {"requires": "<other_measure_code>"}        — veto lifted if the named measure passes (score>=50).
+                                                    Intent: "PII detected → veto unless consent measure passes."
+      {"applies_to_sensitivity": ["confidential","restricted"]}
+                                                  — only veto for matching sensitivity.
+    Default rule when no `requires`: veto fires when this measure's own score < 50.
     """
     if not measure.is_hard_veto:
         return False
@@ -68,7 +68,17 @@ def _check_veto(
     if sens_scope and dataset.sensitivity_level not in sens_scope:
         return False
 
-    # Default rule: failing the measure (score < 50) triggers veto when applicable.
+    # Cross-measure dependency: veto LIFTS if the required measure passes.
+    requires_code = cond.get("requires")
+    if requires_code:
+        # Find the required measure's result among rows. Pass = score >= 50.
+        for r in rows:
+            if r.measure.code == requires_code:
+                return r.result.score < 50
+        # If required measure not present in this assessment → veto stands.
+        return True
+
+    # Default rule: failing the measure (score < 50) triggers veto.
     return result.score < 50
 
 
@@ -121,7 +131,7 @@ def aggregate(
     # ---- Veto check ------------------------------------------------------
     veto_failed: list[str] = []
     for row in rows:
-        if _check_veto(row.measure, row.result, dataset):
+        if _check_veto(row.measure, row.result, dataset, rows):
             veto_failed.append(row.measure.code)
 
     # ---- Overall tier (weakest-link of pillars that have measures) ------

@@ -523,7 +523,7 @@ def test_api_assess_endpoint_e2e(auth_token: str) -> None:
     assert assessment["profile_code"] == "analytics_bi"
     assert "pillar_scores" in assessment
     assert set(assessment["pillar_scores"].keys()) >= {"A", "B", "C", "D", "E"}
-    assert len(assessment["measure_results"]) == 15
+    assert len(assessment["measure_results"]) == 16
 
     # Cleanup
     db = SessionLocal()

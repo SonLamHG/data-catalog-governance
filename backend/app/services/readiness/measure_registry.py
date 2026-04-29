@@ -222,7 +222,7 @@ ESSENTIAL_MEASURES: tuple[MeasureDefinition, ...] = (
         unit="count",
         tier_thresholds={"5": 0, "3": 1, "1": 5},  # ngược: ít PII = tier cao
         is_hard_veto=True,
-        veto_condition={"requires": "risk.privacy.consent_or_dpia"},
+        veto_condition={"requires": "risk.privacy.consent"},
         compliance_tags=("pdpd:art20", "gdpr:art35", "nist_ai_rmf:privacy_enhanced"),
     ),
     MeasureDefinition(
@@ -237,6 +237,20 @@ ESSENTIAL_MEASURES: tuple[MeasureDefinition, ...] = (
         is_hard_veto=True,
         veto_condition={"applies_to_sensitivity": ["confidential", "restricted"]},
         compliance_tags=("pdpd:art27", "iso_27001:A.9.4", "nist_ai_rmf:secure_resilient"),
+    ),
+    MeasureDefinition(
+        code="risk.privacy.consent",
+        pillar="D",
+        name_vi="Privacy — Có DPIA / consent legal basis",
+        name_en="DPIA approved or consent recorded",
+        description=(
+            "Khi PII được phát hiện, phải có DPIA đã duyệt hoặc bằng chứng consent "
+            "(GDPR Art.6 / PDPD Art.17). Lifts the pii_detected veto."
+        ),
+        method="asserted",
+        unit="bool",
+        tier_thresholds=BOOL_TIER_THRESHOLDS,
+        compliance_tags=("pdpd:art17", "pdpd:art20", "gdpr:art6", "gdpr:art35"),
     ),
     # ---- Pillar E: ML Operational Fitness (ISO/IEC 5259-2 §8) ---------------
     MeasureDefinition(
