@@ -26,7 +26,9 @@ def slugify(name: str) -> str:
 
 
 def seed_roles(db):
-    names = ["admin", "data_steward", "viewer"]
+    # Phase 2 added dqo + auditor; keep here so a fresh DB without the alembic
+    # role-seed migration still gets a complete set.
+    names = ["admin", "data_steward", "viewer", "dqo", "auditor"]
     for name in names:
         if not db.query(Role).filter_by(name=name).first():
             db.add(Role(name=name))
@@ -34,38 +36,42 @@ def seed_roles(db):
     print(f"  Roles: {names}")
 
 
+def _ensure_user(db, email: str, full_name: str, role_name: str) -> bool:
+    """Create user with role if not exists. Returns True if created."""
+    if db.query(User).filter_by(email=email).first():
+        return False
+    user = User(
+        email=email,
+        password_hash=hash_password("password123"),
+        full_name=full_name,
+        is_active=True,
+    )
+    db.add(user)
+    db.flush()
+    role = db.query(Role).filter_by(name=role_name).first()
+    if role:
+        db.execute(user_roles.insert().values(user_id=user.id, role_id=role.id))
+    return True
+
+
 def seed_users(db):
-    if db.query(User).filter_by(email="admin@example.com").first():
-        print("  Users: already exists")
-        return
-
-    admin = User(
-        email="admin@example.com",
-        password_hash=hash_password("password123"),
-        full_name="Admin User",
-        is_active=True,
-    )
-    db.add(admin)
-    db.flush()
-
-    admin_role = db.query(Role).filter_by(name="admin").first()
-    if admin_role:
-        db.execute(user_roles.insert().values(user_id=admin.id, role_id=admin_role.id))
-
-    steward = User(
-        email="steward@example.com",
-        password_hash=hash_password("password123"),
-        full_name="Data Steward",
-        is_active=True,
-    )
-    db.add(steward)
-    db.flush()
-
-    steward_role = db.query(Role).filter_by(name="data_steward").first()
-    if steward_role:
-        db.execute(user_roles.insert().values(user_id=steward.id, role_id=steward_role.id))
-
-    print("  Users: admin@example.com, steward@example.com (password: password123)")
+    """Idempotent: only creates users that don't exist. Safe to re-run after
+    Phase 2+ role additions."""
+    seeded = []
+    spec = [
+        ("admin@example.com",   "Admin User",            "admin"),
+        ("steward@example.com", "Data Steward",          "data_steward"),
+        ("dqo@example.com",     "Data Quality Officer",  "dqo"),
+        ("auditor@example.com", "Auditor",               "auditor"),
+        ("viewer@example.com",  "Viewer",                "viewer"),
+    ]
+    for email, name, role in spec:
+        if _ensure_user(db, email, name, role):
+            seeded.append(email)
+    if seeded:
+        print(f"  Users created: {', '.join(seeded)} (password: password123)")
+    else:
+        print("  Users: all already exist")
 
 
 def seed_owners(db, datasets_rows: list[dict]):
@@ -358,6 +364,18 @@ def main():
 
         # Mock AI results for demo (simulate enrichment + classification for key datasets)
         seed_mock_ai_results(db)
+
+        # Phase 0+ readiness v2 catalog (measures + profiles). Idempotent —
+        # uses the same session, so the commit below covers both legacy + v2.
+        from scripts.seed_readiness_v2 import run as seed_v2
+
+        v2_counts = seed_v2(db)
+        print(
+            f"  Readiness v2: measures inserted={v2_counts['measures_inserted']} "
+            f"updated={v2_counts['measures_updated']}, "
+            f"profiles inserted={v2_counts['profiles_inserted']} "
+            f"updated={v2_counts['profiles_updated']}"
+        )
 
         db.commit()
         print("Done!")

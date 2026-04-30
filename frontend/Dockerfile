@@ -21,6 +21,12 @@ WORKDIR /app
 ARG NEXT_PUBLIC_API_URL=""
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
 
+# AI-Readiness v2 feature flag — bake vào client bundle
+# true: hiển thị tab Readiness v2 (Pillars/Compliance/ML+Drift) trong catalog detail
+# false (default): giữ tab Readiness v1 legacy
+ARG NEXT_PUBLIC_READINESS_V2="false"
+ENV NEXT_PUBLIC_READINESS_V2=$NEXT_PUBLIC_READINESS_V2
+
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 
