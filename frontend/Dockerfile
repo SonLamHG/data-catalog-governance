@@ -33,9 +33,13 @@ COPY . .
 # Disable telemetry khi build trong CI/Docker
 ENV NEXT_TELEMETRY_DISABLED=1
 
-# Cache mount cho .next/cache giữ webpack/SWC artifacts giữa builds
-# → incremental build thay vì cold rebuild (giảm 60-80% thời gian).
-RUN --mount=type=cache,target=/app/.next/cache \
+# Cache mount cho .next/cache giữ webpack/SWC artifacts giữa builds.
+# CACHE INVALIDATION: webpack5 persistent cache KHÔNG track DefinePlugin
+# replacement values → đổi NEXT_PUBLIC_* không tự bust cache → bundle cũ
+# vẫn được reuse dù ARG mới đã pass đúng vào image.
+# Workaround: include env values vào cache `id` → mỗi tổ hợp env có cache
+# riêng, đổi env = hit miss = re-compile module bị ảnh hưởng.
+RUN --mount=type=cache,target=/app/.next/cache,id=nextjs-${NEXT_PUBLIC_API_URL}-${NEXT_PUBLIC_READINESS_V2} \
     npm run build
 
 # ---------- Stage 3: runner ----------
