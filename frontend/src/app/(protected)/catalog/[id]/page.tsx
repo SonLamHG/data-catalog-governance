@@ -41,7 +41,9 @@ import { DatasetEditDialog } from "@/components/app/dataset-edit-dialog";
 import { LineageGraph } from "@/components/app/lineage-graph";
 import { LineageImpactView } from "@/components/app/lineage-impact-view";
 import { LineageList } from "@/components/app/lineage-list";
+import { ReadinessV2Tab } from "@/components/app/readiness-v2-tab";
 import { useAuth } from "@/lib/auth";
+import { flags } from "@/lib/feature-flags";
 
 type SensitivityData = NonNullable<import("@/lib/endpoints").DatasetDetail["sensitivity"]>;
 
@@ -386,7 +388,9 @@ export default function DatasetDetailPage({
         </TabsContent>
 
         <TabsContent value="readiness" className="pt-4 space-y-4">
-          {!ds.readiness ? (
+          {flags.READINESS_V2 ? (
+            <ReadinessV2Tab datasetId={datasetId} canWrite={canWrite} />
+          ) : !ds.readiness ? (
             <Card>
               <CardContent className="py-8 text-center text-muted-foreground">
                 {t("detail.readiness.empty")}

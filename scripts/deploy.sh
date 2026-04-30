@@ -143,13 +143,17 @@ dc exec -T backend alembic upgrade head
 if [ "$SKIP_SEED" = "1" ]; then
     echo "[5/6] Skipping seed (SKIP_SEED=1)"
 else
-    # Check if datasets table is empty
+    # Step 5a: full demo seed (datasets + users + lineage + mock AI). Heavy —
+    # only when DB is empty. seed.py also calls seed_readiness_v2 at the tail.
     count=$(dc exec -T db psql -U "${POSTGRES_USER:-postgres}" -d "${POSTGRES_DB:-ai20k}" -tAc "SELECT COUNT(*) FROM datasets" 2>/dev/null || echo "0")
     if [ "$count" = "0" ]; then
-        echo "[5/6] Seeding empty database..."
+        echo "[5/6] Seeding empty database (full demo + v2 catalog)..."
         dc exec -T backend python scripts/seed.py
     else
-        echo "[5/6] DB already has $count datasets — skipping seed"
+        # Step 5b: DB already has data — readiness v2 catalog may have new
+        # measures since last deploy. Run idempotent v2-only seed.
+        echo "[5/6] DB has $count datasets — running idempotent v2 catalog seed..."
+        dc exec -T backend python scripts/seed_readiness_v2.py
     fi
 fi
 

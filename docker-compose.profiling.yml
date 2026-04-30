@@ -1,0 +1,30 @@
+services:
+  # Profiling sandbox Postgres — sample-based data quality profiling.
+  # Catalog backend has NO write access to this DB; only the profiling job
+  # service account does. Samples auto-purge after 24h via pg_cron job.
+  profiling_db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: profiling
+      POSTGRES_USER: profiler
+      POSTGRES_PASSWORD: profiler
+      # Tune for short-lived ephemeral workloads
+      POSTGRES_INITDB_ARGS: "--data-checksums"
+    ports:
+      - "5434:5432"
+    volumes:
+      - profiling_data:/var/lib/postgresql/data
+      - ./backend/scripts/profiling/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U profiler -d profiling"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    # Memory limit so accidental large samples don't OOM the host
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+
+volumes:
+  profiling_data:
