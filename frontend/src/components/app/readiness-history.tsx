@@ -2,6 +2,13 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { Clock } from "lucide-react";
+import {
+  Line,
+  LineChart,
+  ResponsiveContainer,
+  Tooltip,
+  YAxis,
+} from "recharts";
 import { endpoints, type ReadinessV2Assessment } from "@/lib/endpoints";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TierBadge } from "@/components/app/tier-badge";
@@ -43,11 +50,80 @@ export function ReadinessHistory({
   }
 
   return (
-    <ol className="relative border-l border-border ml-2 space-y-3 py-2">
-      {query.data.map((a, i) => (
-        <HistoryEntry key={a.id} assessment={a} isLatest={i === 0} />
-      ))}
-    </ol>
+    <div className="space-y-3">
+      <HistorySparkline data={query.data} />
+      <ol className="relative border-l border-border ml-2 space-y-3 py-2">
+        {query.data.map((a, i) => (
+          <HistoryEntry key={a.id} assessment={a} isLatest={i === 0} />
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+function HistorySparkline({ data }: { data: ReadinessV2Assessment[] }) {
+  if (data.length < 2) return null;
+
+  // history returns latest-first; reverse so chart reads left→right by time
+  const points = [...data].reverse().map((a) => ({
+    score: Number(a.score),
+    when: new Date(a.computed_at).toLocaleDateString("vi-VN"),
+  }));
+  const scores = points.map((p) => p.score);
+  const min = Math.min(...scores);
+  const max = Math.max(...scores);
+
+  return (
+    <div className="space-y-1">
+      <div className="flex items-center justify-between text-[10px] text-muted-foreground">
+        <span>Score trend ({data.length} lần)</span>
+        <span className="font-mono tabular-nums">
+          {min.toFixed(0)}–{max.toFixed(0)}
+        </span>
+      </div>
+      <div className="h-12 -mx-1">
+        <ResponsiveContainer width="100%" height="100%">
+          <LineChart
+            data={points}
+            margin={{ top: 4, right: 4, bottom: 4, left: 4 }}
+          >
+            <YAxis hide domain={["auto", "auto"]} />
+            <Tooltip
+              contentStyle={{
+                background: "var(--popover)",
+                border: "1px solid var(--border)",
+                borderRadius: 4,
+                fontSize: 10,
+                padding: "2px 6px",
+              }}
+              labelStyle={{ color: "var(--popover-foreground)" }}
+              formatter={(val) => {
+                const n = typeof val === "number" ? val : Number(val ?? 0);
+                return [
+                  Number.isFinite(n) ? n.toFixed(1) : "—",
+                  "Score",
+                ];
+              }}
+              labelFormatter={(_label, payload) => {
+                const p = payload?.[0]?.payload as
+                  | { when?: string }
+                  | undefined;
+                return p?.when ?? "";
+              }}
+            />
+            <Line
+              type="monotone"
+              dataKey="score"
+              stroke="oklch(0.55 0.22 264.4)"
+              strokeWidth={1.5}
+              dot={false}
+              activeDot={{ r: 3 }}
+              isAnimationActive={false}
+            />
+          </LineChart>
+        </ResponsiveContainer>
+      </div>
+    </div>
   );
 }
 

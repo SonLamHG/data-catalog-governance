@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
-  AlertTriangle,
+  Activity,
   Award,
-  Check,
+  CheckCircle2,
   Loader2,
   RefreshCcw,
   Sparkles,
@@ -24,7 +24,6 @@ import { useAuth } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EmptyState } from "@/components/app/empty-state";
 import { TierBadge, tierLabel } from "@/components/app/tier-badge";
@@ -39,9 +38,57 @@ import {
 import { DPIADialog } from "@/components/app/dpia-dialog";
 import { ComplianceTab } from "@/components/app/compliance-tab";
 import { MLScorecardTab } from "@/components/app/ml-scorecard-tab";
-import { FileSignature } from "lucide-react";
+import { ScoreRing } from "@/components/app/score-ring";
+import {
+  LifecycleStepper,
+  type LifecycleStep,
+} from "@/components/app/lifecycle-stepper";
+import { AssessmentDeltaPill } from "@/components/app/assessment-delta-pill";
+import { VetoBanner } from "@/components/app/veto-banner";
 
 const PILLARS: ReadinessV2Pillar[] = ["A", "B", "C", "D", "E"];
+
+const LIFECYCLE_STEPS: LifecycleStep[] = [
+  { key: "computed", label: "Computed", icon: Sparkles },
+  { key: "reviewed", label: "Reviewed", icon: CheckCircle2 },
+  { key: "certified", label: "Certified", icon: Award },
+  { key: "in_use", label: "In Use", icon: Activity },
+  { key: "renewal", label: "Renewal", icon: RefreshCcw },
+];
+
+function stateToIndex(state: ReadinessV2AssessmentState): number {
+  switch (state) {
+    case "computed":
+      return 0;
+    case "reviewed":
+      return 1;
+    case "certified":
+      return 2;
+    case "in_use":
+      return 3;
+    case "expired":
+    case "re_certify_required":
+      return 4;
+    default:
+      return -1;
+  }
+}
+
+function nextActionIndex(state: ReadinessV2AssessmentState): number | null {
+  switch (state) {
+    case "computed":
+      return 1;
+    case "reviewed":
+      return 2;
+    case "certified":
+      return 3;
+    case "expired":
+    case "re_certify_required":
+      return 4;
+    default:
+      return null;
+  }
+}
 
 export function ReadinessV2Tab({
   datasetId,
@@ -61,15 +108,18 @@ export function ReadinessV2Tab({
     staleTime: 5 * 60_000,
   });
 
-  const [profileCode, setProfileCode] = useState<string | null>(null);
+  const [profileOverride, setProfileOverride] = useState<string | null>(null);
   const [showCertify, setShowCertify] = useState(false);
   const [showDpia, setShowDpia] = useState(false);
 
-  useEffect(() => {
-    if (profileCode || !profilesQuery.data) return;
-    const def = profilesQuery.data.find((p) => p.is_default);
-    setProfileCode(def?.code ?? profilesQuery.data[0]?.code ?? null);
-  }, [profilesQuery.data, profileCode]);
+  // Derive selected profile from user override + catalog default. Avoids the
+  // useEffect+setState cascade that flips controlled inputs uncontrolled→controlled.
+  const profileCode =
+    profileOverride ??
+    profilesQuery.data?.find((p) => p.is_default)?.code ??
+    profilesQuery.data?.[0]?.code ??
+    null;
+  const setProfileCode = setProfileOverride;
 
   const assessmentQuery = useQuery({
     queryKey: ["readiness-v2", "latest", datasetId, profileCode],
@@ -80,6 +130,13 @@ export function ReadinessV2Tab({
       if (err instanceof ApiError && err.status === 404) return false;
       return count < 2;
     },
+  });
+
+  const historyQuery = useQuery({
+    queryKey: ["readiness-v2", "history", datasetId, profileCode],
+    queryFn: () =>
+      endpoints.readinessV2.history(datasetId, profileCode!, 20),
+    enabled: !!profileCode,
   });
 
   const assessMutation = useMutation({
@@ -124,35 +181,44 @@ export function ReadinessV2Tab({
     assessmentQuery.error instanceof ApiError &&
     assessmentQuery.error.status === 404;
 
-  const headerTier = assessmentQuery.data?.tier;
-  const headerScoreRaw = assessmentQuery.data?.score;
-  const headerScore =
-    headerScoreRaw === undefined || headerScoreRaw === null
-      ? undefined
-      : Number(headerScoreRaw);
-
   const a = assessmentQuery.data;
+
+  const previousScore = ((): number | null => {
+    const h = historyQuery.data;
+    if (!h || h.length < 2 || !a) return null;
+    // history returns latest-first; index 0 is current `a`, index 1 is previous
+    const prev = h.find((x) => x.id !== a.id);
+    return prev ? Number(prev.score) : null;
+  })();
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-[1fr_280px] gap-4">
       {/* Main column */}
       <div className="space-y-4 min-w-0">
         {/* ===== Header bar ===== */}
-        <div className="flex flex-wrap items-center justify-between gap-3 px-1">
-          <div className="flex items-center gap-3">
-            {headerTier !== undefined ? (
+        <div className="flex flex-wrap items-center justify-between gap-4 px-1">
+          <div className="flex items-center gap-4 min-w-0">
+            {a ? (
               <>
-                <TierBadge tier={headerTier} size="lg" />
-                <div>
-                  <div className="text-xs text-muted-foreground">Score</div>
-                  <div className="text-2xl font-semibold tabular-nums">
-                    {headerScore?.toFixed(1) ?? "—"}
-                    <span className="text-xs text-muted-foreground ml-1">
-                      /100
-                    </span>
+                <ScoreRing
+                  score={Number(a.score)}
+                  tier={a.tier}
+                  size="lg"
+                  label="Score"
+                />
+                <div className="space-y-1.5 min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <TierBadge tier={a.tier} variant="ring" size="md" />
+                    <StateBadge state={a.state} />
+                    <AssessmentDeltaPill
+                      current={Number(a.score)}
+                      previous={previousScore}
+                    />
+                  </div>
+                  <div className="text-sm font-medium text-foreground">
+                    {tierLabel(a.tier)}
                   </div>
                 </div>
-                {a && <StateBadge state={a.state} />}
               </>
             ) : (
               <div className="text-sm text-muted-foreground">
@@ -192,54 +258,30 @@ export function ReadinessV2Tab({
           </div>
         </div>
 
-        {/* ===== Lifecycle action bar ===== */}
-        {a && canWrite && (
-          <LifecycleActions
+        {/* ===== Lifecycle stepper ===== */}
+        {a && (
+          <LifecycleSection
             assessment={a}
+            canWrite={canWrite}
             canCertify={canCertify}
             onTransition={(to, reason) =>
               transitionMutation.mutate({ assessmentId: a.id, to, reason })
             }
-            transitionPending={transitionMutation.isPending}
             onOpenCertify={() => setShowCertify(true)}
+            onAssess={() => assessMutation.mutate()}
+            transitionPending={transitionMutation.isPending}
+            assessPending={assessMutation.isPending}
           />
         )}
 
         {/* ===== Veto warning ===== */}
         {a?.veto_failed && a.veto_failed.length > 0 && (
-          <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 flex items-start gap-2.5">
-            <AlertTriangle className="size-4 text-destructive shrink-0 mt-0.5" />
-            <div className="text-sm flex-1">
-              <div className="font-medium text-destructive">
-                Hard-veto đang chặn: tier bị ép về 0 dù score có cao
-              </div>
-              <div className="text-xs text-muted-foreground mt-1">
-                Measures vi phạm:
-                <span className="ml-1">
-                  {a.veto_failed.map((c) => (
-                    <Badge key={c} variant="outline" className="ml-1 text-[10px]">
-                      {c}
-                    </Badge>
-                  ))}
-                </span>
-              </div>
-              {canWrite &&
-                a.veto_failed.some((c) =>
-                  c.startsWith("risk.privacy"),
-                ) && (
-                  <div className="mt-2">
-                    <Button
-                      size="sm"
-                      onClick={() => setShowDpia(true)}
-                      variant="outline"
-                    >
-                      <FileSignature className="size-3.5 mr-1.5" />
-                      Bắt đầu DPIA để lift veto
-                    </Button>
-                  </div>
-                )}
-            </div>
-          </div>
+          <VetoBanner
+            vetoCodes={a.veto_failed}
+            measureResults={a.measure_results}
+            canWrite={canWrite}
+            onOpenDpia={() => setShowDpia(true)}
+          />
         )}
 
         {/* ===== Body ===== */}
@@ -297,40 +339,6 @@ export function ReadinessV2Tab({
           </Tabs>
         ) : null}
 
-        {/* ===== Footer meta ===== */}
-        {a && (
-          <div className="text-[11px] text-muted-foreground px-1 flex flex-wrap gap-x-4 gap-y-1">
-            <span>
-              Computed:{" "}
-              <span className="font-mono">
-                {a.computed_at
-                  ? new Date(a.computed_at).toLocaleString("vi-VN")
-                  : "—"}
-              </span>
-            </span>
-            {a.computed_by && (
-              <span>
-                By: <span className="font-mono">{a.computed_by}</span>
-              </span>
-            )}
-            {a.certified_at && (
-              <span>
-                Certified:{" "}
-                <span className="font-mono">
-                  {new Date(a.certified_at).toLocaleDateString("vi-VN")}
-                </span>
-              </span>
-            )}
-            {a.expires_at && (
-              <span>
-                Expires:{" "}
-                <span className="font-mono">
-                  {new Date(a.expires_at).toLocaleDateString("vi-VN")}
-                </span>
-              </span>
-            )}
-          </div>
-        )}
       </div>
 
       {/* History sidebar */}
@@ -379,90 +387,178 @@ function extractDetectedPiiTypes(a: ReadinessV2Assessment | undefined): string[]
   return Array.from(types);
 }
 
-function LifecycleActions({
+function LifecycleSection({
   assessment,
+  canWrite,
   canCertify,
   onTransition,
-  transitionPending,
   onOpenCertify,
+  onAssess,
+  transitionPending,
+  assessPending,
 }: {
   assessment: ReadinessV2Assessment;
+  canWrite: boolean;
   canCertify: boolean;
   onTransition: (to: ReadinessV2AssessmentState, reason?: string) => void;
-  transitionPending: boolean;
   onOpenCertify: () => void;
+  onAssess: () => void;
+  transitionPending: boolean;
+  assessPending: boolean;
 }) {
   const state = assessment.state;
   const slug = `cert_${assessment.id}.pdf`;
+  const pending = transitionPending || assessPending;
+
+  if (state === "rejected") {
+    return (
+      <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 flex items-start gap-2.5">
+        <X className="size-4 text-destructive shrink-0 mt-0.5" />
+        <div className="flex-1 min-w-0">
+          <div className="text-sm font-medium text-destructive">Đã từ chối</div>
+          <div className="text-xs text-muted-foreground mt-1">
+            Assessment này đã bị reject. Chấm lại để tạo phiên đánh giá mới.
+          </div>
+        </div>
+        {canWrite && (
+          <Button size="sm" onClick={onAssess} disabled={pending}>
+            {assessPending ? (
+              <Loader2 className="size-3.5 mr-1.5 animate-spin" />
+            ) : (
+              <Sparkles className="size-3.5 mr-1.5" />
+            )}
+            Chấm lại
+          </Button>
+        )}
+      </div>
+    );
+  }
+
+  const currentIndex = stateToIndex(state);
+  const next = nextActionIndex(state);
+  const allowedIdx =
+    next === 1 && canWrite
+      ? 1
+      : next === 2 && canCertify
+        ? 2
+        : next === 3 && canWrite
+          ? 3
+          : next === 4 && canWrite
+            ? 4
+            : -1;
+
+  const disabledIndices = LIFECYCLE_STEPS.map((_, i) => i).filter(
+    (i) => i !== allowedIdx,
+  );
+
+  const handleClick = (_step: LifecycleStep, idx: number) => {
+    if (idx === 1) onTransition("reviewed");
+    else if (idx === 2) onOpenCertify();
+    else if (idx === 3) onTransition("in_use");
+    else if (idx === 4) onAssess();
+  };
+
+  const showRejectBtn =
+    (state === "computed" || state === "reviewed") && canWrite;
+  const showDownload = state === "certified" || state === "in_use";
 
   return (
-    <div className="flex flex-wrap items-center gap-2 px-1 py-2 rounded-lg border border-border bg-muted/30">
-      <span className="text-[11px] text-muted-foreground uppercase tracking-wider">
-        Lifecycle:
-      </span>
-
-      {state === "computed" && (
-        <>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={transitionPending}
-            onClick={() => onTransition("reviewed")}
-          >
-            <Check className="size-3.5 mr-1.5" /> Mark reviewed
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={transitionPending}
-            onClick={() => onTransition("rejected", "Computed assessment rejected")}
-          >
-            <X className="size-3.5 mr-1.5" /> Reject
-          </Button>
-        </>
-      )}
-
-      {state === "reviewed" && (
-        <>
-          {canCertify && (
-            <Button size="sm" onClick={onOpenCertify} disabled={transitionPending}>
-              <Award className="size-3.5 mr-1.5" /> Cấp chứng chỉ
-            </Button>
+    <Card>
+      <CardContent className="space-y-3">
+        <div className="flex items-center justify-between gap-3 flex-wrap">
+          <span className="text-[11px] text-muted-foreground uppercase tracking-wider">
+            Lifecycle
+          </span>
+          {(showRejectBtn || showDownload) && (
+            <div className="flex items-center gap-2">
+              {showRejectBtn && (
+                <Button
+                  variant="destructive"
+                  size="sm"
+                  disabled={pending}
+                  onClick={() =>
+                    onTransition(
+                      "rejected",
+                      `Manual reject from ${state} state`,
+                    )
+                  }
+                >
+                  <X className="size-3.5 mr-1.5" /> Reject
+                </Button>
+              )}
+              {showDownload && (
+                <DownloadCertButton
+                  assessmentId={assessment.id}
+                  filename={slug}
+                />
+              )}
+            </div>
           )}
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={transitionPending}
-            onClick={() => onTransition("rejected", "Reviewed assessment rejected")}
-          >
-            <X className="size-3.5 mr-1.5" /> Reject
-          </Button>
-        </>
-      )}
+        </div>
+        <div className="grid grid-cols-1 lg:grid-cols-[1fr_220px] gap-4 lg:gap-6 items-start">
+          <LifecycleStepper
+            steps={LIFECYCLE_STEPS}
+            currentIndex={currentIndex}
+            onStepClick={allowedIdx >= 0 ? handleClick : undefined}
+            disabledIndices={disabledIndices}
+            pending={pending}
+          />
+          <AssessmentMetaPanel assessment={assessment} />
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
 
-      {state === "certified" && (
-        <>
-          <DownloadCertButton assessmentId={assessment.id} filename={slug} />
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={transitionPending}
-            onClick={() => onTransition("in_use")}
-          >
-            Đưa vào sử dụng
-          </Button>
-        </>
-      )}
+function AssessmentMetaPanel({
+  assessment: a,
+}: {
+  assessment: ReadinessV2Assessment;
+}) {
+  const fmtDateTime = (iso: string | null) =>
+    iso ? new Date(iso).toLocaleString("vi-VN") : "—";
+  const fmtDate = (iso: string | null) =>
+    iso ? new Date(iso).toLocaleDateString("vi-VN") : "—";
 
-      {state === "in_use" && (
-        <DownloadCertButton assessmentId={assessment.id} filename={slug} />
-      )}
-
-      {(state === "expired" || state === "re_certify_required") && (
-        <span className="text-xs text-amber-700 dark:text-amber-300">
-          Chứng chỉ đã hết hạn — chấm lại để tạo assessment mới.
+  return (
+    <dl className="lg:border-l lg:pl-4 border-border space-y-1.5 text-[11px]">
+      <MetaRow label="Computed">
+        <span className="font-mono" title={a.computed_at ?? ""}>
+          {fmtDateTime(a.computed_at)}
         </span>
+      </MetaRow>
+      {a.computed_by && (
+        <MetaRow label="By">
+          <span className="font-mono">{a.computed_by}</span>
+        </MetaRow>
       )}
+      {a.certified_at && (
+        <MetaRow label="Certified">
+          <span className="font-mono">{fmtDate(a.certified_at)}</span>
+        </MetaRow>
+      )}
+      {a.expires_at && (
+        <MetaRow label="Expires">
+          <span className="font-mono">{fmtDate(a.expires_at)}</span>
+        </MetaRow>
+      )}
+    </dl>
+  );
+}
+
+function MetaRow({
+  label,
+  children,
+}: {
+  label: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex items-baseline gap-1.5">
+      <dt className="text-muted-foreground uppercase tracking-wider text-[9px] font-semibold w-16 shrink-0">
+        {label}
+      </dt>
+      <dd className="text-foreground/90 truncate min-w-0">{children}</dd>
     </div>
   );
 }
@@ -475,7 +571,7 @@ function PillarGrid({ assessment }: { assessment: ReadinessV2Assessment }) {
   }
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
       {PILLARS.map((p) => (
         <PillarCard
           key={p}
