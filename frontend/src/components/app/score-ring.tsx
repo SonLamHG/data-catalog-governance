@@ -49,7 +49,10 @@ export function ScoreRing({
       ? TIER_TEXT_COLOR[Math.max(0, Math.min(5, Math.round(tier)))]
       : colorByScore(safe);
 
-  const radius = 16;
+  // viewBox is 36×36 with center at (18, 18). Outer extent of the stroked
+  // ring is r + stroke/2; keep that strictly inside the viewBox so the ring
+  // is not clipped at the edges (round line-caps + antialiasing add a hair).
+  const radius = 18 - stroke / 2 - 0.5;
   const circumference = 2 * Math.PI * radius;
   const dash = (safe / 100) * circumference;
 
