@@ -1,9 +1,18 @@
 "use client";
 
-import { useState } from "react";
-import { ChevronDown, Database, FileText, Shield, Lock, Cpu } from "lucide-react";
+import { useMemo, useState } from "react";
+import {
+  AlertTriangle,
+  ChevronDown,
+  Cpu,
+  Database,
+  FileText,
+  Lock,
+  Shield,
+} from "lucide-react";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { TierBadge } from "@/components/app/tier-badge";
+import { MeasureLabel } from "@/components/app/measure-label";
 import { cn } from "@/lib/utils";
 import type {
   ReadinessV2MeasureResult,
@@ -34,6 +43,20 @@ export function PillarCard({
   const meta = PILLAR_META[pillar];
   const Icon = meta.icon;
 
+  const sorted = useMemo(
+    () =>
+      [...measures].sort((a, b) => {
+        if (a.tier !== b.tier) return a.tier - b.tier;
+        return Number(a.score) - Number(b.score);
+      }),
+    [measures],
+  );
+
+  const needAttention = useMemo(
+    () => measures.filter((m) => m.tier <= 2).length,
+    [measures],
+  );
+
   return (
     <Card>
       <CardHeader className="pb-3">
@@ -50,21 +73,29 @@ export function PillarCard({
             </div>
           </div>
           <div className="flex items-center gap-2 shrink-0">
-            <span className="text-xs text-muted-foreground tabular-nums">
+            <span className="text-sm font-semibold tabular-nums">
               {Number(summary.score).toFixed(1)}
             </span>
-            <TierBadge tier={summary.tier} size="sm" showLabel={false} />
+            <TierBadge tier={summary.tier} variant="ring" size="sm" />
           </div>
         </div>
+        {needAttention > 0 && measures.length > 0 && (
+          <div className="flex items-center gap-1.5 mt-2 text-[11px] text-amber-700 dark:text-amber-300">
+            <AlertTriangle className="size-3 shrink-0" />
+            <span>
+              {needAttention}/{measures.length} measure cần chú ý
+            </span>
+          </div>
+        )}
       </CardHeader>
       <CardContent>
-        {measures.length === 0 ? (
+        {sorted.length === 0 ? (
           <div className="text-xs text-muted-foreground py-2">
             Chưa có measure nào hoạt động cho pillar này.
           </div>
         ) : (
           <ul className="space-y-1">
-            {measures.map((m) => (
+            {sorted.map((m) => (
               <MeasureRow key={m.id} measure={m} />
             ))}
           </ul>
@@ -76,34 +107,41 @@ export function PillarCard({
 
 function MeasureRow({ measure }: { measure: ReadinessV2MeasureResult }) {
   const [open, setOpen] = useState(false);
-  const reason = (measure.raw_value as Record<string, unknown> | null)?.reason as
-    | string
-    | undefined;
+  const reason = (measure.raw_value as Record<string, unknown> | null)
+    ?.reason as string | undefined;
 
   return (
     <li>
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className="w-full flex items-center gap-2 px-2 py-1.5 rounded-md hover:bg-muted/40 transition-colors text-left group"
+        className="w-full flex items-center gap-2 px-2 py-1.5 rounded-md hover:bg-muted/40 transition-colors text-left"
+        aria-expanded={open}
       >
         <ChevronDown
           className={cn(
             "size-3.5 text-muted-foreground shrink-0 transition-transform",
             open && "rotate-180",
           )}
+          aria-hidden="true"
         />
-        <span className="flex-1 text-xs font-mono truncate">{measure.measure_code}</span>
-        <span className="text-[11px] text-muted-foreground tabular-nums w-12 text-right">
+        <div className="flex-1 min-w-0">
+          <MeasureLabel code={measure.measure_code} />
+        </div>
+        <span className="text-[11px] text-muted-foreground tabular-nums w-10 text-right shrink-0">
           {Number(measure.score).toFixed(0)}
         </span>
-        <TierBadge tier={measure.tier} size="sm" showLabel={false} />
+        <TierBadge tier={measure.tier} variant="ring" size="sm" />
       </button>
       {open && (
         <div className="ml-6 mt-1 mb-2 px-2 py-2 rounded-md bg-muted/30 text-[11px] text-muted-foreground space-y-1.5">
+          <div className="font-mono text-[10px] text-muted-foreground/70">
+            {measure.measure_code}
+          </div>
           {reason && (
             <div>
-              <span className="font-medium text-foreground/80">Reason:</span> {reason}
+              <span className="font-medium text-foreground/80">Reason:</span>{" "}
+              {reason}
             </div>
           )}
           {measure.method_used && (

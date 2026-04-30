@@ -5,7 +5,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
   Activity,
-  AlertTriangle,
   Award,
   CheckCircle2,
   Loader2,
@@ -25,7 +24,6 @@ import { useAuth } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EmptyState } from "@/components/app/empty-state";
 import { TierBadge, tierLabel } from "@/components/app/tier-badge";
@@ -46,7 +44,7 @@ import {
   type LifecycleStep,
 } from "@/components/app/lifecycle-stepper";
 import { AssessmentDeltaPill } from "@/components/app/assessment-delta-pill";
-import { FileSignature } from "lucide-react";
+import { VetoBanner } from "@/components/app/veto-banner";
 
 const PILLARS: ReadinessV2Pillar[] = ["A", "B", "C", "D", "E"];
 
@@ -275,39 +273,12 @@ export function ReadinessV2Tab({
 
         {/* ===== Veto warning ===== */}
         {a?.veto_failed && a.veto_failed.length > 0 && (
-          <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 flex items-start gap-2.5">
-            <AlertTriangle className="size-4 text-destructive shrink-0 mt-0.5" />
-            <div className="text-sm flex-1">
-              <div className="font-medium text-destructive">
-                Hard-veto đang chặn: tier bị ép về 0 dù score có cao
-              </div>
-              <div className="text-xs text-muted-foreground mt-1">
-                Measures vi phạm:
-                <span className="ml-1">
-                  {a.veto_failed.map((c) => (
-                    <Badge key={c} variant="outline" className="ml-1 text-[10px]">
-                      {c}
-                    </Badge>
-                  ))}
-                </span>
-              </div>
-              {canWrite &&
-                a.veto_failed.some((c) =>
-                  c.startsWith("risk.privacy"),
-                ) && (
-                  <div className="mt-2">
-                    <Button
-                      size="sm"
-                      onClick={() => setShowDpia(true)}
-                      variant="outline"
-                    >
-                      <FileSignature className="size-3.5 mr-1.5" />
-                      Bắt đầu DPIA để lift veto
-                    </Button>
-                  </div>
-                )}
-            </div>
-          </div>
+          <VetoBanner
+            vetoCodes={a.veto_failed}
+            measureResults={a.measure_results}
+            canWrite={canWrite}
+            onOpenDpia={() => setShowDpia(true)}
+          />
         )}
 
         {/* ===== Body ===== */}
