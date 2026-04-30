@@ -9,6 +9,15 @@ const TIER_COLORS: Record<number, string> = {
   5: "bg-emerald-100 text-emerald-700 ring-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:ring-emerald-500/30",
 };
 
+const TIER_RING_COLORS: Record<number, string> = {
+  0: "bg-red-500 text-white ring-red-200 dark:ring-red-500/30",
+  1: "bg-orange-500 text-white ring-orange-200 dark:ring-orange-500/30",
+  2: "bg-amber-500 text-white ring-amber-200 dark:ring-amber-500/30",
+  3: "bg-yellow-500 text-yellow-950 ring-yellow-200 dark:ring-yellow-500/30",
+  4: "bg-lime-500 text-lime-950 ring-lime-200 dark:ring-lime-500/30",
+  5: "bg-emerald-500 text-white ring-emerald-200 dark:ring-emerald-500/30",
+};
+
 const TIER_LABEL: Record<number, string> = {
   0: "Tier 0 — Not Ready",
   1: "Tier 1 — Initial",
@@ -30,6 +39,7 @@ const TIER_LABEL_SHORT: Record<number, string> = {
 type TierBadgeProps = {
   tier: number;
   size?: "sm" | "md" | "lg";
+  variant?: "pill" | "ring";
   showLabel?: boolean;
   className?: string;
 };
@@ -37,10 +47,35 @@ type TierBadgeProps = {
 export function TierBadge({
   tier,
   size = "md",
+  variant = "pill",
   showLabel = true,
   className,
 }: TierBadgeProps) {
   const safeTier = Math.max(0, Math.min(5, Math.round(tier)));
+
+  if (variant === "ring") {
+    const ringSize =
+      size === "sm"
+        ? "size-6 text-[10px]"
+        : size === "lg"
+          ? "size-10 text-sm"
+          : "size-8 text-xs";
+    return (
+      <span
+        className={cn(
+          "inline-flex items-center justify-center rounded-full ring-2 font-mono font-bold tabular-nums shrink-0 select-none",
+          ringSize,
+          TIER_RING_COLORS[safeTier],
+          className,
+        )}
+        title={TIER_LABEL[safeTier]}
+        aria-label={TIER_LABEL[safeTier]}
+      >
+        {TIER_LABEL_SHORT[safeTier]}
+      </span>
+    );
+  }
+
   const palette = TIER_COLORS[safeTier];
   const sizeCls =
     size === "sm"

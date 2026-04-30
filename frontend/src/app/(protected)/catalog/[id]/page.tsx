@@ -3,16 +3,19 @@
 import { use, useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Sparkles, Loader2, Pencil, ShieldCheck, ChevronDown, ChevronUp } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Database, Sparkles, Loader2, Pencil, ShieldCheck, Upload, ChevronDown, ChevronUp } from "lucide-react";
 import { toast } from "sonner";
 
+import { ApiError } from "@/lib/api";
 import { endpoints } from "@/lib/endpoints";
 import {
   getDimensionLabel,
   getReadinessLabel,
   getReviewStatusLabel,
+  getSensitivityLabel,
   formatDate,
   readinessColor,
+  relativeTime,
 } from "@/lib/format";
 import { useTranslations, useI18n } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
@@ -34,6 +37,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { SensitivityBadge } from "@/components/app/sensitivity-badge";
+import { TierBadge, tierLabel } from "@/components/app/tier-badge";
 import { ReadinessBar } from "@/components/app/readiness-bar";
 import { SensitivityReviewDialog } from "@/components/app/sensitivity-review-dialog";
 import { ReadinessReviewDialog } from "@/components/app/readiness-review-dialog";
@@ -42,6 +46,7 @@ import { LineageGraph } from "@/components/app/lineage-graph";
 import { LineageImpactView } from "@/components/app/lineage-impact-view";
 import { LineageList } from "@/components/app/lineage-list";
 import { ReadinessV2Tab } from "@/components/app/readiness-v2-tab";
+import { EmptyState } from "@/components/app/empty-state";
 import { useAuth } from "@/lib/auth";
 import { flags } from "@/lib/feature-flags";
 
@@ -142,10 +147,23 @@ export default function DatasetDetailPage({
   const [reassessing, setReassessing] = useState(false);
   const [classifying, setClassifying] = useState(false);
   const [lineageView, setLineageView] = useState<"graph" | "list" | "impact">("graph");
+  const [activeTab, setActiveTab] = useState<string>("readiness");
 
   const query = useQuery({
     queryKey: ["dataset", datasetId],
     queryFn: () => endpoints.datasets.detail(datasetId),
+  });
+
+  // When READINESS_V2 is on, overview KPI reads from the default v2 profile so
+  // it shows the same scoring system as the Readiness tab. Off → v1 fallback.
+  const v2OverviewQuery = useQuery({
+    queryKey: ["readiness-v2", "latest", datasetId, null],
+    queryFn: () => endpoints.readinessV2.latest(datasetId),
+    enabled: flags.READINESS_V2,
+    retry: (count, err: unknown) => {
+      if (err instanceof ApiError && err.status === 404) return false;
+      return count < 2;
+    },
   });
 
   async function triggerReassess() {
@@ -204,7 +222,7 @@ export default function DatasetDetailPage({
   const ds = query.data;
 
   return (
-    <div className="p-6 space-y-5 max-w-7xl">
+    <div className="p-6 space-y-5 max-w-[1600px]">
       <div>
         <Link
           href="/catalog"
@@ -216,40 +234,48 @@ export default function DatasetDetailPage({
       </div>
 
       <div className="flex items-start justify-between gap-4 flex-wrap">
-        <div className="space-y-1 min-w-0">
-          <div className="flex items-center gap-3">
-            <h1 className="text-2xl font-semibold">{ds.name}</h1>
+        <div className="space-y-2 min-w-0">
+          {/* Title row — name + source + tags as a single categorization line. */}
+          <div className="flex items-center gap-2 flex-wrap">
+            <h1 className="text-2xl font-semibold mr-1">{ds.name}</h1>
             <Badge variant="outline" className="font-normal">
               {ds.source_system}
             </Badge>
-            <SensitivityBadge value={ds.sensitivity?.label ?? null} />
-          </div>
-          {ds.business_description && (
-            <p className="text-sm text-foreground/90 max-w-3xl">
-              {ds.business_description}
-            </p>
-          )}
-          {ds.description && (
-            <p className="text-xs text-muted-foreground max-w-3xl">{ds.description}</p>
-          )}
-          <div className="flex gap-4 text-xs text-muted-foreground pt-1">
-            <span>{t("detail.owner")} {ds.owner?.name ?? "—"}</span>
-            <span>{t("detail.updated")} {formatDate(ds.updated_at, locale)}</span>
-            {ds.last_scanned_at && (
-              <span>{t("detail.scan")} {formatDate(ds.last_scanned_at, locale)}</span>
-            )}
-          </div>
-          <div className="flex flex-wrap gap-1 pt-1">
-            {ds.tags.map((t) => (
-              <Badge key={t} variant="secondary" className="font-normal">
-                {t}
+            {ds.tags.map((tag) => (
+              <Badge key={tag} variant="secondary" className="font-normal">
+                {tag}
               </Badge>
             ))}
+          </div>
+          {/* Prefer business_description; fall back to description only when
+              business_description is empty (avoid showing duplicate prose). */}
+          {(ds.business_description || ds.description) && (
+            <p className="text-sm text-foreground/85 max-w-3xl leading-relaxed">
+              {ds.business_description || ds.description}
+            </p>
+          )}
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+            <span>
+              {t("detail.owner")}{" "}
+              <span className="text-foreground/80">{ds.owner?.name ?? "—"}</span>
+            </span>
+            <span aria-hidden="true">·</span>
+            <span title={formatDate(ds.updated_at, locale)}>
+              {t("detail.updated")} {relativeTime(ds.updated_at, locale)}
+            </span>
+            {ds.last_scanned_at && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span title={formatDate(ds.last_scanned_at, locale)}>
+                  {t("detail.scan")} {relativeTime(ds.last_scanned_at, locale)}
+                </span>
+              </>
+            )}
           </div>
         </div>
 
         {canWrite && (
-          <div className="flex gap-2">
+          <div className="flex gap-2 shrink-0">
             <DatasetEditDialog
               dataset={ds}
               trigger={
@@ -260,131 +286,114 @@ export default function DatasetDetailPage({
               }
               onSaved={() => query.refetch()}
             />
-            <Button
-              onClick={triggerReassess}
-              disabled={reassessing}
-              size="sm"
-            >
-              {reassessing ? (
-                <Loader2 className="size-3.5 mr-1 animate-spin" />
-              ) : (
-                <Sparkles className="size-3.5 mr-1" />
-              )}
-              {t("detail.reassess")}
-            </Button>
+            {/* v1 reassess: hidden when v2 is on to avoid confusion with the
+                in-tab "Chấm lại" button (v2 assess via profile). */}
+            {!flags.READINESS_V2 && (
+              <Button
+                onClick={triggerReassess}
+                disabled={reassessing}
+                size="sm"
+              >
+                {reassessing ? (
+                  <Loader2 className="size-3.5 mr-1 animate-spin" />
+                ) : (
+                  <Sparkles className="size-3.5 mr-1" />
+                )}
+                {t("detail.reassess")}
+              </Button>
+            )}
           </div>
         )}
       </div>
 
-      <Tabs defaultValue="overview">
+      {/* Status strip: always-visible KPIs, click jumps to corresponding tab */}
+      <StatusStrip
+        ds={ds}
+        v2Score={
+          flags.READINESS_V2 && v2OverviewQuery.data
+            ? {
+                score: Number(v2OverviewQuery.data.score),
+                tier: v2OverviewQuery.data.tier,
+              }
+            : null
+        }
+        v2Loading={flags.READINESS_V2 && v2OverviewQuery.isLoading}
+        t={t}
+        activeTab={activeTab}
+        onJumpTo={setActiveTab}
+      />
+
+      <Tabs value={activeTab} onValueChange={setActiveTab}>
         <TabsList>
-          <TabsTrigger value="overview">{t("detail.tab.overview")}</TabsTrigger>
-          <TabsTrigger value="schema">
-            {t("detail.tab.schema", { count: ds.columns.length })}
-          </TabsTrigger>
           <TabsTrigger value="readiness">{t("detail.tab.readiness")}</TabsTrigger>
+          <TabsTrigger value="schema">{t("detail.tab.schema")}</TabsTrigger>
           <TabsTrigger value="sensitivity">{t("detail.tab.sensitivity")}</TabsTrigger>
-          <TabsTrigger value="lineage">
-            {t("detail.tab.lineage", { count: ds.lineage_incoming.length + ds.lineage_outgoing.length })}
-          </TabsTrigger>
+          <TabsTrigger value="lineage">{t("detail.tab.lineage")}</TabsTrigger>
         </TabsList>
 
-        <TabsContent value="overview" className="space-y-4 pt-4">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm text-muted-foreground">
-                  {t("detail.overview.score")}
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div
-                  className={`text-3xl font-semibold ${readinessColor(
-                    ds.readiness?.overall_score,
-                  )}`}
-                >
-                  {ds.readiness ? ds.readiness.overall_score.toFixed(1) : "—"}
-                </div>
-                <div className="text-xs text-muted-foreground mt-1">
-                  {ds.readiness
-                    ? getReadinessLabel(ds.readiness.current_level, t)
-                    : t("detail.overview.not_assessed")}
-                </div>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm text-muted-foreground">
-                  {t("detail.overview.sensitivity")}
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <SensitivityBadge value={ds.sensitivity?.label ?? null} />
-                {ds.sensitivity && (
-                  <div className="text-xs text-muted-foreground mt-2">
-                    {t("detail.overview.confidence")}{" "}
-                    <span className="font-mono">
-                      {(ds.sensitivity.confidence * 100).toFixed(0)}%
-                    </span>
-                    {" · "}
-                    {getReviewStatusLabel(ds.sensitivity.review_status, t)}
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm text-muted-foreground">{t("detail.overview.schema")}</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="text-3xl font-semibold">{ds.columns.length}</div>
-                <div className="text-xs text-muted-foreground mt-1">{t("detail.overview.columns")}</div>
-              </CardContent>
-            </Card>
-          </div>
-        </TabsContent>
-
         <TabsContent value="schema" className="pt-4">
-          <div className="bg-card rounded-xl border border-border overflow-hidden shadow-sm">
-            <Table zebra>
-              <TableHeader sticky>
-                <TableRow>
-                  <TableHead>{t("detail.schema.name")}</TableHead>
-                  <TableHead>{t("detail.schema.type")}</TableHead>
-                  <TableHead>{t("detail.schema.nullable")}</TableHead>
-                  <TableHead>{t("detail.schema.desc")}</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {ds.columns.map((c) => (
-                  <TableRow key={c.id}>
-                    <TableCell className="font-mono text-sm">
-                      {c.column_name}
-                    </TableCell>
-                    <TableCell className="text-sm text-foreground/80">
-                      {c.data_type}
-                    </TableCell>
-                    <TableCell>
-                      {c.nullable ? (
-                        <Badge variant="secondary" className="font-normal">
-                          yes
-                        </Badge>
-                      ) : (
-                        <Badge variant="outline" className="font-normal">
-                          no
-                        </Badge>
-                      )}
-                    </TableCell>
-                    <TableCell className="text-sm text-foreground/80">
-                      {c.description || (
-                        <span className="text-muted-foreground/70">—</span>
-                      )}
-                    </TableCell>
+          {ds.columns.length === 0 ? (
+            <Card>
+              <CardContent>
+                <EmptyState
+                  icon={Database}
+                  title="Chưa có schema columns"
+                  description="Dataset này chưa có cột nào được scan/import. Cần thêm schema để chấm Readiness và phát hiện PII."
+                  action={
+                    canWrite ? (
+                      <Link href="/import">
+                        <Button size="sm">
+                          <Upload className="size-3.5 mr-1.5" />
+                          Import schema
+                        </Button>
+                      </Link>
+                    ) : undefined
+                  }
+                />
+              </CardContent>
+            </Card>
+          ) : (
+            <div className="bg-card rounded-xl border border-border overflow-hidden shadow-sm">
+              <Table zebra>
+                <TableHeader sticky>
+                  <TableRow>
+                    <TableHead>{t("detail.schema.name")}</TableHead>
+                    <TableHead>{t("detail.schema.type")}</TableHead>
+                    <TableHead>{t("detail.schema.nullable")}</TableHead>
+                    <TableHead>{t("detail.schema.desc")}</TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
+                </TableHeader>
+                <TableBody>
+                  {ds.columns.map((c) => (
+                    <TableRow key={c.id}>
+                      <TableCell className="font-mono text-sm">
+                        {c.column_name}
+                      </TableCell>
+                      <TableCell className="text-sm text-foreground/80">
+                        {c.data_type}
+                      </TableCell>
+                      <TableCell>
+                        {c.nullable ? (
+                          <Badge variant="secondary" className="font-normal">
+                            yes
+                          </Badge>
+                        ) : (
+                          <Badge variant="outline" className="font-normal">
+                            no
+                          </Badge>
+                        )}
+                      </TableCell>
+                      <TableCell className="text-sm text-foreground/80">
+                        {c.description || (
+                          <span className="text-muted-foreground/70">—</span>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          )}
         </TabsContent>
 
         <TabsContent value="readiness" className="pt-4 space-y-4">
@@ -679,6 +688,217 @@ export default function DatasetDetailPage({
           )}
         </TabsContent>
       </Tabs>
+    </div>
+  );
+}
+
+// Map sensitivity label to a text-only color class for KPI value text.
+const SENSITIVITY_TEXT_COLOR: Record<string, string> = {
+  public: "text-emerald-700 dark:text-emerald-300",
+  internal: "text-amber-700 dark:text-amber-300",
+  confidential: "text-orange-700 dark:text-orange-300",
+  restricted: "text-red-700 dark:text-red-300",
+};
+
+function StatusStrip({
+  ds,
+  v2Score,
+  v2Loading,
+  t,
+  activeTab,
+  onJumpTo,
+}: {
+  ds: import("@/lib/endpoints").DatasetDetail;
+  v2Score: { score: number; tier: number } | null;
+  v2Loading: boolean;
+  t: ReturnType<typeof useTranslations>;
+  activeTab: string;
+  onJumpTo: (tab: string) => void;
+}) {
+  const lineageCount = ds.lineage_incoming.length + ds.lineage_outgoing.length;
+  const colCount = ds.columns.length;
+  const colsEmpty = colCount === 0;
+
+  // ---- compute the "value + caption" for each card up-front so the JSX
+  // below stays uniform — every tile is just <KpiTile><Value /><Caption /></>.
+  let scoreValue: React.ReactNode;
+  let scoreCaption: string;
+  if (v2Loading) {
+    scoreValue = <Skeleton className="h-8 w-20" />;
+    scoreCaption = "";
+  } else if (v2Score) {
+    scoreValue = (
+      <KpiValue
+        text={v2Score.score.toFixed(1)}
+        colorCls={readinessColor(v2Score.score)}
+        adornment={<TierBadge tier={v2Score.tier} variant="ring" size="sm" />}
+      />
+    );
+    scoreCaption = tierLabel(v2Score.tier).split("—")[1]?.trim() ?? "—";
+  } else if (ds.readiness) {
+    scoreValue = (
+      <KpiValue
+        text={ds.readiness.overall_score.toFixed(1)}
+        colorCls={readinessColor(ds.readiness.overall_score)}
+      />
+    );
+    scoreCaption = getReadinessLabel(ds.readiness.current_level, t);
+  } else {
+    scoreValue = (
+      <KpiValue text="—" colorCls="text-muted-foreground" />
+    );
+    scoreCaption = t("detail.overview.not_assessed");
+  }
+
+  const sensitivityLabel = ds.sensitivity?.label ?? null;
+  const sensitivityValue = (
+    <KpiValue
+      text={
+        sensitivityLabel
+          ? getSensitivityLabel(sensitivityLabel, t)
+          : "—"
+      }
+      colorCls={
+        sensitivityLabel
+          ? SENSITIVITY_TEXT_COLOR[sensitivityLabel] ?? "text-foreground"
+          : "text-muted-foreground"
+      }
+    />
+  );
+  const sensitivityCaption = ds.sensitivity
+    ? `${(ds.sensitivity.confidence * 100).toFixed(0)}% · ${getReviewStatusLabel(ds.sensitivity.review_status, t)}`
+    : t("detail.sensitivity.empty");
+
+  const schemaValue = (
+    <KpiValue
+      text={String(colCount)}
+      colorCls={
+        colsEmpty
+          ? "text-amber-600 dark:text-amber-400"
+          : "text-foreground"
+      }
+      adornment={
+        colsEmpty ? (
+          <span
+            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-medium bg-amber-100 text-amber-700 border border-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/30"
+            title="Dataset chưa có schema columns"
+          >
+            <AlertTriangle className="size-3" aria-hidden="true" />
+            cần schema
+          </span>
+        ) : null
+      }
+    />
+  );
+  const schemaCaption = colsEmpty
+    ? t("detail.sensitivity.empty") /* reused — generic empty hint */
+    : t("detail.overview.columns");
+
+  const lineageValue = (
+    <KpiValue text={String(lineageCount)} colorCls="text-foreground" />
+  );
+  const lineageCaption =
+    lineageCount === 0
+      ? "—"
+      : `${ds.lineage_incoming.length} in · ${ds.lineage_outgoing.length} out`;
+
+  return (
+    <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+      <KpiTile
+        label="Score"
+        isActive={activeTab === "readiness"}
+        onClick={() => onJumpTo("readiness")}
+      >
+        {scoreValue}
+        {scoreCaption && <KpiCaption>{scoreCaption}</KpiCaption>}
+      </KpiTile>
+      <KpiTile
+        label="Sensitivity"
+        isActive={activeTab === "sensitivity"}
+        onClick={() => onJumpTo("sensitivity")}
+      >
+        {sensitivityValue}
+        <KpiCaption>{sensitivityCaption}</KpiCaption>
+      </KpiTile>
+      <KpiTile
+        label="Schema"
+        isActive={activeTab === "schema"}
+        onClick={() => onJumpTo("schema")}
+      >
+        {schemaValue}
+        <KpiCaption>{schemaCaption}</KpiCaption>
+      </KpiTile>
+      <KpiTile
+        label="Lineage"
+        isActive={activeTab === "lineage"}
+        onClick={() => onJumpTo("lineage")}
+      >
+        {lineageValue}
+        <KpiCaption>{lineageCaption}</KpiCaption>
+      </KpiTile>
+    </div>
+  );
+}
+
+function KpiTile({
+  label,
+  isActive,
+  onClick,
+  children,
+}: {
+  label: string;
+  isActive: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-current={isActive ? "true" : undefined}
+      className={
+        "group text-left rounded-xl border bg-card p-4 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-ring " +
+        (isActive
+          ? "border-primary ring-1 ring-primary/30 bg-primary/5"
+          : "border-border hover:bg-muted/30 hover:border-primary/30")
+      }
+    >
+      <div
+        className={
+          "text-[10px] font-semibold uppercase tracking-wider mb-1.5 transition-colors " +
+          (isActive ? "text-primary" : "text-muted-foreground")
+        }
+      >
+        {label}
+      </div>
+      {children}
+    </button>
+  );
+}
+
+function KpiValue({
+  text,
+  colorCls,
+  adornment,
+}: {
+  text: string;
+  colorCls: string;
+  adornment?: React.ReactNode;
+}) {
+  return (
+    <div className="flex items-center gap-2 min-h-8">
+      <span className={`text-2xl font-semibold tabular-nums truncate ${colorCls}`}>
+        {text}
+      </span>
+      {adornment}
+    </div>
+  );
+}
+
+function KpiCaption({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="text-[11px] text-muted-foreground mt-1 truncate">
+      {children}
     </div>
   );
 }
