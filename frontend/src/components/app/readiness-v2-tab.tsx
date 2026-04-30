@@ -339,40 +339,6 @@ export function ReadinessV2Tab({
           </Tabs>
         ) : null}
 
-        {/* ===== Footer meta ===== */}
-        {a && (
-          <div className="text-[11px] text-muted-foreground px-1 flex flex-wrap gap-x-4 gap-y-1">
-            <span>
-              Computed:{" "}
-              <span className="font-mono">
-                {a.computed_at
-                  ? new Date(a.computed_at).toLocaleString("vi-VN")
-                  : "—"}
-              </span>
-            </span>
-            {a.computed_by && (
-              <span>
-                By: <span className="font-mono">{a.computed_by}</span>
-              </span>
-            )}
-            {a.certified_at && (
-              <span>
-                Certified:{" "}
-                <span className="font-mono">
-                  {new Date(a.certified_at).toLocaleDateString("vi-VN")}
-                </span>
-              </span>
-            )}
-            {a.expires_at && (
-              <span>
-                Expires:{" "}
-                <span className="font-mono">
-                  {new Date(a.expires_at).toLocaleDateString("vi-VN")}
-                </span>
-              </span>
-            )}
-          </div>
-        )}
       </div>
 
       {/* History sidebar */}
@@ -498,7 +464,7 @@ function LifecycleSection({
 
   return (
     <Card>
-      <CardContent className="pt-4 pb-4 space-y-3">
+      <CardContent className="space-y-3">
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <span className="text-[11px] text-muted-foreground uppercase tracking-wider">
             Lifecycle
@@ -529,15 +495,71 @@ function LifecycleSection({
             </div>
           )}
         </div>
-        <LifecycleStepper
-          steps={LIFECYCLE_STEPS}
-          currentIndex={currentIndex}
-          onStepClick={allowedIdx >= 0 ? handleClick : undefined}
-          disabledIndices={disabledIndices}
-          pending={pending}
-        />
+        <div className="grid grid-cols-1 lg:grid-cols-[1fr_220px] gap-4 lg:gap-6 items-start">
+          <LifecycleStepper
+            steps={LIFECYCLE_STEPS}
+            currentIndex={currentIndex}
+            onStepClick={allowedIdx >= 0 ? handleClick : undefined}
+            disabledIndices={disabledIndices}
+            pending={pending}
+          />
+          <AssessmentMetaPanel assessment={assessment} />
+        </div>
       </CardContent>
     </Card>
+  );
+}
+
+function AssessmentMetaPanel({
+  assessment: a,
+}: {
+  assessment: ReadinessV2Assessment;
+}) {
+  const fmtDateTime = (iso: string | null) =>
+    iso ? new Date(iso).toLocaleString("vi-VN") : "—";
+  const fmtDate = (iso: string | null) =>
+    iso ? new Date(iso).toLocaleDateString("vi-VN") : "—";
+
+  return (
+    <dl className="lg:border-l lg:pl-4 border-border space-y-1.5 text-[11px]">
+      <MetaRow label="Computed">
+        <span className="font-mono" title={a.computed_at ?? ""}>
+          {fmtDateTime(a.computed_at)}
+        </span>
+      </MetaRow>
+      {a.computed_by && (
+        <MetaRow label="By">
+          <span className="font-mono">{a.computed_by}</span>
+        </MetaRow>
+      )}
+      {a.certified_at && (
+        <MetaRow label="Certified">
+          <span className="font-mono">{fmtDate(a.certified_at)}</span>
+        </MetaRow>
+      )}
+      {a.expires_at && (
+        <MetaRow label="Expires">
+          <span className="font-mono">{fmtDate(a.expires_at)}</span>
+        </MetaRow>
+      )}
+    </dl>
+  );
+}
+
+function MetaRow({
+  label,
+  children,
+}: {
+  label: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex items-baseline gap-1.5">
+      <dt className="text-muted-foreground uppercase tracking-wider text-[9px] font-semibold w-16 shrink-0">
+        {label}
+      </dt>
+      <dd className="text-foreground/90 truncate min-w-0">{children}</dd>
+    </div>
   );
 }
 
@@ -549,7 +571,7 @@ function PillarGrid({ assessment }: { assessment: ReadinessV2Assessment }) {
   }
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
       {PILLARS.map((p) => (
         <PillarCard
           key={p}
