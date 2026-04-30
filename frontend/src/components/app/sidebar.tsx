@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  Activity,
   Database,
   LayoutDashboard,
   ShieldAlert,
@@ -48,6 +49,12 @@ export function Sidebar() {
           label: t("nav.import"),
           icon: Upload,
           roles: ["admin", "data_steward"],
+        },
+        {
+          href: "/audit",
+          label: "Audit log",
+          icon: Activity,
+          roles: ["admin", "auditor"],
         },
       ],
     },

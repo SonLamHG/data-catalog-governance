@@ -1,6 +1,7 @@
+import logging
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, get_db, require_role
@@ -15,17 +16,39 @@ from app.schemas.readiness_v2 import (
 )
 from app.services import audit_service, readiness_service
 
+log = logging.getLogger(__name__)
+log_v1 = logging.getLogger("readiness.v1.usage")
+
 router = APIRouter(tags=["readiness"])
+
+# RFC 8594 deprecation headers for v1.
+# Sunset = 2026-12-31 (gives ~8 months notice).
+V1_DEPRECATION_HEADERS = {
+    "Deprecation": "true",
+    "Sunset": "Wed, 31 Dec 2026 23:59:59 GMT",
+    "Link": '</docs/v1-to-v2-cutover.md>; rel="sunset"; '
+            'title="AI-Readiness v1 deprecated, see migration guide"',
+    "Warning": '299 - "v1 readiness API deprecated; switch to ?version=v2 or /api/v1/readiness/* endpoints"',
+}
+
+
+def _stamp_v1_deprecation(response: Response, current_user: User, route: str) -> None:
+    """Add deprecation headers + log usage. Centralised so we can later
+    flip a flag to start returning 410 Gone."""
+    for k, v in V1_DEPRECATION_HEADERS.items():
+        response.headers[k] = v
+    log_v1.info("v1_usage user=%s route=%s", current_user.email, route)
 
 
 @router.get("/datasets/{dataset_id}/readiness")
 def get_readiness(
     dataset_id: int,
+    response: Response,
     db: Annotated[Session, Depends(get_db)],
     current_user: Annotated[User, Depends(get_current_user)],
     version: Literal["v1", "v2"] = Query(
         "v1",
-        description="Schema version: v1 (legacy) or v2 (ISO 5259-aligned). Default v1 for backward compatibility.",
+        description="Schema version: v1 (DEPRECATED — sunset 2026-12-31) or v2 (ISO 5259-aligned).",
     ),
     profile: str | None = Query(
         None,
@@ -34,7 +57,8 @@ def get_readiness(
 ):
     """Get latest readiness assessment for a dataset.
 
-    - `version=v1` (default): returns legacy ReadinessResult shape.
+    - `version=v1` (default, **DEPRECATED**): returns legacy shape.
+      Sunset 2026-12-31. Adds RFC 8594 deprecation headers.
     - `version=v2`: returns AssessmentV2Response with tier+score+pillar breakdown
       per the selected `profile`.
 
@@ -42,6 +66,7 @@ def get_readiness(
     """
     if version == "v2":
         return _get_readiness_v2(db, dataset_id, profile)
+    _stamp_v1_deprecation(response, current_user, "GET /datasets/{id}/readiness?version=v1")
     return _get_readiness_v1(db, dataset_id)
 
 
@@ -136,9 +161,12 @@ def _get_readiness_v2(
 def review_readiness(
     dataset_id: int,
     body: ReadinessReviewRequest,
+    response: Response,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role("admin", "data_steward")),
 ):
+    """**DEPRECATED** v1 review endpoint. Use POST /readiness/assessments/{id}/transition (Phase 2) instead."""
+    _stamp_v1_deprecation(response, current_user, "POST /datasets/{id}/readiness/review")
     assessment = readiness_repo.get_latest(db, dataset_id)
     if not assessment:
         raise HTTPException(status_code=404, detail="No readiness assessment found")

@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routes import (
     ai,
+    audit,
     auth,
     dashboard,
     datasets,
@@ -49,6 +50,7 @@ app.include_router(dpia.router, prefix=prefix)
 app.include_router(dashboard.router, prefix=prefix)
 app.include_router(violations.router, prefix=prefix)
 app.include_router(lineage.router, prefix=prefix)
+app.include_router(audit.router, prefix=prefix)
 
 
 @app.get("/health")

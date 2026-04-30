@@ -274,6 +274,16 @@ export const endpoints = {
       }),
   },
 
+  // Phase 5 — Audit log
+  audit: {
+    list: (params: AuditQuery = {}) =>
+      api<AuditLogPage>("/audit/logs", {
+        query: params as Record<string, string | number | undefined>,
+      }),
+    actions: () => api<string[]>("/audit/actions"),
+    entityTypes: () => api<string[]>("/audit/entity-types"),
+  },
+
   // Phase 3 — DPIA workflow
   dpia: {
     list: (datasetId: number) => api<DPIAItem[]>(`/datasets/${datasetId}/dpia`),
@@ -292,6 +302,38 @@ export const endpoints = {
         body: { decision, reason: reason ?? null, expiry_days },
       }),
   },
+};
+
+// Phase 5 — Audit log types
+export type AuditQuery = {
+  actor_id?: number;
+  action?: string;
+  entity_type?: string;
+  entity_id?: number;
+  since?: string;
+  until?: string;
+  page?: number;
+  page_size?: number;
+};
+
+export type AuditLogEntry = {
+  id: number;
+  actor_id: number;
+  actor_email: string | null;
+  actor_name: string | null;
+  action: string;
+  entity_type: string;
+  entity_id: number;
+  payload_json: Record<string, unknown> | null;
+  created_at: string;
+};
+
+export type AuditLogPage = {
+  items: AuditLogEntry[];
+  total: number;
+  page: number;
+  page_size: number;
+  total_pages: number;
 };
 
 export type ReadinessV2CertEligibility = {
