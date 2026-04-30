@@ -6,6 +6,7 @@ import { CheckCircle2, AlertCircle, XCircle, FileText } from "lucide-react";
 import { ApiError } from "@/lib/api";
 import {
   endpoints,
+  type ReadinessV2ComplianceReport,
   type ReadinessV2ControlStatus,
 } from "@/lib/endpoints";
 import { Card, CardContent } from "@/components/ui/card";
@@ -44,6 +45,28 @@ const STATUS_META: Record<
     label: "Không áp dụng",
     icon: FileText,
     cls: "text-muted-foreground bg-muted",
+  },
+};
+
+const OVERALL_LABEL: Record<
+  ReadinessV2ComplianceReport["overall_status"],
+  { label: string; cls: string }
+> = {
+  conforms: {
+    label: "Tuân thủ",
+    cls: "border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300",
+  },
+  partial: {
+    label: "Một phần",
+    cls: "border-amber-300 bg-amber-50 text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-300",
+  },
+  non_compliant: {
+    label: "Không đạt",
+    cls: "border-red-300 bg-red-50 text-red-700 dark:border-red-500/30 dark:bg-red-500/15 dark:text-red-300",
+  },
+  not_applicable: {
+    label: "Không áp dụng",
+    cls: "border-border bg-muted text-muted-foreground",
   },
 };
 
@@ -86,7 +109,7 @@ export function ComplianceTab({
 
   return (
     <div className="space-y-4">
-      {/* Framework selector */}
+      {/* Framework selector + overall badge */}
       <div className="flex items-center gap-3 flex-wrap">
         <span className="text-sm font-medium">Framework:</span>
         {frameworksQuery.data && (
@@ -107,27 +130,27 @@ export function ComplianceTab({
           </Select>
         )}
         {report && (
-          <div className="ml-auto flex items-center gap-2 text-xs">
-            <Badge
-              variant="outline"
-              className={cn(
-                "font-medium",
-                report.overall_status === "conforms"
-                  ? "border-emerald-300 bg-emerald-50 text-emerald-700"
-                  : report.overall_status === "partial"
-                    ? "border-amber-300 bg-amber-50 text-amber-700"
-                    : "border-red-300 bg-red-50 text-red-700",
-              )}
-            >
-              Overall: {report.overall_status}
-            </Badge>
-            <span className="text-muted-foreground">
-              ✓ {report.summary.conforms} · ⚠ {report.summary.partial} · ✗{" "}
-              {report.summary.gap}
-            </span>
-          </div>
+          <Badge
+            variant="outline"
+            className={cn(
+              "ml-auto font-medium",
+              OVERALL_LABEL[report.overall_status].cls,
+            )}
+          >
+            Overall: {OVERALL_LABEL[report.overall_status].label}
+          </Badge>
         )}
       </div>
+
+      {/* Segmented progress summary */}
+      {report && report.control_count > 0 && (
+        <ComplianceSummary
+          conforms={report.summary.conforms}
+          partial={report.summary.partial}
+          gap={report.summary.gap}
+          total={report.control_count}
+        />
+      )}
 
       {/* Body */}
       {reportQuery.isLoading ? (
@@ -213,5 +236,102 @@ export function ComplianceTab({
         </div>
       ) : null}
     </div>
+  );
+}
+
+function ComplianceSummary({
+  conforms,
+  partial,
+  gap,
+  total,
+}: {
+  conforms: number;
+  partial: number;
+  gap: number;
+  total: number;
+}) {
+  const safeTotal = Math.max(1, total);
+  const pctConforms = (conforms / safeTotal) * 100;
+  const pctPartial = (partial / safeTotal) * 100;
+  const pctGap = (gap / safeTotal) * 100;
+  const accountedFor = conforms + partial + gap;
+  const na = Math.max(0, total - accountedFor);
+
+  return (
+    <div className="space-y-1.5">
+      <div className="flex items-center justify-between text-[11px] flex-wrap gap-x-3 gap-y-1">
+        <div className="flex items-center gap-3">
+          <SummaryItem
+            count={conforms}
+            label="đạt"
+            cls="text-emerald-700 dark:text-emerald-300"
+          />
+          <SummaryItem
+            count={partial}
+            label="một phần"
+            cls="text-amber-700 dark:text-amber-300"
+          />
+          <SummaryItem
+            count={gap}
+            label="thiếu"
+            cls="text-red-700 dark:text-red-300"
+          />
+          {na > 0 && (
+            <SummaryItem
+              count={na}
+              label="N/A"
+              cls="text-muted-foreground"
+            />
+          )}
+        </div>
+        <span className="font-mono tabular-nums text-muted-foreground">
+          {accountedFor}/{total} controls
+        </span>
+      </div>
+      <div
+        className="flex h-2 rounded-full overflow-hidden bg-muted"
+        role="progressbar"
+        aria-valuenow={accountedFor}
+        aria-valuemin={0}
+        aria-valuemax={total}
+        aria-label={`${conforms} đạt, ${partial} một phần, ${gap} thiếu trên ${total}`}
+      >
+        {pctConforms > 0 && (
+          <div
+            className="bg-emerald-500 transition-[width] duration-500"
+            style={{ width: `${pctConforms}%` }}
+          />
+        )}
+        {pctPartial > 0 && (
+          <div
+            className="bg-amber-500 transition-[width] duration-500"
+            style={{ width: `${pctPartial}%` }}
+          />
+        )}
+        {pctGap > 0 && (
+          <div
+            className="bg-red-500 transition-[width] duration-500"
+            style={{ width: `${pctGap}%` }}
+          />
+        )}
+      </div>
+    </div>
+  );
+}
+
+function SummaryItem({
+  count,
+  label,
+  cls,
+}: {
+  count: number;
+  label: string;
+  cls: string;
+}) {
+  return (
+    <span className={cn("inline-flex items-baseline gap-1", cls)}>
+      <span className="font-semibold tabular-nums">{count}</span>
+      <span className="text-muted-foreground">{label}</span>
+    </span>
   );
 }
