@@ -255,6 +255,23 @@ export const endpoints = {
         `/readiness/datasets/${datasetId}/compliance`,
         { query: { framework, profile: profile ?? null } },
       ),
+
+    // Phase 4 — ML/drift
+    listSnapshots: (datasetId: number, limit = 30) =>
+      api<ReadinessV2Snapshot[]>(`/readiness/datasets/${datasetId}/snapshots`, {
+        query: { limit },
+      }),
+    snapshot: (snapshotId: number) =>
+      api<ReadinessV2SnapshotDetail>(`/readiness/snapshots/${snapshotId}`),
+    promoteBaseline: (snapshotId: number, reason: string) =>
+      api<ReadinessV2Snapshot>(
+        `/readiness/snapshots/${snapshotId}/promote-baseline`,
+        { method: "POST", body: { reason } },
+      ),
+    drift: (datasetId: number, limit = 20) =>
+      api<ReadinessV2DriftHistory>(`/readiness/datasets/${datasetId}/drift`, {
+        query: { limit },
+      }),
   },
 
   // Phase 3 — DPIA workflow
@@ -367,6 +384,39 @@ export type DPIACreateBody = {
   mitigations?: string | null;
   retention_days?: number | null;
   submit?: boolean;
+};
+
+// Phase 4 — Snapshot + drift
+export type ReadinessV2Snapshot = {
+  id: number;
+  dataset_id: number;
+  assessment_id: number | null;
+  total_rows: number;
+  sample_size: number;
+  is_baseline: boolean;
+  captured_at: string;
+  baseline_promoted_at: string | null;
+  baseline_promoted_by: number | null;
+  baseline_promote_reason: string | null;
+  column_count: number;
+};
+
+export type ReadinessV2SnapshotDetail = ReadinessV2Snapshot & {
+  column_stats: Record<string, Record<string, unknown>>;
+};
+
+export type ReadinessV2DriftPoint = {
+  snapshot_id: number;
+  captured_at: string;
+  average_psi: number;
+  severity: "none" | "mild" | "severe";
+  per_column: Record<string, number>;
+};
+
+export type ReadinessV2DriftHistory = {
+  dataset_id: number;
+  baseline_snapshot_id: number | null;
+  points: ReadinessV2DriftPoint[];
 };
 
 // ---- v2 types (hand-written; openapi-typescript regen will replace) ------

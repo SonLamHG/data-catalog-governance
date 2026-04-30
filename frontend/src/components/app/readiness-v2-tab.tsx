@@ -38,6 +38,7 @@ import {
 } from "@/components/app/certify-dialog";
 import { DPIADialog } from "@/components/app/dpia-dialog";
 import { ComplianceTab } from "@/components/app/compliance-tab";
+import { MLScorecardTab } from "@/components/app/ml-scorecard-tab";
 import { FileSignature } from "lucide-react";
 
 const PILLARS: ReadinessV2Pillar[] = ["A", "B", "C", "D", "E"];
@@ -280,6 +281,7 @@ export function ReadinessV2Tab({
             <TabsList>
               <TabsTrigger value="overview">Pillars</TabsTrigger>
               <TabsTrigger value="compliance">Compliance</TabsTrigger>
+              <TabsTrigger value="ml">ML &amp; Drift</TabsTrigger>
             </TabsList>
             <TabsContent value="overview" className="pt-3">
               <PillarGrid assessment={a} />
@@ -288,6 +290,9 @@ export function ReadinessV2Tab({
               {profileCode && (
                 <ComplianceTab datasetId={datasetId} profileCode={profileCode} />
               )}
+            </TabsContent>
+            <TabsContent value="ml" className="pt-3">
+              <MLScorecardTab datasetId={datasetId} canWrite={canWrite} />
             </TabsContent>
           </Tabs>
         ) : null}

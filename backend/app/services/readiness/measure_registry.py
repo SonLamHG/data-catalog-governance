@@ -270,10 +270,39 @@ ESSENTIAL_MEASURES: tuple[MeasureDefinition, ...] = (
         name_vi="ML — Khả năng tái lập",
         name_en="Reproducibility",
         description="Dataset có snapshot/version có thể reload",
-        method="asserted",
+        method="computed",
         unit="bool",
         tier_thresholds=BOOL_TIER_THRESHOLDS,
         compliance_tags=("iso_5259-2:8.5", "eu_ai_act:art10.4"),
+    ),
+    MeasureDefinition(
+        code="ml.drift.feature",
+        pillar="E",
+        name_vi="ML — Feature drift so với baseline",
+        name_en="Feature drift vs baseline (PSI)",
+        description=(
+            "PSI giữa snapshot hiện tại và baseline. <0.1 ổn định, "
+            "0.1-0.25 drift nhẹ, ≥0.25 drift nghiêm trọng."
+        ),
+        method="computed",
+        unit="psi",
+        # Lower PSI = better. Inverse mapping handled in compute fn.
+        tier_thresholds={"5": 0.05, "4": 0.10, "3": 0.20, "2": 0.30, "1": 0.50},
+        compliance_tags=("iso_5259-2:8.4", "nist_ai_rmf:valid_reliable"),
+    ),
+    MeasureDefinition(
+        code="ml.balance",
+        pillar="E",
+        name_vi="ML — Cân bằng phân phối lớp",
+        name_en="Class distribution balance",
+        description=(
+            "Entropy chuẩn hoá của phân phối nhãn target. 1.0 = cân bằng tuyệt đối, "
+            "<0.5 = lệch nghiêm trọng có thể gây bias."
+        ),
+        method="computed",
+        unit="entropy_normalized",
+        tier_thresholds={"1": 0.30, "2": 0.50, "3": 0.70, "4": 0.85, "5": 0.95},
+        compliance_tags=("iso_5259-2:8.3", "nist_ai_rmf:fairness"),
     ),
 )
 

@@ -20,6 +20,12 @@ from app.services.readiness.measures.risk import (
     privacy as risk_privacy,
     security as risk_security,
 )
+from app.services.readiness.measures.ml import (
+    balance as ml_balance,
+    drift as ml_drift,
+    reproducibility as ml_repro,
+    volume as ml_volume,
+)
 
 # Single source of truth for compute fn lookup.
 # Code → callable(dataset, source, db, ctx) -> MeasureResult
@@ -42,6 +48,11 @@ COMPUTE_FNS = {
     "risk.privacy.pii_detected": risk_privacy.compute_pii_detected,
     "risk.privacy.consent": risk_privacy.compute_consent,
     "risk.security.access_control": risk_security.compute_access_control,
+    # Pillar E (ML fitness)
+    "ml.volume_sufficiency": ml_volume.compute_volume,
+    "ml.reproducibility": ml_repro.compute_reproducibility,
+    "ml.drift.feature": ml_drift.compute_drift_feature,
+    "ml.balance": ml_balance.compute_balance,
 }
 
 __all__ = ["COMPUTE_FNS"]

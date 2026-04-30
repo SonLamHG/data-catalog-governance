@@ -20,7 +20,7 @@ from app.services.readiness.measure_registry import (
 
 
 def test_registry_has_15_essential_measures() -> None:
-    assert len(ESSENTIAL_MEASURES) == 16
+    assert len(ESSENTIAL_MEASURES) == 18
 
 
 def test_registry_pillar_distribution() -> None:
@@ -29,7 +29,7 @@ def test_registry_pillar_distribution() -> None:
     assert len(by_pillar["B"]) == 4
     assert len(by_pillar["C"]) == 3
     assert len(by_pillar["D"]) == 3  # bumped from 2 in Phase 3 (+ consent)
-    assert len(by_pillar["E"]) == 2
+    assert len(by_pillar["E"]) == 4  # bumped Phase 4 (+ drift.feature, balance)
 
 
 def test_registry_has_4_profiles_with_one_default() -> None:
@@ -89,11 +89,11 @@ def _seeded_session() -> Session:
 
 
 def test_seed_creates_15_measures_in_db() -> None:
-    """Test name kept for backward compat. Actual count is 16 from Phase 3."""
+    """Test name kept for backward compat. Actual count grows each phase."""
     db = _seeded_session()
     try:
         n = db.query(ReadinessMeasure).count()
-        assert n == 16, f"Expected 16 measures in DB (15 essentials + Phase3 consent), got {n}"
+        assert n == 18, f"Expected 18 measures (Phase4: 15 + consent + drift.feature + balance), got {n}"
     finally:
         db.close()
 
@@ -128,7 +128,7 @@ def test_seed_pillar_distribution_in_db() -> None:
             .all()
         )
         dist = dict(rows)
-        assert dist == {"A": 4, "B": 4, "C": 3, "D": 3, "E": 2}
+        assert dist == {"A": 4, "B": 4, "C": 3, "D": 3, "E": 4}
     finally:
         db.close()
 

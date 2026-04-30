@@ -12,6 +12,7 @@ from app.api.routes import (
     readiness_v2,
     readiness_v2_compliance,
     readiness_v2_governance,
+    readiness_v2_ml,
     search,
     violations,
 )
@@ -43,6 +44,7 @@ app.include_router(readiness.router, prefix=prefix)
 app.include_router(readiness_v2.router, prefix=prefix)
 app.include_router(readiness_v2_governance.router, prefix=prefix)
 app.include_router(readiness_v2_compliance.router, prefix=prefix)
+app.include_router(readiness_v2_ml.router, prefix=prefix)
 app.include_router(dpia.router, prefix=prefix)
 app.include_router(dashboard.router, prefix=prefix)
 app.include_router(violations.router, prefix=prefix)

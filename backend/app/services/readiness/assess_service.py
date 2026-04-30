@@ -19,8 +19,11 @@ from app.models.readiness_v2 import (
     ReadinessMeasureResult,
     ReadinessProfile,
 )
+from app.models.snapshot import ProfilingSnapshot
+from app.services.readiness import baseline_manager
 from app.services.readiness.aggregator import PerMeasureRow, aggregate
 from app.services.readiness.connectors.base import ConnectorError
+from app.services.readiness.drift import build_column_stats, is_numeric_type
 from app.services.readiness.measure_registry import MeasureResult
 from app.services.readiness.measures import COMPUTE_FNS
 from app.services.readiness.measures.common import MeasureContext
@@ -143,6 +146,16 @@ def assess(
             )
         )
 
+    # ---- Snapshot capture (Phase 4) -------------------------------------
+    # If we have a connector, take a sample and record per-column stats. This
+    # feeds drift detection. No raw data is persisted — only summary stats.
+    if connector is not None and source is not None:
+        try:
+            _capture_snapshot(db, dataset, source, connector, assessment.id)
+            baseline_manager.maybe_auto_baseline(db, dataset_id)
+        except Exception:  # noqa: BLE001
+            log.exception("Snapshot capture failed for dataset %d", dataset_id)
+
     if connector is not None:
         try:
             connector.close()
@@ -150,6 +163,47 @@ def assess(
             log.exception("Connector close failed")
 
     return assessment
+
+
+def _capture_snapshot(
+    db: Session,
+    dataset: Dataset,
+    source: DatasetSourceConnection,
+    connector,
+    assessment_id: int,
+) -> ProfilingSnapshot:
+    """Sample once and store per-column distribution stats."""
+    sample_size_cap = source.sample_size_cap or 100_000
+    sample = connector.sample(source.source_table, sample_size_cap)
+
+    columns = list(dataset.columns or [])
+    col_stats: dict[str, dict] = {}
+    for col in columns:
+        values = [
+            row[col.column_name]
+            for row in sample.rows
+            if col.column_name in row and row[col.column_name] is not None
+        ]
+        null_count = sample.sample_size - len(values)
+        null_ratio = null_count / sample.sample_size if sample.sample_size else 0.0
+        col_stats[col.column_name] = build_column_stats(
+            col.column_name,
+            col.data_type,
+            values,
+            null_ratio=null_ratio,
+        )
+
+    snapshot = ProfilingSnapshot(
+        dataset_id=dataset.id,
+        assessment_id=assessment_id,
+        total_rows=sample.total_rows,
+        sample_size=sample.sample_size,
+        column_stats=col_stats,
+        is_baseline=False,  # baseline_manager decides later
+    )
+    db.add(snapshot)
+    db.flush()
+    return snapshot
 
 
 def _resolve_profile(db: Session, code: str | None) -> ReadinessProfile:
