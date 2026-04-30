@@ -43,6 +43,8 @@ services:
       args:
         # Empty → client gọi relative URL /api/* → đi qua nginx proxy
         NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-}
+        # AI-Readiness v2 flag — true để bật tab Readiness mới (default false)
+        NEXT_PUBLIC_READINESS_V2: ${NEXT_PUBLIC_READINESS_V2:-false}
     depends_on:
       backend:
         condition: service_healthy

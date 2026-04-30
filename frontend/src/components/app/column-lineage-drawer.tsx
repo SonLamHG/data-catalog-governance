@@ -12,14 +12,8 @@ import {
 } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { endpoints } from "@/lib/endpoints";
-
-const TRANSFORMATION_TYPE_LABEL_VI: Record<string, string> = {
-  identity: "Sao chép",
-  transformation: "Biến đổi",
-  aggregation: "Tổng hợp",
-  join: "Kết hợp",
-  filter: "Lọc",
-};
+import { useTranslations } from "@/lib/i18n";
+import type { TranslationKey } from "@/lib/i18n";
 
 const TRANSFORMATION_TYPE_COLOR: Record<string, string> = {
   identity: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300",
@@ -41,6 +35,7 @@ export function ColumnLineageDrawer({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const t = useTranslations();
   const query = useQuery({
     queryKey: ["lineage-columns", edgeId],
     queryFn: () => endpoints.lineage.columns(edgeId!),
@@ -55,7 +50,7 @@ export function ColumnLineageDrawer({
         </DialogHeader>
 
         {edgeLabel && (
-          <div className="text-xs text-slate-500 dark:text-slate-400">
+          <div className="text-xs text-muted-foreground">
             Edge: <span className="font-mono">{edgeLabel}</span>
           </div>
         )}
@@ -71,13 +66,13 @@ export function ColumnLineageDrawer({
         {query.isError && (
           <div className="rounded border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700 dark:border-rose-800 dark:bg-rose-950/30 dark:text-rose-300">
             <Loader2 className="mr-2 inline h-4 w-4" />
-            Không tải được column lineage
+            {t("lineage.column.error")}
           </div>
         )}
 
         {query.data && query.data.length === 0 && (
-          <div className="rounded border border-dashed border-slate-200 p-6 text-center text-sm text-slate-500 dark:border-slate-700">
-            Chưa có column-level lineage cho edge này.
+          <div className="rounded-md border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
+            {t("lineage.column.empty")}
           </div>
         )}
 
@@ -86,13 +81,13 @@ export function ColumnLineageDrawer({
             {query.data.map((m) => (
               <li
                 key={m.id}
-                className="rounded border border-slate-200 p-3 text-sm dark:border-slate-700"
+                className="rounded-md border border-border bg-muted/20 p-3 text-sm transition-colors hover:bg-muted/40"
               >
                 <div className="flex items-center gap-2 font-mono text-xs">
-                  <span className="text-slate-700 dark:text-slate-300">
+                  <span className="text-foreground/90">
                     {m.source_column_name ?? m.source_field_name ?? "—"}
                   </span>
-                  <ArrowRight className="h-3 w-3 text-slate-400" />
+                  <ArrowRight className="h-3 w-3 text-muted-foreground" />
                   <span className="text-emerald-700 dark:text-emerald-300">
                     {m.target_column_name ?? `col#${m.target_column_id}`}
                   </span>
@@ -103,12 +98,12 @@ export function ColumnLineageDrawer({
                       (TRANSFORMATION_TYPE_COLOR[m.transformation_type] ?? "")
                     }
                   >
-                    {TRANSFORMATION_TYPE_LABEL_VI[m.transformation_type] ??
+                    {t((`transformation.${m.transformation_type}`) as TranslationKey) ??
                       m.transformation_type}
                   </Badge>
                 </div>
                 {m.transformation_description && (
-                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                  <p className="mt-1 text-xs text-muted-foreground">
                     {m.transformation_description}
                   </p>
                 )}

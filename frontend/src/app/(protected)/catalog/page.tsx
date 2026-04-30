@@ -3,12 +3,17 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { Search, X, SlidersHorizontal } from "lucide-react";
-import { endpoints, type DatasetListParams } from "@/lib/endpoints";
 import {
-  READINESS_LABEL_VI,
-  SENSITIVITY_LABEL_VI,
-} from "@/lib/format";
+  Search,
+  X,
+  SlidersHorizontal,
+  Inbox,
+  Rows3,
+  Rows4,
+} from "lucide-react";
+import { endpoints, type DatasetListParams } from "@/lib/endpoints";
+import { getSensitivityLabel, getReadinessLabel } from "@/lib/format";
+import { useTranslations } from "@/lib/i18n";
 import {
   Table,
   TableBody,
@@ -23,6 +28,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SensitivityBadge } from "@/components/app/sensitivity-badge";
 import { ReadinessBar } from "@/components/app/readiness-bar";
+import { EmptyState } from "@/components/app/empty-state";
 import { cn } from "@/lib/utils";
 
 const PAGE_SIZE = 20;
@@ -41,11 +47,15 @@ const EMPTY_FILTERS: FilterState = {
   tag: [],
 };
 
+type Density = "comfortable" | "compact";
+
 export default function CatalogPage() {
+  const t = useTranslations();
   const [page, setPage] = useState(1);
   const [searchInput, setSearchInput] = useState("");
   const [activeSearch, setActiveSearch] = useState<string | null>(null);
   const [filters, setFilters] = useState<FilterState>(EMPTY_FILTERS);
+  const [density, setDensity] = useState<Density>("comfortable");
 
   const params: DatasetListParams = {
     page,
@@ -132,37 +142,41 @@ export default function CatalogPage() {
         counts={counts}
         onToggle={toggleFilter}
         totalActive={totalActiveFilters}
+        t={t}
       />
 
       <div className="flex-1 min-w-0 p-6 space-y-4">
         <div className="flex items-center justify-between gap-4 flex-wrap">
           <div>
-            <h1 className="text-xl font-semibold">Catalog</h1>
-            <p className="text-sm text-slate-500">
+            <h1 className="text-xl font-semibold">{t("catalog.title")}</h1>
+            <p className="text-sm text-muted-foreground">
               {datasetsQuery.isLoading
-                ? "Đang tải…"
-                : `${total} dataset${hasFilters ? " (đã lọc)" : ""}`}
+                ? t("catalog.loading")
+                : hasFilters
+                  ? t("catalog.count.filtered", { count: total })
+                  : t("catalog.count", { count: total })}
             </p>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
             <form onSubmit={submitSearch} className="flex gap-2">
               <div className="relative">
-                <Search className="size-4 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                <Search className="size-4 text-muted-foreground absolute left-2.5 top-1/2 -translate-y-1/2" />
                 <Input
-                  placeholder="Tìm dataset…"
+                  placeholder={t("catalog.search.placeholder")}
                   className="pl-8 w-60"
                   value={searchInput}
                   onChange={(e) => setSearchInput(e.target.value)}
                 />
               </div>
               <Button type="submit" variant="secondary">
-                Tìm
+                {t("catalog.search.button")}
               </Button>
             </form>
+            <DensityToggle value={density} onChange={setDensity} t={t} />
             {hasFilters && (
               <Button type="button" variant="ghost" onClick={clearAll} size="sm">
                 <X className="size-4 mr-1" />
-                Xoá lọc
+                {t("catalog.clear")}
                 {totalActiveFilters > 0 && (
                   <span className="ml-1 bg-primary/10 text-primary text-[10px] font-semibold px-1.5 py-0.5 rounded-full">
                     {totalActiveFilters}
@@ -175,118 +189,158 @@ export default function CatalogPage() {
 
         {/* Active filter chips */}
         {totalActiveFilters > 0 && (
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-1.5 animate-in fade-in slide-in-from-top-1 duration-150">
             {filters.source_system.map((v) => (
-              <FilterChip key={`src-${v}`} label={v} onRemove={() => toggleFilter("source_system", v)} />
+              <FilterChip
+                key={`src-${v}`}
+                label={v}
+                onRemove={() => toggleFilter("source_system", v)}
+              />
             ))}
             {filters.sensitivity.map((v) => (
-              <FilterChip key={`sen-${v}`} label={SENSITIVITY_LABEL_VI[v] ?? v} onRemove={() => toggleFilter("sensitivity", v)} />
+              <FilterChip
+                key={`sen-${v}`}
+                label={v === "unclassified" ? t("filter.sensitivity.unclassified") : getSensitivityLabel(v, t)}
+                onRemove={() => toggleFilter("sensitivity", v)}
+              />
             ))}
             {filters.readiness.map((v) => (
-              <FilterChip key={`rd-${v}`} label={READINESS_LABEL_VI[v] ?? v} onRemove={() => toggleFilter("readiness", v)} />
+              <FilterChip
+                key={`rd-${v}`}
+                label={getReadinessLabel(v, t)}
+                onRemove={() => toggleFilter("readiness", v)}
+              />
             ))}
             {filters.tag.map((v) => (
-              <FilterChip key={`tag-${v}`} label={`#${v}`} onRemove={() => toggleFilter("tag", v)} />
+              <FilterChip
+                key={`tag-${v}`}
+                label={`#${v}`}
+                onRemove={() => toggleFilter("tag", v)}
+              />
             ))}
           </div>
         )}
 
-        <div className="bg-white rounded-lg border border-slate-200 overflow-hidden">
-          <Table>
-            <TableHeader>
-              <TableRow className="bg-slate-50">
-                <TableHead>Tên dataset</TableHead>
-                <TableHead>Nguồn</TableHead>
-                <TableHead>Owner</TableHead>
-                <TableHead>Sensitivity</TableHead>
-                <TableHead className="w-56">Readiness</TableHead>
-                <TableHead>Tags</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {datasetsQuery.isLoading && items.length === 0 ? (
-                Array.from({ length: 6 }).map((_, i) => (
-                  <TableRow key={i}>
-                    <TableCell colSpan={6}>
-                      <Skeleton className="h-5 w-full" />
-                    </TableCell>
-                  </TableRow>
-                ))
-              ) : items.length === 0 ? (
+        <div className="bg-card rounded-xl border border-border overflow-hidden shadow-sm">
+          <div className="max-h-[calc(100vh-16rem)] overflow-auto">
+            <Table density={density} zebra>
+              <TableHeader sticky>
                 <TableRow>
-                  <TableCell
-                    colSpan={6}
-                    className="text-center text-slate-500 py-12"
-                  >
-                    Không có dataset nào phù hợp với bộ lọc.
-                  </TableCell>
+                  <TableHead>{t("catalog.table.name")}</TableHead>
+                  <TableHead>{t("catalog.table.source")}</TableHead>
+                  <TableHead>{t("catalog.table.owner")}</TableHead>
+                  <TableHead>{t("catalog.table.sensitivity")}</TableHead>
+                  <TableHead className="w-56">{t("catalog.table.readiness")}</TableHead>
+                  <TableHead>{t("catalog.table.tags")}</TableHead>
                 </TableRow>
-              ) : (
-                items.map((ds) => (
-                  <TableRow key={ds.id} className="hover:bg-slate-50">
-                    <TableCell>
-                      <Link
-                        href={`/catalog/${ds.id}`}
-                        className="font-medium text-slate-900 hover:underline"
-                      >
-                        {ds.name}
-                      </Link>
-                      {ds.business_description ? (
-                        <div className="text-xs text-slate-500 line-clamp-1 max-w-md">
-                          {ds.business_description}
-                        </div>
-                      ) : ds.description ? (
-                        <div className="text-xs text-slate-400 line-clamp-1 max-w-md">
-                          {ds.description}
-                        </div>
-                      ) : null}
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant="outline" className="font-normal">
-                        {ds.source_system}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-sm text-slate-600">
-                      {ds.owner?.name ?? "—"}
-                    </TableCell>
-                    <TableCell>
-                      <SensitivityBadge value={ds.sensitivity_level} />
-                    </TableCell>
-                    <TableCell>
-                      <ReadinessBar
-                        score={ds.readiness_score}
-                        level={ds.readiness_level}
+              </TableHeader>
+              <TableBody>
+                {datasetsQuery.isLoading && items.length === 0 ? (
+                  Array.from({ length: 6 }).map((_, i) => (
+                    <TableRow key={i}>
+                      <TableCell colSpan={6}>
+                        <Skeleton className="h-5 w-full" />
+                      </TableCell>
+                    </TableRow>
+                  ))
+                ) : items.length === 0 ? (
+                  <TableRow className="hover:bg-transparent">
+                    <TableCell colSpan={6} className="whitespace-normal">
+                      <EmptyState
+                        icon={Inbox}
+                        title={t("catalog.empty.title")}
+                        description={
+                          hasFilters
+                            ? t("catalog.empty.desc.filtered")
+                            : t("catalog.empty.desc.none")
+                        }
+                        action={
+                          hasFilters ? (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={clearAll}
+                            >
+                              {t("catalog.empty.clear")}
+                            </Button>
+                          ) : undefined
+                        }
                       />
                     </TableCell>
-                    <TableCell>
-                      <div className="flex flex-wrap gap-1 max-w-[160px]">
-                        {ds.tags.slice(0, 3).map((t) => (
-                          <Badge
-                            key={t}
-                            variant="secondary"
-                            className="text-[10px] font-normal"
-                          >
-                            {t}
-                          </Badge>
-                        ))}
-                        {ds.tags.length > 3 && (
-                          <span className="text-[10px] text-slate-500">
-                            +{ds.tags.length - 3}
-                          </span>
-                        )}
-                      </div>
-                    </TableCell>
                   </TableRow>
-                ))
-              )}
-            </TableBody>
-          </Table>
+                ) : (
+                  items.map((ds) => (
+                    <TableRow key={ds.id}>
+                      <TableCell>
+                        <Link
+                          href={`/catalog/${ds.id}`}
+                          className="font-medium text-foreground hover:text-primary hover:underline transition-colors"
+                        >
+                          {ds.name}
+                        </Link>
+                        {ds.business_description ? (
+                          <div className="text-xs text-muted-foreground line-clamp-1 max-w-md">
+                            {ds.business_description}
+                          </div>
+                        ) : ds.description ? (
+                          <div className="text-xs text-muted-foreground/70 line-clamp-1 max-w-md">
+                            {ds.description}
+                          </div>
+                        ) : null}
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant="outline" className="font-normal">
+                          {ds.source_system}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-sm text-muted-foreground">
+                        {ds.owner?.name ?? "—"}
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-1.5">
+                          <SensitivityBadge value={ds.sensitivity_level} />
+                          {!ds.sensitivity_level && (
+                            <span className="size-1.5 rounded-full bg-amber-400 shrink-0" title="Unclassified" />
+                          )}
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <ReadinessBar
+                          score={ds.readiness_score}
+                          level={ds.readiness_level}
+                          compact={density === "compact"}
+                        />
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex flex-wrap gap-1 max-w-[160px]">
+                          {ds.tags.slice(0, 3).map((t) => (
+                            <Badge
+                              key={t}
+                              variant="secondary"
+                              className="text-[10px] font-normal"
+                            >
+                              {t}
+                            </Badge>
+                          ))}
+                          {ds.tags.length > 3 && (
+                            <span className="text-[10px] text-muted-foreground">
+                              +{ds.tags.length - 3}
+                            </span>
+                          )}
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </div>
         </div>
 
         {total > 0 && (
           <div className="flex items-center justify-between text-sm">
-            <div className="text-slate-500">
-              Trang {page} / {totalPages} &middot; {total} datasets
+            <div className="text-muted-foreground">
+              {t("catalog.pagination", { page, total: totalPages, count: total })}
             </div>
             <div className="flex gap-2">
               <Button
@@ -295,7 +349,7 @@ export default function CatalogPage() {
                 disabled={page <= 1}
                 onClick={() => setPage((p) => p - 1)}
               >
-                Trước
+                {t("catalog.prev")}
               </Button>
               <Button
                 variant="outline"
@@ -303,7 +357,7 @@ export default function CatalogPage() {
                 disabled={page >= totalPages}
                 onClick={() => setPage((p) => p + 1)}
               >
-                Sau
+                {t("catalog.next")}
               </Button>
             </div>
           </div>
@@ -313,11 +367,69 @@ export default function CatalogPage() {
   );
 }
 
-function FilterChip({ label, onRemove }: { label: string; onRemove: () => void }) {
+function DensityToggle({
+  value,
+  onChange,
+  t,
+}: {
+  value: Density;
+  onChange: (d: Density) => void;
+  t: ReturnType<typeof useTranslations>;
+}) {
   return (
-    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-primary/10 text-primary text-xs font-medium border border-primary/20">
+    <div
+      role="group"
+      aria-label={t("catalog.density.label")}
+      className="inline-flex rounded-lg border border-border bg-card p-0.5 shadow-sm"
+    >
+      <button
+        type="button"
+        aria-pressed={value === "comfortable"}
+        title={t("catalog.density.comfortable")}
+        onClick={() => onChange("comfortable")}
+        className={cn(
+          "size-7 rounded-md grid place-items-center transition-colors",
+          value === "comfortable"
+            ? "bg-primary/10 text-primary"
+            : "text-muted-foreground hover:text-foreground hover:bg-muted",
+        )}
+      >
+        <Rows3 className="size-3.5" />
+      </button>
+      <button
+        type="button"
+        aria-pressed={value === "compact"}
+        title={t("catalog.density.compact")}
+        onClick={() => onChange("compact")}
+        className={cn(
+          "size-7 rounded-md grid place-items-center transition-colors",
+          value === "compact"
+            ? "bg-primary/10 text-primary"
+            : "text-muted-foreground hover:text-foreground hover:bg-muted",
+        )}
+      >
+        <Rows4 className="size-3.5" />
+      </button>
+    </div>
+  );
+}
+
+function FilterChip({
+  label,
+  onRemove,
+}: {
+  label: string;
+  onRemove: () => void;
+}) {
+  return (
+    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-primary/10 text-primary text-xs font-medium border border-primary/20 transition-colors">
       {label}
-      <button type="button" onClick={onRemove} className="hover:text-primary/70">
+      <button
+        type="button"
+        onClick={onRemove}
+        className="hover:text-primary/70 transition-colors"
+        aria-label={label}
+      >
         <X className="size-3" />
       </button>
     </span>
@@ -330,6 +442,7 @@ function FilterSidebar({
   counts,
   onToggle,
   totalActive,
+  t,
 }: {
   filterOptions:
     | {
@@ -347,12 +460,19 @@ function FilterSidebar({
   };
   onToggle: (key: keyof FilterState, value: string) => void;
   totalActive: number;
+  t: ReturnType<typeof useTranslations>;
 }) {
+  // Prepend "unclassified" as a virtual filter option to the sensitivity list
+  const sensitivityOptions = filterOptions
+    ? ["unclassified", ...filterOptions.sensitivity_levels]
+    : [];
+  const sensitivityCounts = counts.by_sensitivity;
+
   return (
-    <aside className="w-60 border-r border-slate-200 bg-white p-5 space-y-6 shrink-0 overflow-y-auto">
-      <div className="flex items-center gap-2 text-sm font-semibold text-slate-700">
+    <aside className="w-60 border-r border-border bg-card p-5 space-y-6 shrink-0 overflow-y-auto">
+      <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
         <SlidersHorizontal className="size-4" />
-        Bộ lọc
+        {t("filter.title")}
         {totalActive > 0 && (
           <span className="ml-auto bg-primary text-primary-foreground text-[10px] font-bold px-1.5 py-0.5 rounded-full">
             {totalActive}
@@ -361,31 +481,31 @@ function FilterSidebar({
       </div>
 
       <FilterGroup
-        title="Nguồn hệ thống"
+        title={t("filter.source")}
         options={filterOptions?.source_systems ?? []}
         selected={active.source_system}
         counts={counts.by_source}
         onToggle={(v) => onToggle("source_system", v)}
       />
       <FilterGroup
-        title="Sensitivity"
-        options={filterOptions?.sensitivity_levels ?? []}
+        title={t("filter.sensitivity")}
+        options={sensitivityOptions}
         selected={active.sensitivity}
-        counts={counts.by_sensitivity}
-        labelMap={SENSITIVITY_LABEL_VI}
+        counts={sensitivityCounts}
+        getLabelFn={(v) => v === "unclassified" ? t("filter.sensitivity.unclassified") : getSensitivityLabel(v, t)}
         onToggle={(v) => onToggle("sensitivity", v)}
       />
       <FilterGroup
-        title="Readiness"
+        title={t("filter.readiness")}
         options={filterOptions?.readiness_levels ?? []}
         selected={active.readiness}
         counts={counts.by_readiness}
-        labelMap={READINESS_LABEL_VI}
+        getLabelFn={(v) => getReadinessLabel(v, t)}
         onToggle={(v) => onToggle("readiness", v)}
       />
       {filterOptions && filterOptions.tags.length > 0 && (
         <FilterGroup
-          title="Tags"
+          title={t("filter.tags")}
           options={filterOptions.tags.slice(0, 15)}
           selected={active.tag}
           counts={{}}
@@ -401,21 +521,21 @@ function FilterGroup({
   options,
   selected,
   counts,
-  labelMap,
+  getLabelFn,
   onToggle,
 }: {
   title: string;
   options: string[];
   selected: string[];
   counts: Record<string, number>;
-  labelMap?: Record<string, string>;
+  getLabelFn?: (v: string) => string;
   onToggle: (v: string) => void;
 }) {
   if (options.length === 0) return null;
 
   return (
     <div>
-      <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">
+      <div className="text-[10px] font-semibold text-muted-foreground uppercase tracking-[0.16em] mb-2">
         {title}
       </div>
       <div className="space-y-0.5">
@@ -428,33 +548,39 @@ function FilterGroup({
               type="button"
               onClick={() => onToggle(opt)}
               className={cn(
-                "w-full text-left flex items-center gap-2 px-2 py-1.5 rounded text-sm transition group",
+                "w-full text-left flex items-center gap-2 px-2 py-1.5 rounded-md text-sm transition-colors group",
                 isActive
-                  ? "bg-primary/10 text-primary"
-                  : "text-slate-700 hover:bg-slate-50",
+                  ? "bg-primary/10 text-primary font-medium"
+                  : "text-foreground/80 hover:bg-muted",
               )}
             >
-              {/* Checkbox visual */}
               <span
                 className={cn(
-                  "size-4 rounded border flex items-center justify-center shrink-0 transition",
+                  "size-4 rounded border flex items-center justify-center shrink-0 transition-all",
                   isActive
                     ? "bg-primary border-primary"
-                    : "border-slate-300 group-hover:border-slate-400",
+                    : "border-border group-hover:border-foreground/30",
                 )}
               >
                 {isActive && (
-                  <svg viewBox="0 0 10 8" className="size-2.5 text-white fill-none stroke-current stroke-2">
+                  <svg
+                    viewBox="0 0 10 8"
+                    className="size-2.5 text-primary-foreground fill-none stroke-current stroke-2"
+                  >
                     <polyline points="1,4 4,7 9,1" />
                   </svg>
                 )}
               </span>
-              <span className="flex-1 truncate">{labelMap?.[opt] ?? opt}</span>
+              <span className="flex-1 truncate">
+                {getLabelFn ? getLabelFn(opt) : opt}
+              </span>
               {count !== undefined && (
-                <span className={cn(
-                  "text-[10px] tabular-nums font-medium shrink-0",
-                  isActive ? "text-primary/70" : "text-slate-400",
-                )}>
+                <span
+                  className={cn(
+                    "text-[10px] tabular-nums font-medium shrink-0",
+                    isActive ? "text-primary/70" : "text-muted-foreground",
+                  )}
+                >
                   {count}
                 </span>
               )}

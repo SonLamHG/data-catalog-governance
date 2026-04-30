@@ -109,18 +109,32 @@ def import_from_csv(
                 if tag:
                     db.add(DatasetTag(dataset_id=dataset.id, tag=tag))
 
-            # Columns
-            db.query(DatasetColumn).filter(DatasetColumn.dataset_id == dataset.id).delete()
+            # Columns — upsert by (dataset_id, column_name) so existing rows keep
+            # their id; column_lineage_edges has FK to dataset_columns(id) without
+            # cascade, so DELETE+INSERT would violate the constraint.
+            existing_cols = {c.column_name: c for c in dataset.columns}
             for col in columns_by_dataset.get(name, []):
-                db.add(
-                    DatasetColumn(
-                        dataset_id=dataset.id,
-                        column_name=col.get("column_name", ""),
-                        data_type=col.get("data_type", ""),
-                        nullable=col.get("nullable", "true").lower() == "true",
-                        description=col.get("description", ""),
+                col_name = col.get("column_name", "")
+                if not col_name:
+                    continue
+                data_type = col.get("data_type", "")
+                nullable = col.get("nullable", "true").lower() == "true"
+                description = col.get("description", "")
+                if col_name in existing_cols:
+                    existing = existing_cols[col_name]
+                    existing.data_type = data_type
+                    existing.nullable = nullable
+                    existing.description = description
+                else:
+                    db.add(
+                        DatasetColumn(
+                            dataset_id=dataset.id,
+                            column_name=col_name,
+                            data_type=data_type,
+                            nullable=nullable,
+                            description=description,
+                        )
                     )
-                )
 
             # Auto-register lineage: source_system → dataset (OpenLineage import job context)
             lineage_service.register_import_lineage(

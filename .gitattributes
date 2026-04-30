@@ -1,0 +1,8 @@
+# Shell scripts must always use LF line endings.
+# Windows autocrlf=true sẽ tự CRLF text files khi checkout — gây lỗi
+# `bad interpreter: /usr/bin/env\r` khi chạy trên Linux server.
+*.sh text eol=lf
+
+# Dockerfile cũng dùng LF (Docker tolerant nhưng nhất quán cho an toàn)
+Dockerfile text eol=lf
+*.Dockerfile text eol=lf

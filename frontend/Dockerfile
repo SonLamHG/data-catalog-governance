@@ -1,12 +1,16 @@
+# syntax=docker/dockerfile:1.7
 # Multi-stage Dockerfile for Next.js 16 frontend (standalone output)
 
 # ---------- Stage 1: deps ----------
 FROM node:22-alpine AS deps
 WORKDIR /app
 
-# Install deps với npm ci (lockfile-driven, reproducible)
+# Install deps với npm ci (lockfile-driven, reproducible).
+# BuildKit cache mount giữ npm download cache giữa các build → tránh tải lại
+# toàn bộ tarball khi package-lock.json đổi.
 COPY package.json package-lock.json ./
-RUN npm ci --no-audit --no-fund
+RUN --mount=type=cache,target=/root/.npm \
+    npm ci --no-audit --no-fund
 
 # ---------- Stage 2: builder ----------
 FROM node:22-alpine AS builder
@@ -17,13 +21,26 @@ WORKDIR /app
 ARG NEXT_PUBLIC_API_URL=""
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
 
+# AI-Readiness v2 feature flag — bake vào client bundle
+# true: hiển thị tab Readiness v2 (Pillars/Compliance/ML+Drift) trong catalog detail
+# false (default): giữ tab Readiness v1 legacy
+ARG NEXT_PUBLIC_READINESS_V2="false"
+ENV NEXT_PUBLIC_READINESS_V2=$NEXT_PUBLIC_READINESS_V2
+
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 
 # Disable telemetry khi build trong CI/Docker
 ENV NEXT_TELEMETRY_DISABLED=1
 
-RUN npm run build
+# Cache mount cho .next/cache giữ webpack/SWC artifacts giữa builds.
+# CACHE INVALIDATION: webpack5 persistent cache KHÔNG track DefinePlugin
+# replacement values → đổi NEXT_PUBLIC_* không tự bust cache → bundle cũ
+# vẫn được reuse dù ARG mới đã pass đúng vào image.
+# Workaround: include env values vào cache `id` → mỗi tổ hợp env có cache
+# riêng, đổi env = hit miss = re-compile module bị ảnh hưởng.
+RUN --mount=type=cache,target=/app/.next/cache,id=nextjs-${NEXT_PUBLIC_API_URL}-${NEXT_PUBLIC_READINESS_V2} \
+    npm run build
 
 # ---------- Stage 3: runner ----------
 FROM node:22-alpine AS runner

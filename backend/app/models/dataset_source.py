@@ -1,0 +1,51 @@
+"""SQLAlchemy ORM for dataset_source_connections.
+
+Phase 1: Postgres-only. dsn stored plaintext (Phase 5 will move to vault).
+"""
+from datetime import datetime, timezone
+
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    Column,
+    DateTime,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+)
+from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy.orm import relationship
+
+from app.core.database import Base
+
+
+class DatasetSourceConnection(Base):
+    __tablename__ = "dataset_source_connections"
+    __table_args__ = (
+        UniqueConstraint("dataset_id", name="uq_source_connection_per_dataset"),
+        CheckConstraint(
+            "connector_type IN ('postgres','snowflake','bigquery','s3','none')",
+            name="ck_source_connector_type",
+        ),
+    )
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    dataset_id = Column(Integer, ForeignKey("datasets.id", ondelete="CASCADE"), nullable=False)
+    connector_type = Column(String(30), nullable=False)
+    dsn = Column(Text, nullable=False)
+    source_table = Column(String(255), nullable=False)
+    primary_key_columns = Column(ARRAY(Text), nullable=True)
+    mandatory_columns = Column(ARRAY(Text), nullable=True)
+    freshness_column = Column(String(100), nullable=True)
+    freshness_sla_days = Column(Integer, nullable=True)
+    sample_size_cap = Column(Integer, default=100_000, nullable=False)
+    active = Column(Boolean, default=True, nullable=False)
+    created_at = Column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
+
+    dataset = relationship("Dataset")

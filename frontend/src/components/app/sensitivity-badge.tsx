@@ -1,27 +1,32 @@
+"use client";
+
 import { cn } from "@/lib/utils";
-import { SENSITIVITY_COLOR, SENSITIVITY_LABEL_VI } from "@/lib/format";
+import { SENSITIVITY_COLOR, getSensitivityLabel } from "@/lib/format";
+import { useTranslations } from "@/lib/i18n";
 
 export function SensitivityBadge({
   value,
 }: {
   value: string | null | undefined;
 }) {
+  const t = useTranslations();
+
   if (!value) {
     return (
-      <span className="inline-flex items-center px-2 py-0.5 rounded text-xs border bg-slate-50 text-slate-500 border-slate-200">
-        Chưa phân loại
+      <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs border bg-muted text-muted-foreground border-border">
+        {t("sensitivity.unclassified")}
       </span>
     );
   }
   return (
     <span
       className={cn(
-        "inline-flex items-center px-2 py-0.5 rounded text-xs border font-medium",
+        "inline-flex items-center px-2 py-0.5 rounded-md text-xs border font-medium",
         SENSITIVITY_COLOR[value] ??
-          "bg-slate-100 text-slate-700 border-slate-200",
+          "bg-muted text-muted-foreground border-border",
       )}
     >
-      {SENSITIVITY_LABEL_VI[value] ?? value}
+      {getSensitivityLabel(value, t)}
     </span>
   );
 }

@@ -6,8 +6,13 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_db, require_role
 from app.models.dataset import Dataset
 from app.models.user import User
-from app.schemas.sensitivity import SensitivityResult, SensitivityReviewRequest
-from app.services import classification_service, policy_service, readiness_service
+from app.schemas.sensitivity import (
+    BatchClassifyItem,
+    BatchClassifyRequest,
+    SensitivityResult,
+    SensitivityReviewRequest,
+)
+from app.services import classification_service, enrichment_service, policy_service, readiness_service
 
 log = logging.getLogger(__name__)
 
@@ -20,12 +25,20 @@ def enrich_dataset(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role("admin", "data_steward")),
 ):
-    """Trigger AI metadata enrichment. Person 3 will implement the actual service."""
+    """Trigger AI metadata enrichment."""
     ds = db.get(Dataset, dataset_id)
     if not ds:
         raise HTTPException(status_code=404, detail="Dataset not found")
-    # TODO: Person 3 implements enrichment_service.enrich_dataset()
-    return {"dataset_id": dataset_id, "status": "not_implemented", "message": "Enrichment service pending implementation"}
+    try:
+        result = enrichment_service.enrich_dataset(db, dataset_id)
+        db.commit()
+        return {"dataset_id": dataset_id, "status": "completed", "result": result}
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    except Exception as exc:
+        db.rollback()
+        log.error("Enrichment failed for dataset %d: %s", dataset_id, exc)
+        raise HTTPException(status_code=500, detail="Enrichment failed")
 
 
 @router.post("/classify/{dataset_id}", response_model=SensitivityResult)
@@ -98,6 +111,49 @@ def review_classification(
         db.rollback()
         log.error("Review failed for classification %d: %s", classification_id, exc)
         raise HTTPException(status_code=500, detail="Review failed")
+
+
+@router.post("/classify-batch", response_model=list[BatchClassifyItem])
+def classify_batch(
+    body: BatchClassifyRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("admin", "data_steward")),
+):
+    """Classify multiple datasets in a single request (max 20 at a time).
+
+    Each dataset is classified independently. Partial failures are reported
+    per item rather than failing the entire batch.
+    """
+    if len(body.dataset_ids) > 20:
+        raise HTTPException(status_code=400, detail="Batch size exceeds limit of 20 datasets")
+
+    results: list[BatchClassifyItem] = []
+    for dataset_id in body.dataset_ids:
+        ds = db.get(Dataset, dataset_id)
+        if not ds:
+            results.append(BatchClassifyItem(dataset_id=dataset_id, success=False, error="Dataset not found"))
+            continue
+        try:
+            classification = classification_service.classify_sensitivity(db, dataset_id)
+            try:
+                policy_service.detect_violations(db, dataset_id)
+            except Exception as exc:
+                log.warning("Violation detection failed for dataset %d: %s", dataset_id, exc)
+            db.commit()
+            db.refresh(classification)
+            results.append(
+                BatchClassifyItem(
+                    dataset_id=dataset_id,
+                    success=True,
+                    result=SensitivityResult.model_validate(classification),
+                )
+            )
+        except Exception as exc:
+            db.rollback()
+            log.error("Batch classification failed for dataset %d: %s", dataset_id, exc)
+            results.append(BatchClassifyItem(dataset_id=dataset_id, success=False, error=str(exc)))
+
+    return results
 
 
 @router.post("/assess-readiness/{dataset_id}")
