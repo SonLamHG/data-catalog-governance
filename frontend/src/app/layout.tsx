@@ -1,19 +1,26 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Inter, JetBrains_Mono } from "next/font/google";
 import { Toaster } from "@/components/ui/sonner";
 import { QueryProvider } from "@/components/providers/query-provider";
 import { ThemeProvider } from "@/components/providers/theme-provider";
 import { LanguageProvider } from "@/components/providers/language-provider";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
+// Inter — gold-standard UI sans with full Vietnamese subset support so dấu
+// like ấ/ặ/ữ render in-font instead of falling back to system fonts.
+const fontSans = Inter({
+  variable: "--font-inter",
+  subsets: ["latin", "vietnamese"],
+  display: "swap",
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
+// JetBrains Mono — distinct, legible monospace for codes/IDs at small sizes.
+// No "vietnamese" subset on Google Fonts (mono is mostly used for ASCII codes
+// like measure_code), so latin + latin-ext is sufficient.
+const fontMono = JetBrains_Mono({
+  variable: "--font-jetbrains-mono",
+  subsets: ["latin", "latin-ext"],
+  display: "swap",
 });
 
 export const metadata: Metadata = {
@@ -30,9 +37,9 @@ export default function RootLayout({
     <html
       lang="vi"
       suppressHydrationWarning
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${fontSans.variable} ${fontMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-app-bg text-foreground">
+      <body className="min-h-full flex flex-col bg-app-bg text-foreground font-sans">
         <ThemeProvider>
           <LanguageProvider>
             <QueryProvider>{children}</QueryProvider>

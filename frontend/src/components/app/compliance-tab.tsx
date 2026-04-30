@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { CheckCircle2, AlertCircle, XCircle, FileText } from "lucide-react";
 import { ApiError } from "@/lib/api";
@@ -83,11 +83,14 @@ export function ComplianceTab({
     staleTime: 10 * 60_000,
   });
 
-  const [framework, setFramework] = useState<string | null>(null);
-  useEffect(() => {
-    if (framework || !frameworksQuery.data) return;
-    setFramework(frameworksQuery.data[0]?.code ?? null);
-  }, [frameworksQuery.data, framework]);
+  // Derive selected framework: user override wins, else default to first
+  // framework from the catalog. Avoids useEffect+setState (which caused Base
+  // UI Select to flip from uncontrolled to controlled on first render).
+  const [frameworkOverride, setFrameworkOverride] = useState<string | null>(
+    null,
+  );
+  const framework =
+    frameworkOverride ?? frameworksQuery.data?.[0]?.code ?? null;
 
   const reportQuery = useQuery({
     queryKey: ["readiness-v2", "compliance", datasetId, framework, profileCode],
@@ -112,10 +115,10 @@ export function ComplianceTab({
       {/* Framework selector + overall badge */}
       <div className="flex items-center gap-3 flex-wrap">
         <span className="text-sm font-medium">Framework:</span>
-        {frameworksQuery.data && (
+        {frameworksQuery.data && framework && (
           <Select
-            value={framework ?? undefined}
-            onValueChange={(v) => setFramework(v)}
+            value={framework}
+            onValueChange={(v) => setFrameworkOverride(v)}
           >
             <SelectTrigger className="w-72 h-8">
               <SelectValue placeholder="Chọn framework…" />

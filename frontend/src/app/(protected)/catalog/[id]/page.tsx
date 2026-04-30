@@ -6,6 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Sparkles, Loader2, Pencil, ShieldCheck, ChevronDown, ChevronUp } from "lucide-react";
 import { toast } from "sonner";
 
+import { ApiError } from "@/lib/api";
 import { endpoints } from "@/lib/endpoints";
 import {
   getDimensionLabel,
@@ -34,6 +35,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { SensitivityBadge } from "@/components/app/sensitivity-badge";
+import { TierBadge, tierLabel } from "@/components/app/tier-badge";
 import { ReadinessBar } from "@/components/app/readiness-bar";
 import { SensitivityReviewDialog } from "@/components/app/sensitivity-review-dialog";
 import { ReadinessReviewDialog } from "@/components/app/readiness-review-dialog";
@@ -148,6 +150,18 @@ export default function DatasetDetailPage({
     queryFn: () => endpoints.datasets.detail(datasetId),
   });
 
+  // When READINESS_V2 is on, overview KPI reads from the default v2 profile so
+  // it shows the same scoring system as the Readiness tab. Off → v1 fallback.
+  const v2OverviewQuery = useQuery({
+    queryKey: ["readiness-v2", "latest", datasetId, null],
+    queryFn: () => endpoints.readinessV2.latest(datasetId),
+    enabled: flags.READINESS_V2,
+    retry: (count, err: unknown) => {
+      if (err instanceof ApiError && err.status === 404) return false;
+      return count < 2;
+    },
+  });
+
   async function triggerReassess() {
     setReassessing(true);
     try {
@@ -260,18 +274,22 @@ export default function DatasetDetailPage({
               }
               onSaved={() => query.refetch()}
             />
-            <Button
-              onClick={triggerReassess}
-              disabled={reassessing}
-              size="sm"
-            >
-              {reassessing ? (
-                <Loader2 className="size-3.5 mr-1 animate-spin" />
-              ) : (
-                <Sparkles className="size-3.5 mr-1" />
-              )}
-              {t("detail.reassess")}
-            </Button>
+            {/* v1 reassess: hidden when v2 is on to avoid confusion with the
+                in-tab "Chấm lại" button (v2 assess via profile). */}
+            {!flags.READINESS_V2 && (
+              <Button
+                onClick={triggerReassess}
+                disabled={reassessing}
+                size="sm"
+              >
+                {reassessing ? (
+                  <Loader2 className="size-3.5 mr-1 animate-spin" />
+                ) : (
+                  <Sparkles className="size-3.5 mr-1" />
+                )}
+                {t("detail.reassess")}
+              </Button>
+            )}
           </div>
         )}
       </div>
@@ -298,18 +316,30 @@ export default function DatasetDetailPage({
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <div
-                  className={`text-3xl font-semibold ${readinessColor(
-                    ds.readiness?.overall_score,
-                  )}`}
-                >
-                  {ds.readiness ? ds.readiness.overall_score.toFixed(1) : "—"}
-                </div>
-                <div className="text-xs text-muted-foreground mt-1">
-                  {ds.readiness
-                    ? getReadinessLabel(ds.readiness.current_level, t)
-                    : t("detail.overview.not_assessed")}
-                </div>
+                {flags.READINESS_V2 ? (
+                  <V2OverviewScore
+                    isLoading={v2OverviewQuery.isLoading}
+                    data={v2OverviewQuery.data}
+                    t={t}
+                  />
+                ) : (
+                  <>
+                    <div
+                      className={`text-3xl font-semibold ${readinessColor(
+                        ds.readiness?.overall_score,
+                      )}`}
+                    >
+                      {ds.readiness
+                        ? ds.readiness.overall_score.toFixed(1)
+                        : "—"}
+                    </div>
+                    <div className="text-xs text-muted-foreground mt-1">
+                      {ds.readiness
+                        ? getReadinessLabel(ds.readiness.current_level, t)
+                        : t("detail.overview.not_assessed")}
+                    </div>
+                  </>
+                )}
               </CardContent>
             </Card>
             <Card>
@@ -680,5 +710,45 @@ export default function DatasetDetailPage({
         </TabsContent>
       </Tabs>
     </div>
+  );
+}
+
+function V2OverviewScore({
+  isLoading,
+  data,
+  t,
+}: {
+  isLoading: boolean;
+  data: import("@/lib/endpoints").ReadinessV2Assessment | undefined;
+  t: ReturnType<typeof useTranslations>;
+}) {
+  if (isLoading) {
+    return <Skeleton className="h-12" />;
+  }
+  if (!data) {
+    return (
+      <>
+        <div className="text-3xl font-semibold text-muted-foreground">—</div>
+        <div className="text-xs text-muted-foreground mt-1">
+          {t("detail.overview.not_assessed")}
+        </div>
+      </>
+    );
+  }
+  const score = Number(data.score);
+  const tierShortLabel = tierLabel(data.tier).split("—")[1]?.trim() ?? "";
+  return (
+    <>
+      <div className="flex items-center gap-2">
+        <span className={`text-3xl font-semibold ${readinessColor(score)}`}>
+          {score.toFixed(1)}
+        </span>
+        <TierBadge tier={data.tier} variant="ring" size="sm" />
+      </div>
+      <div className="text-xs text-muted-foreground mt-1">
+        {tierShortLabel}
+        <span className="opacity-70 ml-1">· Profile mặc định</span>
+      </div>
+    </>
   );
 }

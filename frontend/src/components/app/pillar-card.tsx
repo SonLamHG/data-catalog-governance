@@ -73,17 +73,19 @@ export function PillarCard({
             </div>
           </div>
           <div className="flex items-center gap-2 shrink-0">
-            <span className="text-sm font-semibold tabular-nums">
+            <span className="text-lg font-semibold tabular-nums">
               {Number(summary.score).toFixed(1)}
             </span>
             <TierBadge tier={summary.tier} variant="ring" size="sm" />
           </div>
         </div>
         {needAttention > 0 && measures.length > 0 && (
-          <div className="flex items-center gap-1.5 mt-2 text-[11px] text-amber-700 dark:text-amber-300">
-            <AlertTriangle className="size-3 shrink-0" />
-            <span>
-              {needAttention}/{measures.length} measure cần chú ý
+          <div className="mt-2">
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-amber-100 text-amber-700 border border-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/30">
+              <AlertTriangle className="size-3 shrink-0" aria-hidden="true" />
+              <span>
+                {needAttention}/{measures.length} cần chú ý
+              </span>
             </span>
           </div>
         )}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { AlertTriangle, FileSignature, X } from "lucide-react";
+import { AlertOctagon, FileSignature, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { MeasureLabel } from "@/components/app/measure-label";
 import type { ReadinessV2MeasureResult } from "@/lib/endpoints";
@@ -39,23 +39,31 @@ export function VetoBanner({
   if (vetoCodes.length === 0) return null;
 
   return (
-    <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 space-y-2.5">
+    <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-3.5 space-y-3">
       <div className="flex items-start gap-2.5">
-        <AlertTriangle
-          className="size-4 text-destructive shrink-0 mt-0.5"
+        <AlertOctagon
+          className="size-5 text-destructive shrink-0 mt-0.5"
           aria-hidden="true"
         />
         <div className="text-sm flex-1 min-w-0">
-          <div className="font-medium text-destructive">
-            Hard-veto đang chặn ({vetoCodes.length}): tier bị ép về 0 dù score
-            có cao
+          <div className="flex items-center gap-2 flex-wrap">
+            <span
+              className="inline-flex items-center justify-center min-w-5 h-5 px-1.5 rounded-md bg-destructive text-destructive-foreground text-[11px] font-semibold tabular-nums"
+              aria-label={`${vetoCodes.length} veto`}
+            >
+              {vetoCodes.length}
+            </span>
+            <span className="font-semibold text-destructive">
+              Hard-veto đang chặn
+            </span>
           </div>
-          <div className="text-xs text-muted-foreground mt-0.5">
-            Cần xử lý từng measure dưới đây để lift veto.
+          <div className="text-xs text-muted-foreground mt-1.5">
+            Tier bị ép về 0 dù score có cao. Cần xử lý từng measure dưới đây để
+            lift veto.
           </div>
         </div>
       </div>
-      <ul className="space-y-1.5 ml-6">
+      <ul className="space-y-2 pl-7">
         {vetoCodes.map((code) => (
           <VetoRow
             key={code}
@@ -90,25 +98,22 @@ function VetoRow({
       : undefined;
 
   return (
-    <li className="flex items-start gap-2 text-xs">
-      <X
-        className="size-3 text-destructive shrink-0 mt-1"
+    <li className="flex items-start gap-3">
+      <XCircle
+        className="size-4 text-destructive shrink-0 mt-0.5"
         aria-hidden="true"
       />
-      <div className="flex-1 min-w-0">
+      <div className="flex-1 min-w-0 space-y-1">
         <MeasureLabel code={code} withCode />
         {reason && (
-          <div className="text-muted-foreground mt-0.5">{reason}</div>
+          <div className="text-xs text-muted-foreground italic pl-2.5 border-l-2 border-destructive/25">
+            {reason}
+          </div>
         )}
       </div>
       {canWrite && cta === "dpia" && (
-        <Button
-          size="xs"
-          variant="outline"
-          onClick={onOpenDpia}
-          className="shrink-0"
-        >
-          <FileSignature className="size-3 mr-1" aria-hidden="true" />
+        <Button size="sm" onClick={onOpenDpia} className="shrink-0">
+          <FileSignature className="size-3.5 mr-1.5" aria-hidden="true" />
           DPIA
         </Button>
       )}

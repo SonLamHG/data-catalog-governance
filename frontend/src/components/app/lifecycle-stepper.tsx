@@ -64,8 +64,16 @@ export function LifecycleStepper({
         const stepInner = (
           <span
             className={cn(
-              "size-9 rounded-full grid place-items-center ring-2 transition-colors shrink-0",
+              "size-9 rounded-full grid place-items-center ring-2 transition-all shrink-0",
               ringCls,
+              // Hover affordance for the clickable "next allowable" step.
+              // Only applies when wrapped in a `group` button (interactive),
+              // and never on current/complete/failed/disabled states.
+              !isCurrent &&
+                !isComplete &&
+                !isFailed &&
+                !isDisabled &&
+                "group-hover:ring-primary group-hover:bg-primary/10 group-hover:text-primary group-hover:scale-110",
             )}
           >
             <Icon className="size-4" />
@@ -86,7 +94,7 @@ export function LifecycleStepper({
                   aria-current={isCurrent ? "step" : undefined}
                   aria-label={s.label}
                   className={cn(
-                    "rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring transition-opacity",
+                    "group rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring transition-opacity",
                     isDisabled && "opacity-40 cursor-not-allowed",
                   )}
                 >

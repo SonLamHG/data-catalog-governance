@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
@@ -108,15 +108,18 @@ export function ReadinessV2Tab({
     staleTime: 5 * 60_000,
   });
 
-  const [profileCode, setProfileCode] = useState<string | null>(null);
+  const [profileOverride, setProfileOverride] = useState<string | null>(null);
   const [showCertify, setShowCertify] = useState(false);
   const [showDpia, setShowDpia] = useState(false);
 
-  useEffect(() => {
-    if (profileCode || !profilesQuery.data) return;
-    const def = profilesQuery.data.find((p) => p.is_default);
-    setProfileCode(def?.code ?? profilesQuery.data[0]?.code ?? null);
-  }, [profilesQuery.data, profileCode]);
+  // Derive selected profile from user override + catalog default. Avoids the
+  // useEffect+setState cascade that flips controlled inputs uncontrolled→controlled.
+  const profileCode =
+    profileOverride ??
+    profilesQuery.data?.find((p) => p.is_default)?.code ??
+    profilesQuery.data?.[0]?.code ??
+    null;
+  const setProfileCode = setProfileOverride;
 
   const assessmentQuery = useQuery({
     queryKey: ["readiness-v2", "latest", datasetId, profileCode],
@@ -205,14 +208,14 @@ export function ReadinessV2Tab({
                 />
                 <div className="space-y-1.5 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <TierBadge tier={a.tier} size="lg" />
+                    <TierBadge tier={a.tier} variant="ring" size="md" />
                     <StateBadge state={a.state} />
                     <AssessmentDeltaPill
                       current={Number(a.score)}
                       previous={previousScore}
                     />
                   </div>
-                  <div className="text-xs text-muted-foreground">
+                  <div className="text-sm font-medium text-foreground">
                     {tierLabel(a.tier)}
                   </div>
                 </div>
@@ -504,7 +507,7 @@ function LifecycleSection({
             <div className="flex items-center gap-2">
               {showRejectBtn && (
                 <Button
-                  variant="outline"
+                  variant="destructive"
                   size="sm"
                   disabled={pending}
                   onClick={() =>
