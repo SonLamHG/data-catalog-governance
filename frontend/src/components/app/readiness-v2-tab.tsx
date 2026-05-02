@@ -228,7 +228,7 @@ export function ReadinessV2Tab({
               </div>
             )}
           </div>
-          <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex flex-col items-stretch gap-2 shrink-0 w-full sm:w-[16rem]">
             {profilesQuery.data && profileCode && (
               <ProfileSelector
                 profiles={profilesQuery.data}
@@ -239,16 +239,16 @@ export function ReadinessV2Tab({
             )}
             {canWrite && (
               <Button
-                size="sm"
+                size="lg"
                 onClick={() => assessMutation.mutate()}
                 disabled={assessMutation.isPending || !profileCode}
               >
                 {assessMutation.isPending ? (
-                  <Loader2 className="size-3.5 mr-1.5 animate-spin" />
+                  <Loader2 className="animate-spin" />
                 ) : a ? (
-                  <RefreshCcw className="size-3.5 mr-1.5" />
+                  <RefreshCcw />
                 ) : (
-                  <Sparkles className="size-3.5 mr-1.5" />
+                  <Sparkles />
                 )}
                 {assessMutation.isPending
                   ? "Đang chấm..."
@@ -524,39 +524,47 @@ function AssessmentMetaPanel({
   const computedBy = fmtBy(a.computed_by);
 
   return (
-    <div className="lg:border-l lg:pl-4 border-border space-y-2.5 text-[11px]">
-      <dl className="space-y-1.5">
-        <MetaRow label="Computed">
-          <span title={a.computed_at ?? undefined}>
+    <div className="lg:border-l lg:pl-4 border-border space-y-3">
+      <div className="space-y-1 text-xs text-muted-foreground leading-relaxed">
+        <p>
+          <span>Chấm </span>
+          <span
+            className="text-foreground/90 font-medium"
+            title={a.computed_at ?? undefined}
+          >
             {relativeTime(a.computed_at, locale)}
           </span>
-        </MetaRow>
-        {computedBy && (
-          <MetaRow label="By">
-            <span className="font-mono">{computedBy}</span>
-          </MetaRow>
-        )}
+          {computedBy && (
+            <>
+              <span className="mx-1 opacity-40">·</span>
+              <span className="font-mono text-foreground/80">{computedBy}</span>
+            </>
+          )}
+        </p>
         {a.certified_at && (
-          <MetaRow label="Certified">
-            <span>{fmtDate(a.certified_at)}</span>
-          </MetaRow>
+          <p>
+            <span>Certified </span>
+            <span className="text-foreground/90">{fmtDate(a.certified_at)}</span>
+          </p>
         )}
         {a.expires_at && (
-          <MetaRow label="Expires">
-            <span>{fmtDate(a.expires_at)}</span>
-          </MetaRow>
+          <p>
+            <span>Hết hạn </span>
+            <span className="text-foreground/90">{fmtDate(a.expires_at)}</span>
+          </p>
         )}
-      </dl>
+      </div>
       {(showRejectBtn || showDownload) && (
-        <div className="flex flex-wrap gap-2">
+        <div className="pt-2 border-t border-border flex flex-wrap gap-2">
           {showRejectBtn && (
             <Button
               variant="destructive"
               size="sm"
               disabled={pending}
               onClick={onReject}
+              className="flex-1"
             >
-              <X className="size-3.5 mr-1.5" /> Reject
+              Reject
             </Button>
           )}
           {showDownload && (
@@ -564,23 +572,6 @@ function AssessmentMetaPanel({
           )}
         </div>
       )}
-    </div>
-  );
-}
-
-function MetaRow({
-  label,
-  children,
-}: {
-  label: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="flex items-baseline gap-1.5">
-      <dt className="text-muted-foreground uppercase tracking-wider text-[9px] font-semibold w-16 shrink-0">
-        {label}
-      </dt>
-      <dd className="text-foreground/90 truncate min-w-0">{children}</dd>
     </div>
   );
 }

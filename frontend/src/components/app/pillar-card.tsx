@@ -127,7 +127,7 @@ function MeasureRow({ measure }: { measure: ReadinessV2MeasureResult }) {
           )}
           aria-hidden="true"
         />
-        <div className="flex-1 min-w-0">
+        <div className="flex-1 min-w-0 overflow-hidden">
           <MeasureLabel code={measure.measure_code} />
         </div>
         <span className="text-[11px] text-muted-foreground tabular-nums w-10 text-right shrink-0">
