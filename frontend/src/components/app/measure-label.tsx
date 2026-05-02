@@ -56,8 +56,8 @@ export function MeasureLabel({
 
   return (
     <span
-      className={cn("inline-flex items-baseline gap-1.5 min-w-0", className)}
-      title={code}
+      className={cn("flex items-baseline gap-1.5 min-w-0 overflow-hidden", className)}
+      title={name}
     >
       <span className="text-sm truncate">{name}</span>
       {withCode && (

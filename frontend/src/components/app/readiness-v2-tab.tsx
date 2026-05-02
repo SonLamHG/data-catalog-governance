@@ -21,6 +21,8 @@ import {
   type ReadinessV2Pillar,
 } from "@/lib/endpoints";
 import { useAuth } from "@/lib/auth";
+import { relativeTime } from "@/lib/format";
+import { useI18n } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -226,7 +228,7 @@ export function ReadinessV2Tab({
               </div>
             )}
           </div>
-          <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex flex-col items-stretch gap-2 shrink-0 w-full sm:w-[16rem]">
             {profilesQuery.data && profileCode && (
               <ProfileSelector
                 profiles={profilesQuery.data}
@@ -237,22 +239,22 @@ export function ReadinessV2Tab({
             )}
             {canWrite && (
               <Button
-                size="sm"
+                size="lg"
                 onClick={() => assessMutation.mutate()}
                 disabled={assessMutation.isPending || !profileCode}
               >
                 {assessMutation.isPending ? (
-                  <Loader2 className="size-3.5 mr-1.5 animate-spin" />
+                  <Loader2 className="animate-spin" />
                 ) : a ? (
-                  <RefreshCcw className="size-3.5 mr-1.5" />
+                  <RefreshCcw />
                 ) : (
-                  <Sparkles className="size-3.5 mr-1.5" />
+                  <Sparkles />
                 )}
                 {assessMutation.isPending
                   ? "Đang chấm..."
                   : a
                     ? "Chấm lại"
-                    : "Chấm AI ngay"}
+                    : "Chấm tự động"}
               </Button>
             )}
           </div>
@@ -299,7 +301,7 @@ export function ReadinessV2Tab({
                 title="Chưa có v2 assessment"
                 description={
                   canWrite
-                    ? "Bấm 'Chấm AI ngay' để chạy assessment đầu tiên cho profile này."
+                    ? "Bấm 'Chấm tự động' để chạy assessment đầu tiên cho profile này (rule-based, deterministic)."
                     : "Yêu cầu data steward chấm cho dataset này."
                 }
                 action={
@@ -311,7 +313,7 @@ export function ReadinessV2Tab({
                       {assessMutation.isPending && (
                         <Loader2 className="size-4 mr-2 animate-spin" />
                       )}
-                      Chấm AI ngay
+                      Chấm tự động
                     </Button>
                   ) : undefined
                 }
@@ -465,36 +467,9 @@ function LifecycleSection({
   return (
     <Card>
       <CardContent className="space-y-3">
-        <div className="flex items-center justify-between gap-3 flex-wrap">
-          <span className="text-[11px] text-muted-foreground uppercase tracking-wider">
-            Lifecycle
-          </span>
-          {(showRejectBtn || showDownload) && (
-            <div className="flex items-center gap-2">
-              {showRejectBtn && (
-                <Button
-                  variant="destructive"
-                  size="sm"
-                  disabled={pending}
-                  onClick={() =>
-                    onTransition(
-                      "rejected",
-                      `Manual reject from ${state} state`,
-                    )
-                  }
-                >
-                  <X className="size-3.5 mr-1.5" /> Reject
-                </Button>
-              )}
-              {showDownload && (
-                <DownloadCertButton
-                  assessmentId={assessment.id}
-                  filename={slug}
-                />
-              )}
-            </div>
-          )}
-        </div>
+        <span className="text-[11px] text-muted-foreground uppercase tracking-wider font-medium">
+          Lifecycle
+        </span>
         <div className="grid grid-cols-1 lg:grid-cols-[1fr_220px] gap-4 lg:gap-6 items-start">
           <LifecycleStepper
             steps={LIFECYCLE_STEPS}
@@ -503,7 +478,16 @@ function LifecycleSection({
             disabledIndices={disabledIndices}
             pending={pending}
           />
-          <AssessmentMetaPanel assessment={assessment} />
+          <AssessmentMetaPanel
+            assessment={assessment}
+            showRejectBtn={showRejectBtn}
+            showDownload={showDownload}
+            slug={slug}
+            pending={pending}
+            onReject={() =>
+              onTransition("rejected", `Manual reject from ${state} state`)
+            }
+          />
         </div>
       </CardContent>
     </Card>
@@ -512,53 +496,82 @@ function LifecycleSection({
 
 function AssessmentMetaPanel({
   assessment: a,
+  showRejectBtn,
+  showDownload,
+  slug,
+  pending,
+  onReject,
 }: {
   assessment: ReadinessV2Assessment;
+  showRejectBtn: boolean;
+  showDownload: boolean;
+  slug: string;
+  pending: boolean;
+  onReject: () => void;
 }) {
-  const fmtDateTime = (iso: string | null) =>
-    iso ? new Date(iso).toLocaleString("vi-VN") : "—";
+  const locale = useI18n((s) => s.locale);
+
   const fmtDate = (iso: string | null) =>
     iso ? new Date(iso).toLocaleDateString("vi-VN") : "—";
 
-  return (
-    <dl className="lg:border-l lg:pl-4 border-border space-y-1.5 text-[11px]">
-      <MetaRow label="Computed">
-        <span className="font-mono" title={a.computed_at ?? ""}>
-          {fmtDateTime(a.computed_at)}
-        </span>
-      </MetaRow>
-      {a.computed_by && (
-        <MetaRow label="By">
-          <span className="font-mono">{a.computed_by}</span>
-        </MetaRow>
-      )}
-      {a.certified_at && (
-        <MetaRow label="Certified">
-          <span className="font-mono">{fmtDate(a.certified_at)}</span>
-        </MetaRow>
-      )}
-      {a.expires_at && (
-        <MetaRow label="Expires">
-          <span className="font-mono">{fmtDate(a.expires_at)}</span>
-        </MetaRow>
-      )}
-    </dl>
-  );
-}
+  const fmtBy = (by: string | null | undefined) => {
+    if (!by) return null;
+    if (by.startsWith("user:")) return `User #${by.slice(5)}`;
+    if (by === "system") return "System";
+    return by;
+  };
 
-function MetaRow({
-  label,
-  children,
-}: {
-  label: string;
-  children: React.ReactNode;
-}) {
+  const computedBy = fmtBy(a.computed_by);
+
   return (
-    <div className="flex items-baseline gap-1.5">
-      <dt className="text-muted-foreground uppercase tracking-wider text-[9px] font-semibold w-16 shrink-0">
-        {label}
-      </dt>
-      <dd className="text-foreground/90 truncate min-w-0">{children}</dd>
+    <div className="lg:border-l lg:pl-4 border-border space-y-3">
+      <div className="space-y-1 text-xs text-muted-foreground leading-relaxed">
+        <p>
+          <span>Chấm </span>
+          <span
+            className="text-foreground/90 font-medium"
+            title={a.computed_at ?? undefined}
+          >
+            {relativeTime(a.computed_at, locale)}
+          </span>
+          {computedBy && (
+            <>
+              <span className="mx-1 opacity-40">·</span>
+              <span className="font-mono text-foreground/80">{computedBy}</span>
+            </>
+          )}
+        </p>
+        {a.certified_at && (
+          <p>
+            <span>Certified </span>
+            <span className="text-foreground/90">{fmtDate(a.certified_at)}</span>
+          </p>
+        )}
+        {a.expires_at && (
+          <p>
+            <span>Hết hạn </span>
+            <span className="text-foreground/90">{fmtDate(a.expires_at)}</span>
+          </p>
+        )}
+      </div>
+      {(showRejectBtn || showDownload) && (
+        <div className="pt-2 border-t border-border flex flex-wrap gap-2">
+          {showRejectBtn && (
+            <Button
+              variant="destructive"
+              size="sm"
+              disabled={pending}
+              onClick={onReject}
+              className="flex-1"
+            >
+              Reject
+            </Button>
+          )}
+          {showDownload && (
+            <DownloadCertButton assessmentId={a.id} filename={slug} />
+          )}
+        </div>
+      )}
     </div>
   );
 }
