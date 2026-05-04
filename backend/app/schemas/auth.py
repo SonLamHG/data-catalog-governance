@@ -6,6 +6,10 @@ class LoginRequest(BaseModel):
     password: str
 
 
+class GoogleLoginRequest(BaseModel):
+    credential: str
+
+
 class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
@@ -18,5 +22,6 @@ class UserInfo(BaseModel):
     full_name: str
     roles: list[str]
     is_active: bool
+    avatar_url: str | None = None
 
     model_config = {"from_attributes": True}

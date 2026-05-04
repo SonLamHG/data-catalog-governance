@@ -55,12 +55,41 @@ export type DatasetListParams = {
   owner_id?: number | null;
 };
 
+export type AdminUserItem = {
+  id: number;
+  email: string;
+  full_name: string;
+  role: string;
+  is_active: boolean;
+  avatar_url?: string;
+  last_login?: string;
+  auth_providers: string[];
+  created_at: string;
+};
+
+export type AdminUserListResponse = {
+  items: AdminUserItem[];
+  total: number;
+  page: number;
+  page_size: number;
+  total_pages: number;
+};
+
+export const ROLE_OPTIONS = ["admin", "data_steward", "dqo", "auditor", "viewer"] as const;
+export type RoleOption = (typeof ROLE_OPTIONS)[number];
+
 export const endpoints = {
   auth: {
     login: (email: string, password: string) =>
       api<LoginResponse>("/auth/login", {
         method: "POST",
         body: { email, password },
+        skipAuth: true,
+      }),
+    googleLogin: (credential: string) =>
+      api<LoginResponse>("/auth/google", {
+        method: "POST",
+        body: { credential },
         skipAuth: true,
       }),
     me: () => api<AuthMe>("/auth/me"),
@@ -272,6 +301,21 @@ export const endpoints = {
       api<ReadinessV2DriftHistory>(`/readiness/datasets/${datasetId}/drift`, {
         query: { limit },
       }),
+  },
+
+  admin: {
+    listUsers: (params: {
+      q?: string;
+      role?: string;
+      is_active?: boolean;
+      page?: number;
+      page_size?: number;
+    } = {}) =>
+      api<AdminUserListResponse>("/admin/users", {
+        query: params as Record<string, string | number | boolean | undefined>,
+      }),
+    updateUser: (id: number, body: { role?: string; is_active?: boolean }) =>
+      api<AdminUserItem>(`/admin/users/${id}`, { method: "PATCH", body }),
   },
 
   // Phase 5 — Audit log
