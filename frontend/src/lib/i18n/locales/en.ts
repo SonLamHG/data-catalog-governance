@@ -249,9 +249,7 @@ export const en: Record<TranslationKey, string> = {
 
   // Lineage components
   "lineage.empty.title": "No lineage for this dataset",
-  "lineage.empty.desc": "Import from CSV or register lineage via API to display the graph.",
-  "lineage.impact.empty.title": "No upstream/downstream lineage",
-  "lineage.impact.empty.desc": "Increase depth or add lineage via API.",
+  "lineage.empty.desc": "Increase depth, import from CSV, or register lineage via API to display the graph.",
   "lineage.loading": "Loading...",
   "lineage.list.incoming": "Inputs ({count})",
   "lineage.list.outgoing": "Outputs ({count})",

@@ -247,9 +247,7 @@ export const vi = {
 
   // Lineage components
   "lineage.empty.title": "Chưa có lineage cho dataset này",
-  "lineage.empty.desc": "Import từ CSV hoặc đăng ký lineage qua API để hiển thị sơ đồ.",
-  "lineage.impact.empty.title": "Không có lineage trên/dưới dòng",
-  "lineage.impact.empty.desc": "Tăng độ sâu hoặc thêm lineage qua API.",
+  "lineage.empty.desc": "Tăng độ sâu, import từ CSV hoặc đăng ký lineage qua API để hiển thị sơ đồ.",
   "lineage.loading": "Đang tải...",
   "lineage.list.incoming": "Đầu vào ({count})",
   "lineage.list.outgoing": "Đầu ra ({count})",
