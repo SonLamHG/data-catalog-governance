@@ -164,30 +164,42 @@ export default function AdminUsersPage() {
 
       {/* Filters */}
       <div className="flex items-center gap-3">
-        <Select value={roleFilter} onValueChange={handleFilterChange(setRoleFilter)}>
-          <SelectTrigger size="sm" className="w-40">
-            <SelectValue placeholder="All roles" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All roles</SelectItem>
-            <SelectItem value="admin">Admin</SelectItem>
-            <SelectItem value="data_steward">Data Steward</SelectItem>
-            <SelectItem value="dqo">DQO</SelectItem>
-            <SelectItem value="auditor">Auditor</SelectItem>
-            <SelectItem value="viewer">Viewer</SelectItem>
-          </SelectContent>
-        </Select>
+        <div>
+          <h3>Role</h3>
+          <Select
+            value={roleFilter}
+            onValueChange={handleFilterChange(setRoleFilter)}
+          >
+            <SelectTrigger size="sm" className="w-40">
+              <SelectValue placeholder="All roles" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All roles</SelectItem>
+              <SelectItem value="admin">Admin</SelectItem>
+              <SelectItem value="data_steward">Data Steward</SelectItem>
+              <SelectItem value="dqo">DQO</SelectItem>
+              <SelectItem value="auditor">Auditor</SelectItem>
+              <SelectItem value="viewer">Viewer</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
 
-        <Select value={statusFilter} onValueChange={handleFilterChange(setStatusFilter)}>
-          <SelectTrigger size="sm" className="w-36">
-            <SelectValue placeholder="All status" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All status</SelectItem>
-            <SelectItem value="active">Active</SelectItem>
-            <SelectItem value="inactive">Inactive</SelectItem>
-          </SelectContent>
-        </Select>
+        <div>
+          <h3>Status</h3>
+          <Select
+            value={statusFilter}
+            onValueChange={handleFilterChange(setStatusFilter)}
+          >
+            <SelectTrigger size="sm" className="w-36">
+              <SelectValue placeholder="All status" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All status</SelectItem>
+              <SelectItem value="active">Active</SelectItem>
+              <SelectItem value="inactive">Inactive</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
 
         {(roleFilter !== "all" || statusFilter !== "all" || search) && (
           <Button
@@ -236,7 +248,10 @@ export default function AdminUsersPage() {
               ))
             ) : items.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={6} className="text-center py-12 text-muted-foreground text-sm">
+                <TableCell
+                  colSpan={6}
+                  className="text-center py-12 text-muted-foreground text-sm"
+                >
                   No users found
                 </TableCell>
               </TableRow>
@@ -248,8 +263,12 @@ export default function AdminUsersPage() {
                     <div className="flex items-center gap-2.5 min-w-0">
                       <UserAvatar user={user} />
                       <div className="min-w-0">
-                        <div className="text-sm font-medium truncate">{user.full_name}</div>
-                        <div className="text-xs text-muted-foreground truncate">{user.email}</div>
+                        <div className="text-sm font-medium truncate">
+                          {user.full_name}
+                        </div>
+                        <div className="text-xs text-muted-foreground truncate">
+                          {user.email}
+                        </div>
                       </div>
                     </div>
                   </TableCell>
@@ -268,7 +287,11 @@ export default function AdminUsersPage() {
                   <TableCell>
                     <div className="flex gap-1 flex-wrap">
                       {user.auth_providers.map((p) => (
-                        <Badge key={p} variant="secondary" className="text-[10px]">
+                        <Badge
+                          key={p}
+                          variant="secondary"
+                          className="text-[10px]"
+                        >
                           {PROVIDER_LABELS[p] ?? p}
                         </Badge>
                       ))}
@@ -280,7 +303,9 @@ export default function AdminUsersPage() {
                     <div className="flex items-center gap-1.5">
                       <span
                         className={`size-2 rounded-full shrink-0 ${
-                          user.is_active ? "bg-green-500" : "bg-muted-foreground/40"
+                          user.is_active
+                            ? "bg-green-500"
+                            : "bg-muted-foreground/40"
                         }`}
                       />
                       <span className="text-xs text-muted-foreground">
@@ -296,7 +321,10 @@ export default function AdminUsersPage() {
 
                   {/* Actions */}
                   <TableCell>
-                    <UserRoleEditDialog user={user} onSaved={handleUserUpdated} />
+                    <UserRoleEditDialog
+                      user={user}
+                      onSaved={handleUserUpdated}
+                    />
                   </TableCell>
                 </TableRow>
               ))

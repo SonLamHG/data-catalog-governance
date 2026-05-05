@@ -115,6 +115,7 @@ export default function LoginPage() {
                 id="email"
                 type="email"
                 autoComplete="email"
+                className="h-10"
                 {...form.register("email")}
               />
               {form.formState.errors.email && (
@@ -129,6 +130,7 @@ export default function LoginPage() {
                 id="password"
                 type="password"
                 autoComplete="current-password"
+                className="h-10"
                 {...form.register("password")}
               />
               {form.formState.errors.password && (
@@ -137,7 +139,12 @@ export default function LoginPage() {
                 </p>
               )}
             </div>
-            <Button type="submit" className="w-full" disabled={submitting}>
+            <Button
+              type="submit"
+              size="lg"
+              className="w-full"
+              disabled={submitting}
+            >
               {submitting && <Loader2 className="size-4 mr-2 animate-spin" />}
               {submitting ? t("login.submitting") : t("login.submit")}
             </Button>
@@ -150,18 +157,19 @@ export default function LoginPage() {
             </div>
 
             {/* Google SSO */}
-            <div className="flex justify-center">
+            <div className="w-full">
               <GoogleLogin
                 onSuccess={onGoogleSuccess}
                 onError={() => toast.error("Google login failed")}
                 theme="outline"
                 shape="rectangular"
-                width="368"
               />
             </div>
 
             <div className="text-xs text-muted-foreground pt-2 border-t border-border space-y-1">
-              <div className="font-medium text-foreground">{t("login.demo.heading")}</div>
+              <div className="font-medium text-foreground">
+                {t("login.demo.heading")}
+              </div>
               <div>
                 <code className="bg-muted px-1.5 py-0.5 rounded font-mono">
                   steward@example.com
