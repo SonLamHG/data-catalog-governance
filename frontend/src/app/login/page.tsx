@@ -61,7 +61,7 @@ export default function LoginPage() {
       toast.success(t("login.toast.success", { name: res.user.full_name }));
       router.replace("/dashboard");
     } catch {
-      toast.error("Google login failed");
+      toast.error(t("login.google.error"));
     } finally {
       setSubmitting(false);
     }
@@ -152,7 +152,7 @@ export default function LoginPage() {
             {/* Divider */}
             <div className="relative flex items-center gap-3">
               <div className="flex-1 border-t border-border" />
-              <span className="text-xs text-muted-foreground">or</span>
+              <span className="text-xs text-muted-foreground">{t("login.separator")}</span>
               <div className="flex-1 border-t border-border" />
             </div>
 
@@ -160,7 +160,7 @@ export default function LoginPage() {
             <div className="w-full">
               <GoogleLogin
                 onSuccess={onGoogleSuccess}
-                onError={() => toast.error("Google login failed")}
+                onError={() => toast.error(t("login.google.error"))}
                 theme="outline"
                 shape="rectangular"
               />

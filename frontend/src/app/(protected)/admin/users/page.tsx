@@ -24,6 +24,8 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { UserRoleEditDialog } from "@/components/app/user-role-edit-dialog";
 import { AdminUserItem, endpoints } from "@/lib/endpoints";
+import { useTranslations } from "@/lib/i18n";
+import type { TranslationKey } from "@/lib/i18n/locales/vi";
 
 const ROLE_COLORS: Record<string, string> = {
   admin: "border-indigo-300 bg-indigo-50 text-indigo-700 dark:border-indigo-700 dark:bg-indigo-950 dark:text-indigo-300",
@@ -33,31 +35,19 @@ const ROLE_COLORS: Record<string, string> = {
   viewer: "border-border bg-muted text-muted-foreground",
 };
 
-const ROLE_LABELS: Record<string, string> = {
-  admin: "Admin",
-  data_steward: "Data Steward",
-  dqo: "DQO",
-  auditor: "Auditor",
-  viewer: "Viewer",
-};
+type TFn = (key: TranslationKey, params?: Record<string, string | number>) => string;
 
-const PROVIDER_LABELS: Record<string, string> = {
-  google: "Google",
-  microsoft: "Microsoft",
-  local: "Local",
-};
-
-function formatLastLogin(iso?: string): string {
-  if (!iso) return "Never";
+function formatLastLogin(iso: string | undefined, t: TFn): string {
+  if (!iso) return t("admin.users.last_login.never");
   const date = new Date(iso);
   const diff = Date.now() - date.getTime();
   const minutes = Math.floor(diff / 60000);
-  if (minutes < 1) return "Just now";
-  if (minutes < 60) return `${minutes}m ago`;
+  if (minutes < 1) return t("admin.users.last_login.just_now");
+  if (minutes < 60) return t("admin.users.last_login.minutes", { count: minutes });
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
+  if (hours < 24) return t("admin.users.last_login.hours", { count: hours });
   const days = Math.floor(hours / 24);
-  if (days < 30) return `${days}d ago`;
+  if (days < 30) return t("admin.users.last_login.days", { count: days });
   return date.toLocaleDateString();
 }
 
@@ -89,6 +79,7 @@ const PAGE_SIZE = 20;
 
 export default function AdminUsersPage() {
   const queryClient = useQueryClient();
+  const t = useTranslations();
 
   const [page, setPage] = useState(1);
   const [roleFilter, setRoleFilter] = useState<string>("all");
@@ -126,7 +117,7 @@ export default function AdminUsersPage() {
     setPage(1);
   }
 
-  function handleUserUpdated(updated: AdminUserItem) {
+  function handleUserUpdated(_updated: AdminUserItem) {
     queryClient.invalidateQueries({ queryKey: ["admin-users"] });
   }
 
@@ -141,23 +132,23 @@ export default function AdminUsersPage() {
       {/* Header */}
       <div className="flex items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl font-semibold">Users</h1>
+          <h1 className="text-xl font-semibold">{t("admin.users.title")}</h1>
           <p className="text-sm text-muted-foreground">
-            Manage user accounts and roles
+            {t("admin.users.subtitle")}
           </p>
         </div>
         <form onSubmit={handleSearch} className="flex items-center gap-2">
           <div className="relative">
             <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground pointer-events-none" />
             <Input
-              placeholder="Search by name or email…"
+              placeholder={t("admin.users.search.placeholder")}
               className="pl-8 h-8 w-60 text-sm"
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
             />
           </div>
           <Button type="submit" size="sm" variant="outline">
-            Search
+            {t("admin.users.search.button")}
           </Button>
         </form>
       </div>
@@ -165,38 +156,38 @@ export default function AdminUsersPage() {
       {/* Filters */}
       <div className="flex items-center gap-3">
         <div>
-          <h3>Role</h3>
+          <h3>{t("admin.users.filter.role")}</h3>
           <Select
             value={roleFilter}
             onValueChange={handleFilterChange(setRoleFilter)}
           >
             <SelectTrigger size="sm" className="w-40">
-              <SelectValue placeholder="All roles" />
+              <SelectValue placeholder={t("admin.users.filter.role.all")} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All roles</SelectItem>
-              <SelectItem value="admin">Admin</SelectItem>
-              <SelectItem value="data_steward">Data Steward</SelectItem>
-              <SelectItem value="dqo">DQO</SelectItem>
-              <SelectItem value="auditor">Auditor</SelectItem>
-              <SelectItem value="viewer">Viewer</SelectItem>
+              <SelectItem value="all">{t("admin.users.filter.role.all")}</SelectItem>
+              <SelectItem value="admin">{t("role.admin")}</SelectItem>
+              <SelectItem value="data_steward">{t("role.data_steward")}</SelectItem>
+              <SelectItem value="dqo">{t("role.dqo")}</SelectItem>
+              <SelectItem value="auditor">{t("role.auditor")}</SelectItem>
+              <SelectItem value="viewer">{t("role.viewer")}</SelectItem>
             </SelectContent>
           </Select>
         </div>
 
         <div>
-          <h3>Status</h3>
+          <h3>{t("admin.users.filter.status")}</h3>
           <Select
             value={statusFilter}
             onValueChange={handleFilterChange(setStatusFilter)}
           >
             <SelectTrigger size="sm" className="w-36">
-              <SelectValue placeholder="All status" />
+              <SelectValue placeholder={t("admin.users.filter.status.all")} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All status</SelectItem>
-              <SelectItem value="active">Active</SelectItem>
-              <SelectItem value="inactive">Inactive</SelectItem>
+              <SelectItem value="all">{t("admin.users.filter.status.all")}</SelectItem>
+              <SelectItem value="active">{t("admin.users.filter.status.active")}</SelectItem>
+              <SelectItem value="inactive">{t("admin.users.filter.status.inactive")}</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -213,12 +204,12 @@ export default function AdminUsersPage() {
               setPage(1);
             }}
           >
-            Clear filters
+            {t("admin.users.filter.clear")}
           </Button>
         )}
 
         <span className="ml-auto text-xs text-muted-foreground">
-          {total} user{total !== 1 ? "s" : ""}
+          {t("admin.users.count", { count: total })}
         </span>
       </div>
 
@@ -227,11 +218,11 @@ export default function AdminUsersPage() {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>User</TableHead>
-              <TableHead>Role</TableHead>
-              <TableHead>Provider</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead>Last Login</TableHead>
+              <TableHead>{t("admin.users.table.user")}</TableHead>
+              <TableHead>{t("admin.users.table.role")}</TableHead>
+              <TableHead>{t("admin.users.table.provider")}</TableHead>
+              <TableHead>{t("admin.users.table.status")}</TableHead>
+              <TableHead>{t("admin.users.table.last_login")}</TableHead>
               <TableHead className="w-16" />
             </TableRow>
           </TableHeader>
@@ -252,7 +243,7 @@ export default function AdminUsersPage() {
                   colSpan={6}
                   className="text-center py-12 text-muted-foreground text-sm"
                 >
-                  No users found
+                  {t("admin.users.empty")}
                 </TableCell>
               </TableRow>
             ) : (
@@ -279,7 +270,7 @@ export default function AdminUsersPage() {
                       variant="outline"
                       className={`text-[10px] font-medium ${ROLE_COLORS[user.role] ?? ""}`}
                     >
-                      {ROLE_LABELS[user.role] ?? user.role}
+                      {t(`role.${user.role}` as TranslationKey)}
                     </Badge>
                   </TableCell>
 
@@ -292,7 +283,7 @@ export default function AdminUsersPage() {
                           variant="secondary"
                           className="text-[10px]"
                         >
-                          {PROVIDER_LABELS[p] ?? p}
+                          {t(`provider.${p}` as TranslationKey)}
                         </Badge>
                       ))}
                     </div>
@@ -309,14 +300,16 @@ export default function AdminUsersPage() {
                         }`}
                       />
                       <span className="text-xs text-muted-foreground">
-                        {user.is_active ? "Active" : "Inactive"}
+                        {user.is_active
+                          ? t("admin.users.status.active")
+                          : t("admin.users.status.inactive")}
                       </span>
                     </div>
                   </TableCell>
 
                   {/* Last Login */}
                   <TableCell className="text-xs text-muted-foreground">
-                    {formatLastLogin(user.last_login)}
+                    {formatLastLogin(user.last_login, t)}
                   </TableCell>
 
                   {/* Actions */}
@@ -337,7 +330,7 @@ export default function AdminUsersPage() {
       {total > 0 && (
         <div className="flex items-center justify-between text-xs text-muted-foreground">
           <span>
-            Showing {start}–{end} of {total}
+            {t("admin.users.pagination.showing", { start, end, total })}
           </span>
           <div className="flex items-center gap-2">
             <Button
@@ -347,10 +340,10 @@ export default function AdminUsersPage() {
               onClick={() => setPage((p) => p - 1)}
             >
               <ChevronLeft className="size-3.5" />
-              Prev
+              {t("admin.users.pagination.prev")}
             </Button>
             <span className="px-2">
-              Page {page} / {totalPages}
+              {t("admin.users.pagination.page", { page, totalPages })}
             </span>
             <Button
               variant="outline"
@@ -358,7 +351,7 @@ export default function AdminUsersPage() {
               disabled={page >= totalPages}
               onClick={() => setPage((p) => p + 1)}
             >
-              Next
+              {t("admin.users.pagination.next")}
               <ChevronRight className="size-3.5" />
             </Button>
           </div>

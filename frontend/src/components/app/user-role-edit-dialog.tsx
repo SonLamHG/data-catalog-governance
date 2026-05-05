@@ -24,14 +24,8 @@ import {
 } from "@/components/ui/select";
 import { AdminUserItem, ROLE_OPTIONS, endpoints } from "@/lib/endpoints";
 import { useAuth } from "@/lib/auth";
-
-const ROLE_LABELS: Record<string, string> = {
-  admin: "Admin",
-  data_steward: "Data Steward",
-  dqo: "DQO",
-  auditor: "Auditor",
-  viewer: "Viewer",
-};
+import { useTranslations } from "@/lib/i18n";
+import type { TranslationKey } from "@/lib/i18n/locales/vi";
 
 type Props = {
   user: AdminUserItem;
@@ -42,6 +36,7 @@ type Props = {
 export function UserRoleEditDialog({ user, onSaved, trigger }: Props) {
   const currentUserId = useAuth((s) => s.user?.id);
   const isSelf = currentUserId === user.id;
+  const t = useTranslations();
 
   const [open, setOpen] = useState(false);
   const [role, setRole] = useState(user.role);
@@ -50,7 +45,6 @@ export function UserRoleEditDialog({ user, onSaved, trigger }: Props) {
 
   function handleOpenChange(next: boolean) {
     if (!next) {
-      // Reset on close
       setRole(user.role);
       setIsActive(user.is_active);
     }
@@ -65,10 +59,10 @@ export function UserRoleEditDialog({ user, onSaved, trigger }: Props) {
         is_active: isActive !== user.is_active ? isActive : undefined,
       });
       onSaved(updated);
-      toast.success(`Updated ${user.full_name}`);
+      toast.success(t("admin.users.edit.toast.success", { name: user.full_name }));
       setOpen(false);
     } catch {
-      toast.error("Failed to update user");
+      toast.error(t("admin.users.edit.toast.error"));
     } finally {
       setSubmitting(false);
     }
@@ -89,15 +83,15 @@ export function UserRoleEditDialog({ user, onSaved, trigger }: Props) {
             <span>{trigger}</span>
           ) : (
             <Button variant="outline" size="sm">
-              Edit
+              {t("admin.users.edit.trigger")}
             </Button>
           )
         }
       />
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
-          <DialogTitle>Edit User</DialogTitle>
-          <DialogDescription>Update role and account status.</DialogDescription>
+          <DialogTitle>{t("admin.users.edit.title")}</DialogTitle>
+          <DialogDescription>{t("admin.users.edit.desc")}</DialogDescription>
         </DialogHeader>
 
         {/* User info */}
@@ -122,10 +116,10 @@ export function UserRoleEditDialog({ user, onSaved, trigger }: Props) {
         <div className="space-y-4 py-1">
           {/* Role */}
           <div className="space-y-1.5">
-            <Label htmlFor="role-select">Role</Label>
+            <Label htmlFor="role-select">{t("admin.users.edit.role")}</Label>
             {isSelf ? (
               <p className="text-xs text-muted-foreground">
-                Cannot change your own role.
+                {t("admin.users.edit.role.self")}
               </p>
             ) : (
               <Select value={role} onValueChange={(v) => { if (v !== null) setRole(v); }}>
@@ -135,7 +129,7 @@ export function UserRoleEditDialog({ user, onSaved, trigger }: Props) {
                 <SelectContent>
                   {ROLE_OPTIONS.map((r) => (
                     <SelectItem key={r} value={r}>
-                      {ROLE_LABELS[r] ?? r}
+                      {t(`role.${r}` as TranslationKey)}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -145,7 +139,7 @@ export function UserRoleEditDialog({ user, onSaved, trigger }: Props) {
 
           {/* Active toggle */}
           <div className="space-y-1.5">
-            <Label>Account Status</Label>
+            <Label>{t("admin.users.edit.status")}</Label>
             <div className="flex items-center gap-3">
               <button
                 type="button"
@@ -162,18 +156,22 @@ export function UserRoleEditDialog({ user, onSaved, trigger }: Props) {
                   }`}
                 />
               </button>
-              <span className="text-sm">{isActive ? "Active" : "Inactive"}</span>
+              <span className="text-sm">
+                {isActive
+                  ? t("admin.users.status.active")
+                  : t("admin.users.status.inactive")}
+              </span>
             </div>
           </div>
         </div>
 
         <DialogFooter>
           <Button variant="outline" onClick={() => setOpen(false)} disabled={submitting}>
-            Cancel
+            {t("admin.users.edit.cancel")}
           </Button>
           <Button onClick={handleSave} disabled={submitting}>
             {submitting && <Loader2 className="size-4 mr-2 animate-spin" />}
-            Save changes
+            {t("admin.users.edit.save")}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -53,18 +53,18 @@ export function Sidebar() {
         },
         {
           href: "/audit",
-          label: "Audit log",
+          label: t("nav.audit"),
           icon: Activity,
           roles: ["admin", "auditor"],
         },
       ],
     },
     {
-      title: "Administration",
+      title: t("nav.section.admin"),
       items: [
         {
           href: "/admin/users",
-          label: "Users",
+          label: t("nav.users"),
           icon: Users,
           roles: ["admin"],
         },
