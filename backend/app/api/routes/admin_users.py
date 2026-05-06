@@ -1,7 +1,7 @@
 import math
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.api.deps import get_db, require_role
 from app.models.user import Role, User, UserIdentity
@@ -59,7 +59,8 @@ def list_users(
 
     total = query.count()
     users = (
-        query.order_by(User.created_at.desc())
+        query.options(selectinload(User.roles), selectinload(User.identities))
+        .order_by(User.created_at.desc())
         .offset((page - 1) * page_size)
         .limit(page_size)
         .all()
@@ -81,7 +82,12 @@ def update_user(
     db: Session = Depends(get_db),
     current_admin: User = Depends(require_role("admin")),
 ):
-    user = db.query(User).filter(User.id == user_id).first()
+    user = (
+        db.query(User)
+        .options(selectinload(User.roles), selectinload(User.identities))
+        .filter(User.id == user_id)
+        .first()
+    )
     if not user:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
 
