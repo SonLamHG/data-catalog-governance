@@ -22,6 +22,7 @@ services:
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       DEBUG: ${DEBUG:-false}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-*}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
     volumes:
       - ./docs:/docs:ro
     depends_on:
@@ -45,6 +46,8 @@ services:
         NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-}
         # AI-Readiness v2 flag — true để bật tab Readiness mới (default false)
         NEXT_PUBLIC_READINESS_V2: ${NEXT_PUBLIC_READINESS_V2:-false}
+        # Google OAuth client ID — phải khớp với client ID trong Google Cloud Console
+        NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
     depends_on:
       backend:
         condition: service_healthy
