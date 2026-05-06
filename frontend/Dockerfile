@@ -27,6 +27,9 @@ ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
 ARG NEXT_PUBLIC_READINESS_V2="false"
 ENV NEXT_PUBLIC_READINESS_V2=$NEXT_PUBLIC_READINESS_V2
 
+ARG NEXT_PUBLIC_GOOGLE_CLIENT_ID=""
+ENV NEXT_PUBLIC_GOOGLE_CLIENT_ID=$NEXT_PUBLIC_GOOGLE_CLIENT_ID
+
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 
@@ -39,7 +42,7 @@ ENV NEXT_TELEMETRY_DISABLED=1
 # vẫn được reuse dù ARG mới đã pass đúng vào image.
 # Workaround: include env values vào cache `id` → mỗi tổ hợp env có cache
 # riêng, đổi env = hit miss = re-compile module bị ảnh hưởng.
-RUN --mount=type=cache,target=/app/.next/cache,id=nextjs-${NEXT_PUBLIC_API_URL}-${NEXT_PUBLIC_READINESS_V2} \
+RUN --mount=type=cache,target=/app/.next/cache,id=nextjs-${NEXT_PUBLIC_API_URL}-${NEXT_PUBLIC_READINESS_V2}-${NEXT_PUBLIC_GOOGLE_CLIENT_ID} \
     npm run build
 
 # ---------- Stage 3: runner ----------
