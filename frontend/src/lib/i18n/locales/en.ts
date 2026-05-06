@@ -86,7 +86,8 @@ export const en: Record<TranslationKey, string> = {
   "catalog.table.readiness": "Readiness",
   "catalog.table.tags": "Tags",
   "catalog.empty.title": "No matching datasets",
-  "catalog.empty.desc.filtered": "Try removing some filters or searching with a different keyword.",
+  "catalog.empty.desc.filtered":
+    "Try removing some filters or searching with a different keyword.",
   "catalog.empty.desc.none": "No datasets in the catalog yet.",
   "catalog.empty.clear": "Clear all filters",
   "catalog.pagination": "Page {page} of {total} · {count} datasets",
@@ -139,7 +140,8 @@ export const en: Record<TranslationKey, string> = {
   "detail.readiness.actions": "Recommended Actions",
   "detail.readiness.assessed_at": "Assessed at:",
   "detail.readiness.review": "Review:",
-  "detail.sensitivity.empty": "This dataset has not been classified for sensitivity.",
+  "detail.sensitivity.empty":
+    "This dataset has not been classified for sensitivity.",
   "detail.sensitivity.classify": "Classify Now",
   "detail.sensitivity.reclassify": "Re-classify",
   "detail.sensitivity.classifying": "Classifying…",
@@ -159,7 +161,8 @@ export const en: Record<TranslationKey, string> = {
   "detail.lineage.incoming": "{count} inputs",
   "detail.lineage.outgoing": "{count} outputs",
   "detail.lineage.depth": "Depth:",
-  "detail.lineage.edges": "{count} edges — Click an edge to view column lineage",
+  "detail.lineage.edges":
+    "{count} edges — Click an edge to view column lineage",
   "detail.lineage.nodes_edges": "{edges} edges · {nodes} nodes",
 
   // Violations
@@ -168,13 +171,15 @@ export const en: Record<TranslationKey, string> = {
   "violations.filter.all": "All",
   "violations.empty.title": "No violations",
   "violations.empty.desc": "All datasets are policy compliant.",
-  "violations.empty.desc.filtered": "No violations at \"{severity}\" severity.",
+  "violations.empty.desc.filtered": 'No violations at "{severity}" severity.',
   "violations.show_all": "Show all severities",
 
   // Import
   "import.title": "Import Dataset",
-  "import.subtitle": "Upload dataset and column metadata as CSV files. Files must be UTF-8, max 10MB each.",
-  "import.no_permission": "You do not have access to the Import page. This feature is for admins and data stewards.",
+  "import.subtitle":
+    "Upload dataset and column metadata as CSV files. Files must be UTF-8, max 10MB each.",
+  "import.no_permission":
+    "You do not have access to the Import page. This feature is for admins and data stewards.",
   "import.upload.title": "Upload CSV",
   "import.datasets_csv": "Datasets CSV",
   "import.columns_csv": "Columns CSV",
@@ -212,7 +217,8 @@ export const en: Record<TranslationKey, string> = {
   // Readiness review dialog
   "readiness_review.trigger": "Review readiness",
   "readiness_review.title": "Review Readiness Assessment",
-  "readiness_review.desc": "Current status: {status}. Review does NOT recalculate the score — it only updates the status.",
+  "readiness_review.desc":
+    "Current status: {status}. Review does NOT recalculate the score — it only updates the status.",
   "readiness_review.decision": "Decision",
   "readiness_review.comment": "Comment (optional)",
   "readiness_review.approve": "Approve",
@@ -227,12 +233,14 @@ export const en: Record<TranslationKey, string> = {
   // Sensitivity review dialog
   "sensitivity_review.trigger": "Review sensitivity",
   "sensitivity_review.title": "Review Sensitivity Classification",
-  "sensitivity_review.desc": "Current label: {label}. Override will trigger a readiness re-assessment.",
+  "sensitivity_review.desc":
+    "Current label: {label}. Override will trigger a readiness re-assessment.",
   "sensitivity_review.decision": "Decision",
   "sensitivity_review.override": "Override label (if you disagree with AI)",
   "sensitivity_review.keep": "Keep current",
   "sensitivity_review.comment": "Comment (optional)",
-  "sensitivity_review.comment.placeholder": "E.g.: Per PDPA, date_of_birth requires higher protection...",
+  "sensitivity_review.comment.placeholder":
+    "E.g.: Per PDPA, date_of_birth requires higher protection...",
   "sensitivity_review.approve": "Approve",
   "sensitivity_review.reject": "Reject",
   "sensitivity_review.cancel": "Cancel",
@@ -240,7 +248,8 @@ export const en: Record<TranslationKey, string> = {
   "sensitivity_review.toast.override": "Overridden to {label}",
   "sensitivity_review.toast.approved": "Classification approved",
   "sensitivity_review.toast.rejected": "Classification rejected",
-  "sensitivity_review.toast.reassess": "Readiness has been automatically re-assessed.",
+  "sensitivity_review.toast.reassess":
+    "Readiness has been automatically re-assessed.",
   "sensitivity_review.toast.error": "Review error",
   "sensitivity_review.toast.error.unknown": "Unknown error",
 
@@ -288,4 +297,69 @@ export const en: Record<TranslationKey, string> = {
   "transformation.aggregation": "Aggregate",
   "transformation.join": "Join",
   "transformation.filter": "Filter",
+
+  // Login — Google SSO
+  "login.google.error": "Google login failed",
+  "login.google.deactivated": "Account deactivated",
+  "login.separator": "or",
+
+  // Navigation — admin section
+  "nav.audit": "Audit log",
+  "nav.section.admin": "Administration",
+  "nav.users": "Users",
+
+  // Role labels
+  "role.admin": "Admin",
+  "role.data_steward": "Data Steward",
+  "role.dqo": "DQO",
+  "role.auditor": "Auditor",
+  "role.viewer": "Viewer",
+
+  // Provider labels
+  "provider.google": "Google",
+  "provider.microsoft": "Microsoft",
+  "provider.local": "Local",
+
+  // Admin — users page
+  "admin.users.title": "Users",
+  "admin.users.subtitle": "Manage user accounts and roles",
+  "admin.users.search.placeholder": "Search by name or email…",
+  "admin.users.search.button": "Search",
+  "admin.users.filter.role": "Role",
+  "admin.users.filter.role.all": "All roles",
+  "admin.users.filter.status": "Status",
+  "admin.users.filter.status.all": "All status",
+  "admin.users.filter.status.active": "Active",
+  "admin.users.filter.status.inactive": "Inactive",
+  "admin.users.filter.clear": "Clear filters",
+  "admin.users.count": "{count} users",
+  "admin.users.table.user": "User",
+  "admin.users.table.role": "Role",
+  "admin.users.table.provider": "Provider",
+  "admin.users.table.status": "Status",
+  "admin.users.table.last_login": "Last Login",
+  "admin.users.empty": "No users found",
+  "admin.users.status.active": "Active",
+  "admin.users.status.inactive": "Inactive",
+  "admin.users.last_login.never": "Never",
+  "admin.users.last_login.just_now": "Just now",
+  "admin.users.last_login.minutes": "{count}m ago",
+  "admin.users.last_login.hours": "{count}h ago",
+  "admin.users.last_login.days": "{count}d ago",
+  "admin.users.pagination.showing": "Showing {start}–{end} of {total}",
+  "admin.users.pagination.prev": "Prev",
+  "admin.users.pagination.page": "Page {page} / {totalPages}",
+  "admin.users.pagination.next": "Next",
+
+  // Admin — edit dialog
+  "admin.users.edit.trigger": "Edit",
+  "admin.users.edit.title": "Edit User",
+  "admin.users.edit.desc": "Update role and account status.",
+  "admin.users.edit.role": "Role",
+  "admin.users.edit.role.self": "Cannot change your own role.",
+  "admin.users.edit.status": "Account Status",
+  "admin.users.edit.cancel": "Cancel",
+  "admin.users.edit.save": "Save changes",
+  "admin.users.edit.toast.success": "Updated {name}",
+  "admin.users.edit.toast.error": "Failed to update user",
 } as const;
