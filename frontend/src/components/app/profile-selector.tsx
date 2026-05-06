@@ -36,19 +36,19 @@ export function ProfileSelector({
         render={
           <Button
             variant="outline"
-            size="sm"
+            size="lg"
             disabled={disabled}
-            className="gap-2 min-w-44 justify-between font-normal"
+            className="gap-2 w-full justify-between font-normal"
           />
         }
       >
-        <div className="flex flex-col items-start min-w-0">
-          <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
-            Profile
-          </span>
-          <span className="text-sm truncate">{label}</span>
-        </div>
-        <ChevronsUpDown className="size-3.5 text-muted-foreground shrink-0" />
+        <span className="text-[11px] uppercase tracking-wider text-muted-foreground shrink-0">
+          Profile
+        </span>
+        <span className="text-sm truncate min-w-0 flex-1 text-left">
+          {label}
+        </span>
+        <ChevronsUpDown className="size-4 text-muted-foreground shrink-0" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-72">
         <DropdownMenuGroup>

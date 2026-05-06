@@ -14,6 +14,37 @@ export function formatDate(iso: string | null | undefined, locale: "vi" | "en" =
   }
 }
 
+export function relativeTime(
+  iso: string | null | undefined,
+  locale: "vi" | "en" = "vi",
+): string {
+  if (!iso) return "—";
+  const ms = Date.now() - new Date(iso).getTime();
+  if (Number.isNaN(ms)) return "—";
+  const sec = Math.floor(Math.abs(ms) / 1000);
+  const min = Math.floor(sec / 60);
+  const hr = Math.floor(min / 60);
+  const day = Math.floor(hr / 24);
+  const future = ms < 0;
+
+  if (locale === "en") {
+    const unit = day > 0
+      ? `${day} day${day !== 1 ? "s" : ""}`
+      : hr > 0
+        ? `${hr} hour${hr !== 1 ? "s" : ""}`
+        : min > 0
+          ? `${min} minute${min !== 1 ? "s" : ""}`
+          : null;
+    if (!unit) return "just now";
+    return future ? `in ${unit}` : `${unit} ago`;
+  }
+
+  const unit =
+    day > 0 ? `${day} ngày` : hr > 0 ? `${hr} giờ` : min > 0 ? `${min} phút` : null;
+  if (!unit) return "vừa xong";
+  return future ? `trong ${unit}` : `${unit} trước`;
+}
+
 export const SENSITIVITY_COLOR: Record<string, string> = {
   public: "bg-emerald-100 text-emerald-700 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30",
   internal: "bg-amber-100 text-amber-700 border-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/30",

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
@@ -31,6 +31,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/app/empty-state";
 import { cn } from "@/lib/utils";
+import { relativeTime } from "@/lib/format";
 
 const PSI_MILD = 0.1;
 const PSI_SEVERE = 0.25;
@@ -39,6 +40,12 @@ const SEVERITY_CLS: Record<string, string> = {
   none: "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300",
   mild: "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300",
   severe: "bg-red-100 text-red-700 dark:bg-red-500/15 dark:text-red-300",
+};
+
+const SEVERITY_LABEL: Record<string, string> = {
+  none: "Ổn định",
+  mild: "Drift nhẹ",
+  severe: "Drift nghiêm trọng",
 };
 
 export function MLScorecardTab({
@@ -92,7 +99,6 @@ export function MLScorecardTab({
         snapshots={snapshots}
         baselineId={drift?.baseline_snapshot_id ?? null}
         canWrite={canWrite}
-        datasetId={datasetId}
       />
     </div>
   );
@@ -162,7 +168,8 @@ function DriftTrendCard({
               sevCls,
             )}
           >
-            Latest: {latest.severity} — PSI {latest.average_psi.toFixed(3)}
+            Mới nhất: {SEVERITY_LABEL[latest.severity] ?? latest.severity} — PSI{" "}
+            {latest.average_psi.toFixed(3)}
           </span>
         </div>
         <div className="w-full" style={{ height: 220 }}>
@@ -196,13 +203,13 @@ function DriftTrendCard({
                 y={PSI_MILD}
                 stroke="#f59e0b"
                 strokeDasharray="3 3"
-                label={{ value: "mild 0.1", fontSize: 10, fill: "#f59e0b", position: "right" }}
+                label={{ value: "nhẹ 0.1", fontSize: 10, fill: "#f59e0b", position: "right" }}
               />
               <ReferenceLine
                 y={PSI_SEVERE}
                 stroke="#ef4444"
                 strokeDasharray="3 3"
-                label={{ value: "severe 0.25", fontSize: 10, fill: "#ef4444", position: "right" }}
+                label={{ value: "nghiêm trọng 0.25", fontSize: 10, fill: "#ef4444", position: "right" }}
               />
               <Line
                 type="monotone"
@@ -227,12 +234,10 @@ function BaselineCard({
   snapshots,
   baselineId,
   canWrite,
-  datasetId,
 }: {
   snapshots: ReadinessV2Snapshot[];
   baselineId: number | null;
   canWrite: boolean;
-  datasetId: number;
 }) {
   const qc = useQueryClient();
   const [promoteId, setPromoteId] = useState<number | null>(null);
@@ -268,9 +273,11 @@ function BaselineCard({
         <ul className="space-y-1.5">
           {snapshots.map((s) => {
             const isBaseline = s.id === baselineId;
+            const captured = new Date(s.captured_at);
             return (
               <li
                 key={s.id}
+                title={`Snapshot #${s.id}`}
                 className={cn(
                   "flex items-center gap-3 px-2.5 py-2 rounded-md border text-xs transition-colors",
                   isBaseline
@@ -278,22 +285,22 @@ function BaselineCard({
                     : "border-border hover:bg-muted/30",
                 )}
               >
-                <span className="font-mono text-muted-foreground w-12 shrink-0">
-                  #{s.id}
-                </span>
-                <span className="text-foreground/80 flex-1 truncate">
-                  {new Date(s.captured_at).toLocaleString("vi-VN")}
-                </span>
-                <span className="text-muted-foreground tabular-nums">
-                  {s.sample_size.toLocaleString()} rows
-                </span>
-                <span className="text-muted-foreground tabular-nums">
-                  {s.column_count} cols
-                </span>
+                <div className="flex-1 min-w-0">
+                  <div className="text-foreground/90 truncate">
+                    {captured.toLocaleString("vi-VN")}
+                  </div>
+                  <div className="text-[11px] text-muted-foreground tabular-nums truncate">
+                    {relativeTime(s.captured_at, "vi")}
+                    {" · "}
+                    {s.sample_size.toLocaleString()} rows
+                    {" · "}
+                    {s.column_count} cols
+                  </div>
+                </div>
                 {isBaseline ? (
                   <Badge
                     variant="outline"
-                    className="text-[10px] border-primary/40 text-primary"
+                    className="text-[10px] border-primary/40 text-primary shrink-0"
                   >
                     BASELINE
                   </Badge>
@@ -302,6 +309,7 @@ function BaselineCard({
                     size="xs"
                     variant="outline"
                     onClick={() => setPromoteId(s.id)}
+                    className="shrink-0"
                   >
                     Promote
                   </Button>
