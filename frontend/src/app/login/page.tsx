@@ -7,6 +7,7 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
+import { GoogleLogin } from "@react-oauth/google";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -50,6 +51,21 @@ export default function LoginPage() {
       password: "password123",
     },
   });
+
+  async function onGoogleSuccess(resp: { credential?: string }) {
+    if (!resp.credential) return;
+    setSubmitting(true);
+    try {
+      const res = await endpoints.auth.googleLogin(resp.credential);
+      setAuth(res.access_token, res.user);
+      toast.success(t("login.toast.success", { name: res.user.full_name }));
+      router.replace("/dashboard");
+    } catch {
+      toast.error(t("login.google.deactivated"));
+    } finally {
+      setSubmitting(false);
+    }
+  }
 
   async function onSubmit(values: FormValues) {
     setSubmitting(true);
@@ -99,6 +115,7 @@ export default function LoginPage() {
                 id="email"
                 type="email"
                 autoComplete="email"
+                className="h-10"
                 {...form.register("email")}
               />
               {form.formState.errors.email && (
@@ -113,6 +130,7 @@ export default function LoginPage() {
                 id="password"
                 type="password"
                 autoComplete="current-password"
+                className="h-10"
                 {...form.register("password")}
               />
               {form.formState.errors.password && (
@@ -121,13 +139,37 @@ export default function LoginPage() {
                 </p>
               )}
             </div>
-            <Button type="submit" className="w-full" disabled={submitting}>
+            <Button
+              type="submit"
+              size="lg"
+              className="w-full"
+              disabled={submitting}
+            >
               {submitting && <Loader2 className="size-4 mr-2 animate-spin" />}
               {submitting ? t("login.submitting") : t("login.submit")}
             </Button>
 
+            {/* Divider */}
+            <div className="relative flex items-center gap-3">
+              <div className="flex-1 border-t border-border" />
+              <span className="text-xs text-muted-foreground">{t("login.separator")}</span>
+              <div className="flex-1 border-t border-border" />
+            </div>
+
+            {/* Google SSO */}
+            <div className="w-full">
+              <GoogleLogin
+                onSuccess={onGoogleSuccess}
+                onError={() => toast.error(t("login.google.error"))}
+                theme="outline"
+                shape="rectangular"
+              />
+            </div>
+
             <div className="text-xs text-muted-foreground pt-2 border-t border-border space-y-1">
-              <div className="font-medium text-foreground">{t("login.demo.heading")}</div>
+              <div className="font-medium text-foreground">
+                {t("login.demo.heading")}
+              </div>
               <div>
                 <code className="bg-muted px-1.5 py-0.5 rounded font-mono">
                   steward@example.com

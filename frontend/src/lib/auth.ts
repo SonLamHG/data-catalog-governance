@@ -10,6 +10,7 @@ export type AuthUser = {
   full_name: string;
   roles: string[];
   is_active: boolean;
+  avatar_url?: string;
 };
 
 type AuthState = {
