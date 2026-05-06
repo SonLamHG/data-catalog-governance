@@ -303,6 +303,7 @@ export const en: Record<TranslationKey, string> = {
 
   // Login — Google SSO
   "login.google.error": "Google login failed",
+  "login.google.deactivated": "Account deactivated",
   "login.separator": "or",
 
   // Navigation — admin section

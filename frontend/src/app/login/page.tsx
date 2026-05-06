@@ -61,7 +61,7 @@ export default function LoginPage() {
       toast.success(t("login.toast.success", { name: res.user.full_name }));
       router.replace("/dashboard");
     } catch {
-      toast.error(t("login.google.error"));
+      toast.error(t("login.google.deactivated"));
     } finally {
       setSubmitting(false);
     }

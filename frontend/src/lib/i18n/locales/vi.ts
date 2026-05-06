@@ -298,6 +298,7 @@ export const vi = {
 
   // Login — Google SSO
   "login.google.error": "Đăng nhập Google thất bại",
+  "login.google.deactivated": "Tài khoản đã bị vô hiệu hóa",
   "login.separator": "hoặc",
 
   // Navigation — admin section
