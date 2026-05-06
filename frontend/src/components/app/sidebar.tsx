@@ -8,6 +8,7 @@ import {
   LayoutDashboard,
   ShieldAlert,
   Upload,
+  Users,
   type LucideIcon,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
@@ -52,9 +53,20 @@ export function Sidebar() {
         },
         {
           href: "/audit",
-          label: "Audit log",
+          label: t("nav.audit"),
           icon: Activity,
           roles: ["admin", "auditor"],
+        },
+      ],
+    },
+    {
+      title: t("nav.section.admin"),
+      items: [
+        {
+          href: "/admin/users",
+          label: t("nav.users"),
+          icon: Users,
+          roles: ["admin"],
         },
       ],
     },

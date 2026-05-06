@@ -84,7 +84,8 @@ export const vi = {
   "catalog.table.readiness": "Readiness",
   "catalog.table.tags": "Tags",
   "catalog.empty.title": "Không có dataset phù hợp",
-  "catalog.empty.desc.filtered": "Thử bỏ bớt vài bộ lọc, hoặc tìm bằng từ khoá khác.",
+  "catalog.empty.desc.filtered":
+    "Thử bỏ bớt vài bộ lọc, hoặc tìm bằng từ khoá khác.",
   "catalog.empty.desc.none": "Chưa có dataset nào trong catalog.",
   "catalog.empty.clear": "Xoá tất cả bộ lọc",
   "catalog.pagination": "Trang {page} / {total} · {count} datasets",
@@ -166,13 +167,15 @@ export const vi = {
   "violations.filter.all": "Tất cả",
   "violations.empty.title": "Không có vi phạm",
   "violations.empty.desc": "Toàn bộ catalog đang tuân thủ chính sách.",
-  "violations.empty.desc.filtered": "Không có vi phạm nào ở mức \"{severity}\".",
+  "violations.empty.desc.filtered": 'Không có vi phạm nào ở mức "{severity}".',
   "violations.show_all": "Xem tất cả mức độ",
 
   // Import
   "import.title": "Import Dataset",
-  "import.subtitle": "Upload metadata datasets và columns dưới dạng CSV. File phải UTF-8, tối đa 10MB mỗi file.",
-  "import.no_permission": "Bạn không có quyền truy cập trang Import. Chức năng này dành cho admin và data steward.",
+  "import.subtitle":
+    "Upload metadata datasets và columns dưới dạng CSV. File phải UTF-8, tối đa 10MB mỗi file.",
+  "import.no_permission":
+    "Bạn không có quyền truy cập trang Import. Chức năng này dành cho admin và data steward.",
   "import.upload.title": "Upload CSV",
   "import.datasets_csv": "Datasets CSV",
   "import.columns_csv": "Columns CSV",
@@ -210,7 +213,8 @@ export const vi = {
   // Readiness review dialog
   "readiness_review.trigger": "Review readiness",
   "readiness_review.title": "Review Readiness Assessment",
-  "readiness_review.desc": "Trạng thái hiện tại: {status}. Review KHÔNG tính lại điểm — chỉ cập nhật trạng thái.",
+  "readiness_review.desc":
+    "Trạng thái hiện tại: {status}. Review KHÔNG tính lại điểm — chỉ cập nhật trạng thái.",
   "readiness_review.decision": "Quyết định",
   "readiness_review.comment": "Ghi chú (tuỳ chọn)",
   "readiness_review.approve": "Duyệt",
@@ -225,12 +229,14 @@ export const vi = {
   // Sensitivity review dialog
   "sensitivity_review.trigger": "Review sensitivity",
   "sensitivity_review.title": "Review Sensitivity Classification",
-  "sensitivity_review.desc": "Label hiện tại: {label}. Override sẽ kéo theo readiness được chấm lại.",
+  "sensitivity_review.desc":
+    "Label hiện tại: {label}. Override sẽ kéo theo readiness được chấm lại.",
   "sensitivity_review.decision": "Quyết định",
   "sensitivity_review.override": "Override label (nếu không đồng ý với AI)",
   "sensitivity_review.keep": "Giữ nguyên",
   "sensitivity_review.comment": "Ghi chú (tuỳ chọn)",
-  "sensitivity_review.comment.placeholder": "VD: Theo PDPA, date_of_birth cần bảo vệ cao hơn...",
+  "sensitivity_review.comment.placeholder":
+    "VD: Theo PDPA, date_of_birth cần bảo vệ cao hơn...",
   "sensitivity_review.approve": "Duyệt",
   "sensitivity_review.reject": "Từ chối",
   "sensitivity_review.cancel": "Huỷ",
@@ -247,7 +253,8 @@ export const vi = {
 
   // Lineage components
   "lineage.empty.title": "Chưa có lineage cho dataset này",
-  "lineage.empty.desc": "Import từ CSV hoặc đăng ký lineage qua API để hiển thị sơ đồ.",
+  "lineage.empty.desc":
+    "Import từ CSV hoặc đăng ký lineage qua API để hiển thị sơ đồ.",
   "lineage.impact.empty.title": "Không có lineage trên/dưới dòng",
   "lineage.impact.empty.desc": "Tăng độ sâu hoặc thêm lineage qua API.",
   "lineage.loading": "Đang tải...",
@@ -288,6 +295,71 @@ export const vi = {
   "transformation.aggregation": "Tổng hợp",
   "transformation.join": "Kết hợp",
   "transformation.filter": "Lọc",
+
+  // Login — Google SSO
+  "login.google.error": "Đăng nhập Google thất bại",
+  "login.google.deactivated": "Tài khoản đã bị vô hiệu hóa",
+  "login.separator": "hoặc",
+
+  // Navigation — admin section
+  "nav.audit": "Audit log",
+  "nav.section.admin": "Quản trị",
+  "nav.users": "Người dùng",
+
+  // Role labels
+  "role.admin": "Admin",
+  "role.data_steward": "Data Steward",
+  "role.dqo": "DQO",
+  "role.auditor": "Auditor",
+  "role.viewer": "Viewer",
+
+  // Provider labels
+  "provider.google": "Google",
+  "provider.microsoft": "Microsoft",
+  "provider.local": "Local",
+
+  // Admin — users page
+  "admin.users.title": "Người dùng",
+  "admin.users.subtitle": "Quản lý tài khoản và phân quyền",
+  "admin.users.search.placeholder": "Tìm theo tên hoặc email…",
+  "admin.users.search.button": "Tìm",
+  "admin.users.filter.role": "Vai trò",
+  "admin.users.filter.role.all": "Tất cả vai trò",
+  "admin.users.filter.status": "Trạng thái",
+  "admin.users.filter.status.all": "Tất cả",
+  "admin.users.filter.status.active": "Đang hoạt động",
+  "admin.users.filter.status.inactive": "Không hoạt động",
+  "admin.users.filter.clear": "Xoá lọc",
+  "admin.users.count": "{count} người dùng",
+  "admin.users.table.user": "Người dùng",
+  "admin.users.table.role": "Vai trò",
+  "admin.users.table.provider": "Đăng nhập qua",
+  "admin.users.table.status": "Trạng thái",
+  "admin.users.table.last_login": "Đăng nhập lần cuối",
+  "admin.users.empty": "Không tìm thấy người dùng",
+  "admin.users.status.active": "Đang hoạt động",
+  "admin.users.status.inactive": "Không hoạt động",
+  "admin.users.last_login.never": "Chưa đăng nhập",
+  "admin.users.last_login.just_now": "Vừa xong",
+  "admin.users.last_login.minutes": "{count} phút trước",
+  "admin.users.last_login.hours": "{count} giờ trước",
+  "admin.users.last_login.days": "{count} ngày trước",
+  "admin.users.pagination.showing": "Hiển thị {start}–{end} / {total}",
+  "admin.users.pagination.prev": "Trước",
+  "admin.users.pagination.page": "Trang {page} / {totalPages}",
+  "admin.users.pagination.next": "Sau",
+
+  // Admin — edit dialog
+  "admin.users.edit.trigger": "Sửa",
+  "admin.users.edit.title": "Sửa người dùng",
+  "admin.users.edit.desc": "Cập nhật vai trò và trạng thái tài khoản.",
+  "admin.users.edit.role": "Vai trò",
+  "admin.users.edit.role.self": "Không thể thay đổi vai trò của chính mình.",
+  "admin.users.edit.status": "Trạng thái tài khoản",
+  "admin.users.edit.cancel": "Huỷ",
+  "admin.users.edit.save": "Lưu thay đổi",
+  "admin.users.edit.toast.success": "Đã cập nhật {name}",
+  "admin.users.edit.toast.error": "Cập nhật người dùng thất bại",
 } as const;
 
 export type TranslationKey = keyof typeof vi;

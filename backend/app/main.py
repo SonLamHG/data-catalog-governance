@@ -2,6 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routes import (
+    admin_users,
     ai,
     audit,
     auth,
@@ -51,6 +52,7 @@ app.include_router(dashboard.router, prefix=prefix)
 app.include_router(violations.router, prefix=prefix)
 app.include_router(lineage.router, prefix=prefix)
 app.include_router(audit.router, prefix=prefix)
+app.include_router(admin_users.router, prefix=prefix)
 
 
 @app.get("/health")

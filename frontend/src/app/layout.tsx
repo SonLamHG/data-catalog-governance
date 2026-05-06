@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { GoogleOAuthProvider } from "@react-oauth/google";
 import { Inter, JetBrains_Mono } from "next/font/google";
 import { Toaster } from "@/components/ui/sonner";
 import { QueryProvider } from "@/components/providers/query-provider";
@@ -39,13 +40,15 @@ export default function RootLayout({
       suppressHydrationWarning
       className={`${fontSans.variable} ${fontMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-app-bg text-foreground font-sans">
-        <ThemeProvider>
-          <LanguageProvider>
-            <QueryProvider>{children}</QueryProvider>
-            <Toaster richColors position="top-right" />
-          </LanguageProvider>
-        </ThemeProvider>
+      <body className="min-h-full flex flex-col bg-app-bg text-foreground">
+        <GoogleOAuthProvider clientId={process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ?? ""}>
+          <ThemeProvider>
+            <LanguageProvider>
+              <QueryProvider>{children}</QueryProvider>
+              <Toaster richColors position="top-right" />
+            </LanguageProvider>
+          </ThemeProvider>
+        </GoogleOAuthProvider>
       </body>
     </html>
   );

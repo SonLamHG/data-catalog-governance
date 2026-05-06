@@ -301,7 +301,7 @@ function MetricCard({
 }) {
   return (
     <Card>
-      <CardContent className="pt-5">
+      <CardContent>
         <div className="flex items-center justify-between">
           <div className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
             {label}
