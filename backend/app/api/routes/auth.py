@@ -82,48 +82,48 @@ def google_login(body: GoogleLoginRequest, db: Session = Depends(get_db)):
     if identity:
         user = identity.user
     else:
-        # 3. Find existing local user by email, or create a new one
+        # 3. Find or create user — race-safe via SAVEPOINT.
+        #    begin_nested() emits SAVEPOINT; on IntegrityError SQLAlchemy rolls
+        #    back only to the savepoint, leaving the outer transaction intact.
         user = db.query(User).filter(User.email == email).first()
         if not user:
-            # Race-safe creation: two concurrent requests with the same email
-            # would both pass the check above; catch the resulting IntegrityError
-            # from the unique constraint and re-fetch the winner's row.
             viewer_role = db.query(Role).filter(Role.name == "viewer").first()
+            new_user = User(
+                email=email,
+                full_name=full_name,
+                avatar_url=avatar_url,
+                password_hash=None,
+            )
+            if viewer_role:
+                new_user.roles.append(viewer_role)
             try:
-                user = User(
-                    email=email,
-                    full_name=full_name,
-                    avatar_url=avatar_url,
-                    password_hash=None,
-                )
-                if viewer_role:
-                    user.roles.append(viewer_role)
-                db.add(user)
-                db.flush()  # assigns user.id; raises IntegrityError on race
+                with db.begin_nested():
+                    db.add(new_user)
             except IntegrityError:
-                db.rollback()
+                # Concurrent request created this user first; re-fetch.
                 user = db.query(User).filter(User.email == email).first()
                 if not user:
                     raise HTTPException(
                         status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                         detail="User creation conflict — please retry",
                     )
+            else:
+                user = new_user
 
-        # 4. Link the Google identity (guard against concurrent link as well)
-        already_linked = (
-            db.query(UserIdentity)
-            .filter_by(provider="google", provider_sub=google_sub)
-            .first()
-        )
-        if not already_linked:
-            try:
-                db.add(UserIdentity(user_id=user.id, provider="google", provider_sub=google_sub))
-                db.flush()
-            except IntegrityError:
-                db.rollback()
-                # Another request linked it concurrently — that's fine
+        # 4. Link the Google identity — also SAVEPOINT-protected.
+        #    No pre-check needed: just attempt the insert and swallow the
+        #    IntegrityError if a concurrent request already created it.
+        try:
+            with db.begin_nested():
+                db.add(UserIdentity(
+                    user_id=user.id,
+                    provider="google",
+                    provider_sub=google_sub,
+                ))
+        except IntegrityError:
+            pass  # Already linked by a concurrent request — that's fine
 
-    # 5. Update profile fields and commit
+    # 5. Update profile fields and commit the entire transaction atomically
     user.last_login = datetime.now(timezone.utc)
     if avatar_url:
         user.avatar_url = avatar_url
