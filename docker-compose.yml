@@ -43,5 +43,25 @@ services:
       redis:
         condition: service_healthy
 
+  # Phase 5 — scheduled crawler. Single beat process (more = duplicate firings).
+  # The schedule itself is defined in app.workers.celery_app (beat_schedule).
+  # Volume persists last-run state so a restart doesn't replay missed runs.
+  beat:
+    build: ./backend
+    profiles: ["async"]
+    command: celery -A app.workers.celery_app beat --loglevel=info --schedule /var/celery/celerybeat-schedule
+    environment:
+      DATABASE_URL: postgresql+psycopg://postgres:postgres@db:5432/ai20k
+      REDIS_URL: redis://redis:6379/0
+      CELERY_TASK_ALWAYS_EAGER: "False"
+    volumes:
+      - celery_beat_state:/var/celery
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
 volumes:
   postgres_data:
+  celery_beat_state:

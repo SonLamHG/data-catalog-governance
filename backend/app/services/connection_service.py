@@ -584,12 +584,16 @@ def _build_diff(
 
 
 def resync_schema(
-    db: Session, *, connection_id: int, actor_id: int
+    db: Session, *, connection_id: int, actor_id: int | None
 ) -> ResyncSchemaResponse | None:
     """Re-discover columns from live source, upsert + audit-log the diff.
 
     Removed columns are NOT deleted (FK cascade safety + steward-curated
     metadata preservation) — only reported in the diff payload.
+
+    `actor_id=None` skips the audit-log write — used by the scheduled crawler,
+    where the AIJobRun row already captures who/when/result. Audit log is
+    reserved for human-initiated changes.
     """
     conn = connection_repo.get_connection(db, connection_id)
     if conn is None:
@@ -625,18 +629,19 @@ def resync_schema(
     conn.last_health_status = HEALTH_OK
     conn.last_health_error = None
 
-    audit_service.log(
-        db,
-        actor_id=actor_id,
-        action="resync_connection_schema",
-        entity_type="dataset_source_connection",
-        entity_id=conn.id,
-        payload={
-            "dataset_id": conn.dataset_id,
-            "counts": counts,
-            "diff": [d.model_dump() for d in diff],
-        },
-    )
+    if actor_id is not None:
+        audit_service.log(
+            db,
+            actor_id=actor_id,
+            action="resync_connection_schema",
+            entity_type="dataset_source_connection",
+            entity_id=conn.id,
+            payload={
+                "dataset_id": conn.dataset_id,
+                "counts": counts,
+                "diff": [d.model_dump() for d in diff],
+            },
+        )
     db.commit()
 
     return ResyncSchemaResponse(

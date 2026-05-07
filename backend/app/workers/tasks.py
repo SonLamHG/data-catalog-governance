@@ -129,3 +129,162 @@ def enqueue_assess(
     # In eager mode the task already finished — refresh to get latest status.
     db.refresh(job)
     return job
+
+
+# ---- Phase 5 — scheduled crawler ----------------------------------------
+
+
+@celery_app.task(name="ai20k.crawl_connection")
+def crawl_connection_task(*, connection_id: int) -> dict:
+    """Re-discover schema for one connection. Records an `ai_job_runs` entry
+    (job_type='connection_crawl') so audit + history queries work uniformly.
+
+    Failure modes:
+      - Connection deleted before pickup → returns {status: 'missing'}
+      - Connector unreachable → job marked failed, last_health_status updated
+        as side-effect of the inner resync_schema()
+      - Schema drift detected → job completes; counts in result_json
+    """
+    from app.models.dataset_source import DatasetSourceConnection
+    from app.services import connection_service
+    from app.services.readiness.connectors import ConnectorError
+
+    db = SessionLocal()
+    try:
+        conn = db.get(DatasetSourceConnection, connection_id)
+        if conn is None:
+            return {"status": "missing", "connection_id": connection_id}
+        dataset_id = conn.dataset_id
+
+        job = AIJobRun(
+            dataset_id=dataset_id,
+            job_type="connection_crawl",
+            status="running",
+        )
+        db.add(job)
+        db.commit()
+        db.refresh(job)
+
+        try:
+            # actor_id=None tells resync_schema to skip the audit log; the
+            # AIJobRun row we just wrote is the canonical record for crawler
+            # runs (audit log is reserved for human-initiated changes).
+            result = connection_service.resync_schema(
+                db, connection_id=connection_id, actor_id=None
+            )
+        except ConnectorError as exc:
+            log.warning(
+                "crawl_connection_task: connection %d unreachable: %s",
+                connection_id, exc,
+            )
+            job.status = "failed"
+            job.completed_at = datetime.now(timezone.utc)
+            job.result_json = {"error": str(exc), "error_type": type(exc).__name__}
+            db.commit()
+            return {
+                "status": "failed",
+                "connection_id": connection_id,
+                "error": str(exc),
+            }
+        except Exception as exc:  # noqa: BLE001
+            log.exception("crawl_connection_task: connection %d crashed", connection_id)
+            db.rollback()
+            job = db.get(AIJobRun, job.id)
+            if job is not None:
+                job.status = "failed"
+                job.completed_at = datetime.now(timezone.utc)
+                job.result_json = {
+                    "error": str(exc),
+                    "error_type": type(exc).__name__,
+                }
+                db.commit()
+            raise
+
+        # Success → store drift counts so the scheduler can summarise overnight runs.
+        if result is None:
+            # Connection vanished mid-task; resync returns None.
+            job.status = "failed"
+            job.completed_at = datetime.now(timezone.utc)
+            job.result_json = {"error": "connection_disappeared"}
+            db.commit()
+            return {"status": "failed", "connection_id": connection_id}
+
+        job.status = "completed"
+        job.completed_at = datetime.now(timezone.utc)
+        job.result_json = {
+            "columns_added": result.columns_added,
+            "columns_removed": result.columns_removed,
+            "columns_type_changed": result.columns_type_changed,
+            "columns_nullable_changed": result.columns_nullable_changed,
+            "drift_detected": (
+                result.columns_added
+                + result.columns_removed
+                + result.columns_type_changed
+                + result.columns_nullable_changed
+            )
+            > 0,
+        }
+        db.commit()
+
+        return {
+            "status": "completed",
+            "connection_id": connection_id,
+            "drift_detected": job.result_json["drift_detected"],
+            "columns_added": result.columns_added,
+            "columns_removed": result.columns_removed,
+            "columns_type_changed": result.columns_type_changed,
+            "columns_nullable_changed": result.columns_nullable_changed,
+        }
+    finally:
+        db.close()
+
+
+@celery_app.task(name="ai20k.crawl_all_active")
+def crawl_all_active_task() -> dict:
+    """Beat-scheduled fan-out: dispatch crawl_connection_task for every active
+    connection. Returns a summary so beat logs are useful.
+
+    Inactive connections (`active=False`) are skipped — operators disable
+    those when a source is being decommissioned.
+    """
+    from app.models.dataset_source import DatasetSourceConnection
+
+    db = SessionLocal()
+    try:
+        ids = [
+            row.id
+            for row in db.query(DatasetSourceConnection)
+            .filter(DatasetSourceConnection.active.is_(True))
+            .all()
+        ]
+        for cid in ids:
+            crawl_connection_task.delay(connection_id=cid)
+        return {"dispatched": len(ids), "connection_ids": ids}
+    finally:
+        db.close()
+
+
+@celery_app.task(name="ai20k.health_check_all")
+def health_check_all_task() -> dict:
+    """Beat-scheduled fan-out: probe every active connection. Cheap because
+    the underlying connector.count() is one SQL.
+    """
+    from app.models.dataset_source import DatasetSourceConnection
+    from app.services import connection_service
+
+    db = SessionLocal()
+    try:
+        ids = [
+            row.id
+            for row in db.query(DatasetSourceConnection)
+            .filter(DatasetSourceConnection.active.is_(True))
+            .all()
+        ]
+        results: dict[str, int] = {"ok": 0, "failed": 0, "unauthorized": 0, "timeout": 0}
+        for cid in ids:
+            r = connection_service.health_check(db, connection_id=cid)
+            if r is not None:
+                results[r.status] = results.get(r.status, 0) + 1
+        return {"checked": len(ids), "by_status": results}
+    finally:
+        db.close()

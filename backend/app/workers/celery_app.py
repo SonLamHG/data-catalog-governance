@@ -13,6 +13,7 @@ Switching to async in prod is two env-vars:
 from __future__ import annotations
 
 from celery import Celery
+from celery.schedules import crontab
 
 from app.core.config import settings
 
@@ -48,4 +49,26 @@ celery_app.conf.update(
     # worker crashes mid-run.
     task_acks_late=True,
     worker_prefetch_multiplier=1,
+    # Phase 5 — beat schedule for the scheduled crawler.
+    # Only fires when a Celery beat process is actually running (separate
+    # container in the async docker-compose profile). The schedule is defined
+    # here (rather than a separate beat.py) so the worker process knows about
+    # the tasks even if beat isn't running.
+    beat_schedule={
+        "health-check-active-connections": {
+            "task": "ai20k.health_check_all",
+            # Hourly. Cheap (one count() per connection) — surfaces auth/network
+            # issues fast.
+            "schedule": crontab(minute="0"),
+        },
+        "crawl-active-connections": {
+            "task": "ai20k.crawl_all_active",
+            # Nightly at 02:00 UTC. Heavier (full schema discovery + diff)
+            # so we run during low-traffic window.
+            "schedule": crontab(hour="2", minute="0"),
+        },
+    },
+    # Beat keeps last-run state here. Mounted as a volume in docker-compose so
+    # restart doesn't re-fire the schedule prematurely.
+    beat_schedule_filename="/var/celery/celerybeat-schedule",
 )
