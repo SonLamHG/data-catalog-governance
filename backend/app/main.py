@@ -16,6 +16,7 @@ from app.api.routes import (
     readiness_v2_compliance,
     readiness_v2_governance,
     readiness_v2_ml,
+    scan_jobs,
     search,
     violations,
 )
@@ -56,6 +57,7 @@ app.include_router(violations.router, prefix=prefix)
 app.include_router(lineage.router, prefix=prefix)
 app.include_router(audit.router, prefix=prefix)
 app.include_router(admin_users.router, prefix=prefix)
+app.include_router(scan_jobs.router, prefix=prefix)
 
 
 @app.get("/health")

@@ -21,6 +21,13 @@ class Settings(BaseSettings):
     DEBUG: bool = True
     ALLOWED_ORIGINS: str = "*"
 
+    # Async background jobs (Phase 3)
+    # Default: in-process eager mode — calling task.delay() runs synchronously,
+    # no broker needed. Production sets REDIS_URL + CELERY_TASK_ALWAYS_EAGER=False
+    # to dispatch to a real Celery worker.
+    REDIS_URL: str = ""
+    CELERY_TASK_ALWAYS_EAGER: bool = True
+
     model_config = {"env_file": ["../.env", ".env"], "env_file_encoding": "utf-8", "extra": "ignore"}
 
 

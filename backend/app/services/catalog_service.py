@@ -10,7 +10,8 @@ from sqlalchemy.orm import Session
 from app.models.dataset import Dataset, DatasetColumn, DatasetTag
 from app.models.operations import ImportJob
 from app.models.owner import Owner
-from app.services import lineage_service, policy_service, readiness_service
+from app.services import lineage_service, policy_service
+from app.workers.tasks import enqueue_assess
 
 log = logging.getLogger(__name__)
 
@@ -149,7 +150,12 @@ def import_from_csv(
         except Exception as e:
             errors.append({"row": i, "message": str(e)})
 
-    # Auto-assess readiness + detect policy violations for each imported dataset
+    # Auto-assess readiness + detect policy violations for each imported dataset.
+    # Phase 3: readiness assess goes through the Celery task queue. In dev/test
+    # eager-mode, the task runs sync so the import job still completes with
+    # readiness scored — but in prod-async mode the import returns fast and
+    # workers process scan jobs in parallel.
+    # Policy violations stay sync (no profiling needed, runs in <100ms).
     db.flush()
     for row in datasets_reader:
         name = row.get("dataset_name", "").strip()
@@ -159,9 +165,14 @@ def import_from_csv(
         if not dataset:
             continue
         try:
-            readiness_service.assess_readiness(db, dataset.id)
+            enqueue_assess(
+                db,
+                dataset_id=dataset.id,
+                profile_code=None,
+                computed_by=f"import_job:{job.id}",
+            )
         except Exception as e:
-            log.warning(f"Auto-readiness failed for {name}: {e}")
+            log.warning(f"Auto-readiness enqueue failed for {name}: {e}")
         try:
             policy_service.detect_violations(db, dataset.id)
         except Exception as e:

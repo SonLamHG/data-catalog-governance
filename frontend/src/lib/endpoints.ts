@@ -262,6 +262,15 @@ export const endpoints = {
           body: { profile_code: profileCode ?? null, force_recompute: false },
         },
       ),
+    // Phase 3 — async assess. Returns 202 + job_id; FE polls scanJob until terminal.
+    assessAsync: (datasetId: number, profileCode?: string) =>
+      api<ScanJobAccepted>(
+        `/readiness/datasets/${datasetId}/assess/async`,
+        {
+          method: "POST",
+          body: { profile_code: profileCode ?? null, force_recompute: false },
+        },
+      ),
     history: (datasetId: number, profile?: string, limit = 20) =>
       api<ReadinessV2Assessment[]>(`/readiness/datasets/${datasetId}/history`, {
         query: { profile: profile ?? null, limit },
@@ -348,6 +357,11 @@ export const endpoints = {
       }),
     updateUser: (id: number, body: { role?: string; is_active?: boolean }) =>
       api<AdminUserItem>(`/admin/users/${id}`, { method: "PATCH", body }),
+  },
+
+  // Phase 3 (Connector roadmap) — background job status polling
+  scanJobs: {
+    get: (jobId: number) => api<ScanJobStatus>(`/scan-jobs/${jobId}`),
   },
 
   // Phase 5 — Audit log
@@ -664,6 +678,29 @@ export type ResyncSchemaResponse = {
   columns_nullable_changed: number;
   diff: SchemaDiffEntry[];
   resynced_at: string;
+};
+
+// ---- Phase 3 — async assess + scan-job poll types -----------------------
+
+export type ScanJobAccepted = {
+  job_id: number;
+  dataset_id: number;
+  status: "pending" | "running" | "completed" | "failed";
+  status_url: string;
+};
+
+export type ScanJobStatus = {
+  job_id: number;
+  dataset_id: number;
+  job_type: string;
+  status: "pending" | "running" | "completed" | "failed";
+  started_at: string;
+  completed_at: string | null;
+  assessment_id: number | null;
+  tier: number | null;
+  score: number | null;
+  error: string | null;
+  error_type: string | null;
 };
 
 // ---- v2 types (hand-written; openapi-typescript regen will replace) ------
