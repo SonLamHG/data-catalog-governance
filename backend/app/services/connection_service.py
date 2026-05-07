@@ -25,6 +25,7 @@ from sqlalchemy.orm import Session
 from app.core import secrets as secret_store
 from app.models.dataset import Dataset, DatasetColumn, DatasetTag
 from app.models.dataset_source import DatasetSourceConnection
+from app.models.operations import AIJobRun
 from app.models.owner import Owner
 from app.repositories import connection_repo
 from app.schemas.connection import (
@@ -32,6 +33,7 @@ from app.schemas.connection import (
     ConnectionRead,
     ConnectionTestResponse,
     DiscoveredColumnPreview,
+    LastCrawlSummary,
     RegisterFromConnectionResponse,
     ResyncSchemaResponse,
     SchemaDiffEntry,
@@ -331,17 +333,27 @@ def _mask_dsn(dsn: str) -> str:
     return f"{scheme}://{user}:***@{host_part}"
 
 
-def to_read(conn: DatasetSourceConnection) -> ConnectionRead:
+def to_read(
+    conn: DatasetSourceConnection,
+    db: Session | None = None,
+) -> ConnectionRead:
     """Map ORM → Pydantic, masking DSN.
 
     Resolves the secret to mask its content (so the user sees a real-looking
     DSN with the password redacted), but never returns plaintext.
+
+    `db` is optional — when supplied, populates `last_crawl` from the most
+    recent `connection_crawl` AIJobRun. Callers without a session (rare) get
+    None and the FE just hides the drift indicator.
     """
     try:
         plain = resolve_connection_dsn(conn)
         masked = _mask_dsn(plain)
     except secret_store.SecretError:
         masked = "<unresolvable>"
+
+    last_crawl = _last_crawl_for_dataset(db, conn.dataset_id) if db is not None else None
+
     return ConnectionRead(
         id=conn.id,
         dataset_id=conn.dataset_id,
@@ -358,7 +370,52 @@ def to_read(conn: DatasetSourceConnection) -> ConnectionRead:
         last_health_check_at=conn.last_health_check_at,
         last_health_status=conn.last_health_status,
         last_health_error=conn.last_health_error,
+        last_crawl=last_crawl,
         created_at=conn.created_at,
+    )
+
+
+def _last_crawl_for_dataset(db: Session, dataset_id: int) -> LastCrawlSummary | None:
+    """Latest scheduled-crawl run for a dataset, if any.
+
+    Reads from ai_job_runs (job_type='connection_crawl'). Returns None when no
+    crawl has run — the FE renders this as "never crawled" / hides the drift
+    badge entirely.
+    """
+    row = (
+        db.query(AIJobRun)
+        .filter(
+            AIJobRun.dataset_id == dataset_id,
+            AIJobRun.job_type == "connection_crawl",
+            AIJobRun.completed_at.is_not(None),
+        )
+        .order_by(AIJobRun.id.desc())
+        .first()
+    )
+    if row is None or row.result_json is None:
+        return None
+
+    rj = row.result_json
+    # Failed crawls don't have count fields; they have {error, error_type}
+    if row.status == "failed":
+        return LastCrawlSummary(
+            completed_at=row.completed_at,
+            status="failed",
+            drift_detected=False,
+            columns_added=0,
+            columns_removed=0,
+            columns_type_changed=0,
+            columns_nullable_changed=0,
+        )
+
+    return LastCrawlSummary(
+        completed_at=row.completed_at,
+        status=row.status,
+        drift_detected=bool(rj.get("drift_detected", False)),
+        columns_added=int(rj.get("columns_added", 0)),
+        columns_removed=int(rj.get("columns_removed", 0)),
+        columns_type_changed=int(rj.get("columns_type_changed", 0)),
+        columns_nullable_changed=int(rj.get("columns_nullable_changed", 0)),
     )
 
 

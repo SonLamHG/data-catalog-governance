@@ -619,6 +619,16 @@ export const HEALTH_STATUSES = [
 ] as const;
 export type HealthStatus = (typeof HEALTH_STATUSES)[number];
 
+export type LastCrawlSummary = {
+  completed_at: string;
+  status: "completed" | "failed";
+  drift_detected: boolean;
+  columns_added: number;
+  columns_removed: number;
+  columns_type_changed: number;
+  columns_nullable_changed: number;
+};
+
 export type ConnectionRead = {
   id: number;
   dataset_id: number;
@@ -635,6 +645,7 @@ export type ConnectionRead = {
   last_health_check_at: string | null;
   last_health_status: HealthStatus | null;
   last_health_error: string | null;
+  last_crawl: LastCrawlSummary | null;
   created_at: string;
 };
 

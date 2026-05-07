@@ -299,6 +299,17 @@ export const en: Record<TranslationKey, string> = {
   "detail.connection.none": "No connection. Schema was entered manually via CSV.",
   "detail.connection.last_check": "Last checked {when}",
   "detail.connection.never_checked": "Never checked",
+  "detail.connection.crawl_drift":
+    "Schema drift {when}: {added} added, {type_changed} type changes, {nullable_changed} nullable changes, {removed} missing",
+  "detail.connection.crawl_failed": "Last crawl failed {when}",
+  "detail.connection.crawl_clean": "Last crawl {when} — no drift",
+
+  // Async assess (Phase 3 wiring)
+  "assess.async.queued": "Assessment queued",
+  "assess.async.running": "Worker running assessment...",
+  "assess.async.completed": "Assessed — tier {tier}, score {score}",
+  "assess.async.failed": "Assessment failed",
+  "assess.async.button": "Assess (async)",
 
   // Dataset edit dialog
   "edit.title": "Edit metadata — {name}",

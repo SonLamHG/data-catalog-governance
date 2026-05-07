@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Plug, RefreshCw, Activity } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Plug, RefreshCw, Activity } from "lucide-react";
 import { endpoints } from "@/lib/endpoints";
 import { useTranslations } from "@/lib/i18n";
 import { ApiError } from "@/lib/api";
 import { relativeTime } from "@/lib/format";
 import { useAuth } from "@/lib/auth";
+import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -137,6 +138,7 @@ export function ConnectionStatusCard({ datasetId }: { datasetId: number }) {
                 {conn.source_table}
               </span>
               <ConnectionHealthBadge status={conn.last_health_status} />
+              <CrawlBadge conn={conn} />
             </div>
             <div className="text-[11px] text-muted-foreground mt-0.5">
               {checkedLabel}
@@ -173,3 +175,67 @@ export function ConnectionStatusCard({ datasetId }: { datasetId: number }) {
     </Card>
   );
 }
+
+/**
+ * Visual cue for the most recent scheduled crawl outcome:
+ *   - drift detected → amber badge with counts in tooltip
+ *   - last crawl failed → red badge
+ *   - clean → no badge (avoid noise)
+ *   - never crawled → no badge
+ */
+function CrawlBadge({ conn }: { conn: import("@/lib/endpoints").ConnectionRead }) {
+  const t = useTranslations();
+  const c = conn.last_crawl;
+  if (!c) return null;
+
+  if (c.status === "failed") {
+    return (
+      <Badge
+        variant="outline"
+        className="border-red-200 bg-red-50 text-red-700 font-medium"
+        title={t("detail.connection.crawl_failed", {
+          when: relativeTime(c.completed_at),
+        })}
+      >
+        <AlertTriangle className="size-3.5 mr-1" />
+        Crawl failed
+      </Badge>
+    );
+  }
+
+  if (c.drift_detected) {
+    const summary = t("detail.connection.crawl_drift", {
+      when: relativeTime(c.completed_at),
+      added: c.columns_added,
+      removed: c.columns_removed,
+      type_changed: c.columns_type_changed,
+      nullable_changed: c.columns_nullable_changed,
+    });
+    return (
+      <Badge
+        variant="outline"
+        className="border-amber-200 bg-amber-50 text-amber-700 font-medium"
+        title={summary}
+      >
+        <AlertTriangle className="size-3.5 mr-1" />
+        Drift +{c.columns_added}/-{c.columns_removed}
+        {c.columns_type_changed > 0 ? `/Δ${c.columns_type_changed}` : ""}
+      </Badge>
+    );
+  }
+
+  // Clean run — quiet success badge with timestamp tooltip.
+  return (
+    <Badge
+      variant="outline"
+      className="border-emerald-200 bg-emerald-50 text-emerald-700 font-medium"
+      title={t("detail.connection.crawl_clean", {
+        when: relativeTime(c.completed_at),
+      })}
+    >
+      <CheckCircle2 className="size-3.5 mr-1" />
+      Crawled
+    </Badge>
+  );
+}
+

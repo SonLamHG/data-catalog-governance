@@ -70,7 +70,7 @@ def list_connections(
         health_status=health_status,
         dataset_id=dataset_id,
     )
-    return [connection_service.to_read(r) for r in rows]
+    return [connection_service.to_read(r, db) for r in rows]
 
 
 @router.get("/{connection_id}", response_model=ConnectionRead)
@@ -82,7 +82,7 @@ def get_connection(
     conn = connection_repo.get_connection(db, connection_id)
     if conn is None:
         raise HTTPException(status_code=404, detail="Connection not found")
-    return connection_service.to_read(conn)
+    return connection_service.to_read(conn, db)
 
 
 @router.patch("/{connection_id}", response_model=ConnectionRead)
@@ -105,7 +105,7 @@ def patch_connection(
     )
     if conn is None:
         raise HTTPException(status_code=404, detail="Connection not found")
-    return connection_service.to_read(conn)
+    return connection_service.to_read(conn, db)
 
 
 @router.delete("/{connection_id}", status_code=status.HTTP_204_NO_CONTENT)

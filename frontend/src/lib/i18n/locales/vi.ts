@@ -295,6 +295,17 @@ export const vi = {
   "detail.connection.none": "Dataset này chưa có connection. Schema được nhập tay qua CSV.",
   "detail.connection.last_check": "Kiểm tra lần cuối {when}",
   "detail.connection.never_checked": "Chưa kiểm tra",
+  "detail.connection.crawl_drift":
+    "Schema drift {when}: thêm {added}, sửa type {type_changed}, sửa nullable {nullable_changed}, mất {removed}",
+  "detail.connection.crawl_failed": "Crawl gần nhất thất bại {when}",
+  "detail.connection.crawl_clean": "Crawl gần nhất {when} — không có drift",
+
+  // Async assess (Phase 3 wiring)
+  "assess.async.queued": "Đã enqueue assessment",
+  "assess.async.running": "Worker đang chấm...",
+  "assess.async.completed": "Đã chấm xong — tier {tier}, score {score}",
+  "assess.async.failed": "Chấm thất bại",
+  "assess.async.button": "Chấm async",
 
   // Dataset edit dialog
   "edit.title": "Sửa metadata — {name}",

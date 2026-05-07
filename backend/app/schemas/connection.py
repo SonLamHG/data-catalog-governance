@@ -63,6 +63,21 @@ class RegisterFromConnectionResponse(BaseModel):
 # ---- Phase 2 — lifecycle CRUD --------------------------------------------
 
 
+class LastCrawlSummary(BaseModel):
+    """Summary of the most recent scheduled crawl for this connection.
+
+    Sourced from `ai_job_runs` rows with `job_type='connection_crawl'`. Empty
+    (None) when no crawl has run yet.
+    """
+    completed_at: datetime
+    status: str  # completed | failed
+    drift_detected: bool
+    columns_added: int
+    columns_removed: int
+    columns_type_changed: int
+    columns_nullable_changed: int
+
+
 class ConnectionRead(BaseModel):
     id: int
     dataset_id: int
@@ -80,6 +95,7 @@ class ConnectionRead(BaseModel):
     last_health_check_at: datetime | None = None
     last_health_status: str | None = None
     last_health_error: str | None = None
+    last_crawl: LastCrawlSummary | None = None
     created_at: datetime
 
 
