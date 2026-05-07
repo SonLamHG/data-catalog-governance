@@ -25,20 +25,38 @@ def enrich_dataset(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role("admin", "data_steward")),
 ):
-    """Trigger AI metadata enrichment."""
+    """Trigger AI metadata enrichment, then auto-classify sensitivity.
+
+    Enrichment and classification are committed in separate transactions so that
+    enrichment results are always saved even if classification fails.
+    """
     ds = db.get(Dataset, dataset_id)
     if not ds:
         raise HTTPException(status_code=404, detail="Dataset not found")
     try:
         result = enrichment_service.enrich_dataset(db, dataset_id)
         db.commit()
-        return {"dataset_id": dataset_id, "status": "completed", "result": result}
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
     except Exception as exc:
         db.rollback()
         log.error("Enrichment failed for dataset %d: %s", dataset_id, exc)
         raise HTTPException(status_code=500, detail="Enrichment failed")
+
+    # Auto-classify after enrichment so sensitivity_level is set before any
+    # subsequent readiness assessment (sequence: enrichment → classification → readiness).
+    try:
+        classification_service.classify_sensitivity(db, dataset_id)
+        try:
+            policy_service.detect_violations(db, dataset_id)
+        except Exception as exc:
+            log.warning("Violation detection failed for dataset %d: %s", dataset_id, exc)
+        db.commit()
+    except Exception as exc:
+        db.rollback()
+        log.warning("Auto-classification failed after enrichment for dataset %d: %s", dataset_id, exc)
+
+    return {"dataset_id": dataset_id, "status": "completed", "result": result}
 
 
 @router.post("/classify/{dataset_id}", response_model=SensitivityResult)
