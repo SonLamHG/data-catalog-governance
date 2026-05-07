@@ -28,6 +28,15 @@ class Settings(BaseSettings):
     REDIS_URL: str = ""
     CELERY_TASK_ALWAYS_EAGER: bool = True
 
+    # Secret store for DSN encryption (Phase 4)
+    # `local` (default): plaintext-with-prefix in DB. Suits dev/tests.
+    # `fernet`: symmetric AES-128-CBC + HMAC; needs FERNET_KEY (32-byte url-safe
+    #          base64). Generate one: `python -c "from cryptography.fernet import
+    #          Fernet; print(Fernet.generate_key().decode())"`. Suitable for prod
+    #          when a full secrets manager is overkill.
+    SECRET_STORE_BACKEND: str = "local"
+    FERNET_KEY: str = ""
+
     model_config = {"env_file": ["../.env", ".env"], "env_file_encoding": "utf-8", "extra": "ignore"}
 
 

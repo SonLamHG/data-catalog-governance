@@ -34,7 +34,11 @@ class DatasetSourceConnection(Base):
     id = Column(Integer, primary_key=True, autoincrement=True)
     dataset_id = Column(Integer, ForeignKey("datasets.id", ondelete="CASCADE"), nullable=False)
     connector_type = Column(String(30), nullable=False)
-    dsn = Column(Text, nullable=False)
+    # Phase 4: `dsn` is legacy plaintext; new rows write `dsn_ref` (a secret
+    # store reference like `local:postgresql://...` or `fernet:gAAAA...`).
+    # `dsn` stays nullable for backward-compat reads + backfill window.
+    dsn = Column(Text, nullable=True)
+    dsn_ref = Column(Text, nullable=True)
     source_table = Column(String(255), nullable=False)
     primary_key_columns = Column(ARRAY(Text), nullable=True)
     mandatory_columns = Column(ARRAY(Text), nullable=True)

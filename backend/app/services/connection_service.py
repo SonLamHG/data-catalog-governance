@@ -22,6 +22,7 @@ from datetime import datetime, timezone
 
 from sqlalchemy.orm import Session
 
+from app.core import secrets as secret_store
 from app.models.dataset import Dataset, DatasetColumn, DatasetTag
 from app.models.dataset_source import DatasetSourceConnection
 from app.models.owner import Owner
@@ -190,6 +191,8 @@ def discover_and_register_dataset(
     created, updated = _upsert_columns(db, dataset.id, discovered)
 
     # 6. dataset_source_connections — upsert (UNIQUE on dataset_id)
+    # Phase 4: store DSN as a secret reference, not plaintext.
+    dsn_ref = secret_store.put_secret(dsn)
     src = (
         db.query(DatasetSourceConnection)
         .filter(DatasetSourceConnection.dataset_id == dataset.id)
@@ -197,7 +200,8 @@ def discover_and_register_dataset(
     )
     if src:
         src.connector_type = connector_type
-        src.dsn = dsn
+        src.dsn = None              # clear legacy plaintext on re-register
+        src.dsn_ref = dsn_ref
         src.source_table = source_table
         src.primary_key_columns = primary_key_columns
         src.mandatory_columns = mandatory_columns
@@ -208,7 +212,8 @@ def discover_and_register_dataset(
         src = DatasetSourceConnection(
             dataset_id=dataset.id,
             connector_type=connector_type,
-            dsn=dsn,
+            dsn=None,
+            dsn_ref=dsn_ref,
             source_table=source_table,
             primary_key_columns=primary_key_columns,
             mandatory_columns=mandatory_columns,
@@ -285,6 +290,26 @@ def _upsert_columns(
 # ---- Phase 2 — lifecycle CRUD --------------------------------------------
 
 
+def resolve_connection_dsn(conn: DatasetSourceConnection) -> str:
+    """Get the plain DSN for a connection, regardless of where it's stored.
+
+    Phase 4: prefer `dsn_ref` (secret store). Fall back to legacy plaintext
+    `dsn` for un-migrated rows. After backfill those should be gone.
+    """
+    if conn.dsn_ref:
+        plain = secret_store.resolve_secret(conn.dsn_ref)
+        if plain is None:
+            raise secret_store.SecretError(
+                f"Connection {conn.id} dsn_ref resolved to None"
+            )
+        return plain
+    if conn.dsn:
+        return conn.dsn
+    raise secret_store.SecretError(
+        f"Connection {conn.id} has neither dsn_ref nor dsn"
+    )
+
+
 def _mask_dsn(dsn: str) -> str:
     """Strip password from a DSN for safe display.
 
@@ -307,13 +332,22 @@ def _mask_dsn(dsn: str) -> str:
 
 
 def to_read(conn: DatasetSourceConnection) -> ConnectionRead:
-    """Map ORM → Pydantic, masking DSN."""
+    """Map ORM → Pydantic, masking DSN.
+
+    Resolves the secret to mask its content (so the user sees a real-looking
+    DSN with the password redacted), but never returns plaintext.
+    """
+    try:
+        plain = resolve_connection_dsn(conn)
+        masked = _mask_dsn(plain)
+    except secret_store.SecretError:
+        masked = "<unresolvable>"
     return ConnectionRead(
         id=conn.id,
         dataset_id=conn.dataset_id,
         dataset_name=conn.dataset.name if conn.dataset else "",
         connector_type=conn.connector_type,
-        dsn_masked=_mask_dsn(conn.dsn),
+        dsn_masked=masked,
         source_table=conn.source_table,
         primary_key_columns=conn.primary_key_columns,
         mandatory_columns=conn.mandatory_columns,
@@ -454,7 +488,8 @@ def health_check(db: Session, *, connection_id: int) -> ConnectionHealthResponse
 
     connector: Connector | None = None
     try:
-        connector = get_connector(conn.connector_type, conn.dsn)
+        plain_dsn = resolve_connection_dsn(conn)
+        connector = get_connector(conn.connector_type, plain_dsn)
         total = connector.count(conn.source_table)
     except ConnectorError as exc:
         status_code, error = _classify_error(exc)
@@ -560,7 +595,7 @@ def resync_schema(
     if conn is None:
         return None
 
-    connector = get_connector(conn.connector_type, conn.dsn)
+    connector = get_connector(conn.connector_type, resolve_connection_dsn(conn))
     try:
         discovered = connector.discover_schema(conn.source_table)
     finally:
