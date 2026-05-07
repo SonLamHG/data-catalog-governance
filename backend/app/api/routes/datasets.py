@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File, status
+from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, get_db, require_role
@@ -142,6 +143,59 @@ def list_datasets(
         total=total,
         page=page,
         page_size=page_size,
+    )
+
+
+# ---- Phase 7 — bulk-edit + export round-trip ----------------------------
+# Defined BEFORE /{dataset_id} so they win route matching: GET /datasets/export.csv
+# would otherwise be parsed as `dataset_id="export.csv"` and fail int validation
+# (FastAPI returns 422 instead of falling through, since both routes are GET).
+
+
+@router.post("/bulk-edit", response_model=ImportJobResult)
+def bulk_edit_datasets(
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("admin", "data_steward")),
+):
+    """Update business metadata on existing datasets from one CSV.
+
+    Update-only — datasets that don't exist are reported as errors, not
+    created. Recognised columns: dataset_name (required), description,
+    business_description, owner_team, tags, source_system. Schema columns are
+    NEVER touched here — use the connector flow for schema changes.
+    """
+    if not file.filename or not file.filename.lower().endswith(".csv"):
+        raise HTTPException(status_code=400, detail="Only .csv files are accepted")
+    try:
+        content = file.file.read().decode("utf-8")
+    except UnicodeDecodeError:
+        raise HTTPException(status_code=400, detail="CSV file must be UTF-8 encoded")
+
+    job = catalog_service.bulk_edit_from_csv(
+        db,
+        content,
+        actor_id=current_user.id,
+        filename=file.filename,
+    )
+    return ImportJobResult.model_validate(job)
+
+
+@router.get("/export.csv")
+def export_datasets(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("admin", "data_steward")),
+):
+    """Stream the catalog as CSV for round-trip edit.
+
+    Header matches `bulk-edit`: open in Excel, edit business fields, re-upload.
+    Tags use `|` as separator inside the cell to avoid quoting headaches.
+    """
+    payload = catalog_service.export_datasets_csv(db)
+    return Response(
+        content=payload,
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="datasets.csv"'},
     )
 
 

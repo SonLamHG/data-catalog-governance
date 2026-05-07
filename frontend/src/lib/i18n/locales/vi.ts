@@ -45,6 +45,11 @@ export const vi = {
   "lang.en": "English",
   "lang.aria": "Đổi ngôn ngữ",
 
+  // Dashboard — drift widget (Phase 5 surfacing)
+  "dashboard.drift.title": "Schema drift trong {hours}h qua",
+  "dashboard.drift.failed_label": "{n} crawl thất bại",
+  "dashboard.drift.drift_label": "{n} dataset có drift",
+
   // Dashboard
   "dashboard.title": "Dashboard",
   "dashboard.subtitle": "Tổng quan tình trạng catalog và governance",
@@ -86,8 +91,11 @@ export const vi = {
   "catalog.empty.title": "Không có dataset phù hợp",
   "catalog.empty.desc.filtered":
     "Thử bỏ bớt vài bộ lọc, hoặc tìm bằng từ khoá khác.",
-  "catalog.empty.desc.none": "Chưa có dataset nào trong catalog.",
+  "catalog.empty.desc.none":
+    "Chưa có dataset. Upload CSV hoặc kết nối tới live source để bắt đầu.",
   "catalog.empty.clear": "Xoá tất cả bộ lọc",
+  "catalog.empty.cta.upload": "Upload CSV",
+  "catalog.empty.cta.connect": "Add connection",
   "catalog.pagination": "Trang {page} / {total} · {count} datasets",
   "catalog.prev": "Trước",
   "catalog.next": "Sau",
@@ -171,9 +179,9 @@ export const vi = {
   "violations.show_all": "Xem tất cả mức độ",
 
   // Import
-  "import.title": "Import Dataset",
+  "import.title": "Datasets — import / upload / bulk edit",
   "import.subtitle":
-    "Upload metadata datasets và columns dưới dạng CSV. File phải UTF-8, tối đa 10MB mỗi file.",
+    "Một trong ba luồng: upload CSV làm dataset (file = data thật), bulk-edit business metadata, hoặc legacy 2-file metadata import.",
   "import.no_permission":
     "Bạn không có quyền truy cập trang Import. Chức năng này dành cho admin và data steward.",
   "import.upload.title": "Upload CSV",
@@ -269,8 +277,10 @@ export const vi = {
   "connections.col.health": "Health",
   "connections.col.checked": "Checked",
   "connections.col.actions": "Actions",
+  "connections.add": "Thêm connection",
   "connections.action.health": "Health-check",
   "connections.action.resync": "Re-sync schema",
+  "connections.action.edit": "Sửa cấu hình",
   "connections.action.delete": "Xoá",
   "connections.health.never": "Chưa kiểm tra",
   "connections.health.ok": "OK",
@@ -290,6 +300,26 @@ export const vi = {
   "connections.delete.toast.ok": "Đã xoá connection",
   "connections.delete.toast.fail": "Xoá thất bại",
 
+  // Connection edit dialog
+  "connection_edit.title": "Sửa connection — {name}",
+  "connection_edit.subtitle":
+    "DSN, source_table, connector_type bất biến (định danh) — muốn đổi thì xoá rồi tạo lại.",
+  "connection_edit.field.sample_size_cap": "Sample size cap (rows)",
+  "connection_edit.field.active": "Active (cho crawler quét)",
+  "connection_edit.cancel": "Huỷ",
+  "connection_edit.save": "Lưu",
+  "connection_edit.saving": "Đang lưu...",
+  "connection_edit.toast.ok": "Đã cập nhật connection",
+  "connection_edit.toast.fail": "Cập nhật thất bại",
+
+  // Inline hints for profiling fields
+  "connect.hint.pk_columns":
+    "Để trống: uniqueness.pk = tier 0. Nhập 1+ column để chấm.",
+  "connect.hint.mandatory_columns":
+    "Để trống: completeness.record dùng tất cả non-null columns. Nhập để giới hạn.",
+  "connect.hint.freshness":
+    "Để trống: currentness.freshness = tier 0. Nhập datetime column + SLA để chấm.",
+
   // Catalog detail — connection section
   "detail.connection.title": "Live source",
   "detail.connection.none": "Dataset này chưa có connection. Schema được nhập tay qua CSV.",
@@ -297,8 +327,60 @@ export const vi = {
   "detail.connection.never_checked": "Chưa kiểm tra",
   "detail.connection.crawl_drift":
     "Schema drift {when}: thêm {added}, sửa type {type_changed}, sửa nullable {nullable_changed}, mất {removed}",
+  "detail.connection.crawl_drift.short": "Drift +{added}/-{removed}",
   "detail.connection.crawl_failed": "Crawl gần nhất thất bại {when}",
+  "detail.connection.crawl_failed.short": "Crawl thất bại",
   "detail.connection.crawl_clean": "Crawl gần nhất {when} — không có drift",
+  "detail.connection.crawl_clean.short": "Crawled",
+
+  // CSV upload (Phase 6 — CSV connector)
+  "upload_csv.title": "Upload CSV làm dataset",
+  "upload_csv.subtitle":
+    "Upload 1 file CSV — schema tự đoán, đăng ký luôn vào catalog với connector_type=csv. Khác với Import metadata: file CSV CHÍNH LÀ dữ liệu, sẽ được sample/profile cho readiness.",
+  "upload_csv.no_permission":
+    "Bạn không có quyền upload. Chức năng dành cho admin và data steward.",
+  "upload_csv.dropzone": "Kéo thả CSV vào đây hoặc click để chọn",
+  "upload_csv.field.dataset_name": "Tên dataset",
+  "upload_csv.field.source_system": "Source system",
+  "upload_csv.field.source_system.hint": "vd: CSV_UPLOAD, ManualImport",
+  "upload_csv.field.business_description": "Mô tả nghiệp vụ",
+  "upload_csv.field.owner_team": "Owner team",
+  "upload_csv.field.tags": "Tags (phân cách dấu phẩy)",
+  "upload_csv.advanced.title": "Cấu hình profiling (tuỳ chọn)",
+  "upload_csv.field.pk_columns": "Primary key columns",
+  "upload_csv.field.mandatory_columns": "Mandatory columns",
+  "upload_csv.field.freshness_column": "Freshness column",
+  "upload_csv.field.freshness_sla_days": "SLA freshness (ngày)",
+  "upload_csv.submit": "Upload + đăng ký",
+  "upload_csv.submitting": "Đang upload...",
+  "upload_csv.toast.success": "Đã đăng ký {name} với {n} cột",
+  "upload_csv.toast.fail": "Upload thất bại",
+  "upload_csv.result.view": "Xem dataset",
+  "upload_csv.result.another": "Upload file khác",
+  "nav.upload_csv": "Upload CSV",
+
+  // Bulk edit + export (Phase 7)
+  "import.tab.upload": "Upload CSV làm dataset",
+  "import.tab.legacy": "Import metadata (legacy)",
+  "import.tab.bulk": "Bulk edit",
+  "import.legacy.show": "Hiện options legacy",
+  "import.legacy.hide": "Ẩn options legacy",
+  "import.legacy.warning":
+    "Đây là path cũ. Cho dataset có connection (`csv` / `postgres`), schema được lấy tự động — đường này không cần. Dùng /connect hoặc /upload-csv để tạo dataset mới.",
+  "bulk_edit.title": "Bulk edit business metadata",
+  "bulk_edit.subtitle":
+    "Round-trip workflow: tải CSV xuống → mở Excel sửa business_description / owner_team / tags → upload lại. Không động vào schema columns.",
+  "bulk_edit.export": "Tải CSV hiện tại",
+  "bulk_edit.exporting": "Đang tải...",
+  "bulk_edit.export.fail": "Không tải được file",
+  "bulk_edit.dropzone": "Kéo thả CSV đã sửa vào đây",
+  "bulk_edit.submit": "Apply changes",
+  "bulk_edit.submitting": "Đang cập nhật...",
+  "bulk_edit.toast.ok":
+    "Cập nhật {processed}/{total} dataset",
+  "bulk_edit.toast.partial":
+    "Cập nhật {processed}/{total} với {errors} lỗi",
+  "bulk_edit.toast.fail": "Bulk edit thất bại",
 
   // Async assess (Phase 3 wiring)
   "assess.async.queued": "Đã enqueue assessment",
@@ -306,6 +388,8 @@ export const vi = {
   "assess.async.completed": "Đã chấm xong — tier {tier}, score {score}",
   "assess.async.failed": "Chấm thất bại",
   "assess.async.button": "Chấm async",
+  "assess.button.first": "Chấm tự động",
+  "assess.button.recompute": "Chấm lại",
 
   // Dataset edit dialog
   "edit.title": "Sửa metadata — {name}",

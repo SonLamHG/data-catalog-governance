@@ -46,6 +46,7 @@ from app.services.readiness.connectors import (
     DiscoveredColumn,
     get_connector,
 )
+from app.services.readiness.connectors import csv_file  # noqa: F401 — register
 from app.services.readiness.connectors import postgres  # noqa: F401 — register
 
 log = logging.getLogger(__name__)
@@ -290,6 +291,27 @@ def _upsert_columns(
 
 
 # ---- Phase 2 — lifecycle CRUD --------------------------------------------
+
+
+# ---- Phase 6 — CSV upload helpers ---------------------------------------
+
+
+def csv_dsn_from_path(path: str) -> str:
+    """Encode a local file path as a `csv:///abs/path` DSN.
+
+    On Windows the absolute path begins with a drive letter (`C:\\...`); we
+    prefix with `/` so urlparse round-trips cleanly. The connector strips the
+    leading slash on Windows paths.
+    """
+    import os as _os
+    from urllib.parse import quote
+
+    abs_path = _os.path.abspath(path)
+    # Normalise separators so the DSN is portable across platforms
+    abs_path = abs_path.replace("\\", "/")
+    if not abs_path.startswith("/"):
+        abs_path = "/" + abs_path
+    return f"csv://{quote(abs_path, safe='/:')}"
 
 
 def resolve_connection_dsn(conn: DatasetSourceConnection) -> str:

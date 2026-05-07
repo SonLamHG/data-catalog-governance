@@ -47,6 +47,11 @@ export const en: Record<TranslationKey, string> = {
   "lang.en": "English",
   "lang.aria": "Toggle language",
 
+  // Dashboard — drift widget (Phase 5 surfacing)
+  "dashboard.drift.title": "Schema drift in last {hours}h",
+  "dashboard.drift.failed_label": "{n} failed crawls",
+  "dashboard.drift.drift_label": "{n} datasets with drift",
+
   // Dashboard
   "dashboard.title": "Dashboard",
   "dashboard.subtitle": "Overview of catalog health and governance",
@@ -88,8 +93,11 @@ export const en: Record<TranslationKey, string> = {
   "catalog.empty.title": "No matching datasets",
   "catalog.empty.desc.filtered":
     "Try removing some filters or searching with a different keyword.",
-  "catalog.empty.desc.none": "No datasets in the catalog yet.",
+  "catalog.empty.desc.none":
+    "No datasets yet. Upload a CSV or connect to a live source to start.",
   "catalog.empty.clear": "Clear all filters",
+  "catalog.empty.cta.upload": "Upload CSV",
+  "catalog.empty.cta.connect": "Add connection",
   "catalog.pagination": "Page {page} of {total} · {count} datasets",
   "catalog.prev": "Previous",
   "catalog.next": "Next",
@@ -175,9 +183,9 @@ export const en: Record<TranslationKey, string> = {
   "violations.show_all": "Show all severities",
 
   // Import
-  "import.title": "Import Dataset",
+  "import.title": "Datasets — import / upload / bulk edit",
   "import.subtitle":
-    "Upload dataset and column metadata as CSV files. Files must be UTF-8, max 10MB each.",
+    "Three flows: upload a CSV as the dataset itself (file = real data), bulk-edit business metadata, or the legacy 2-file metadata import.",
   "import.no_permission":
     "You do not have access to the Import page. This feature is for admins and data stewards.",
   "import.upload.title": "Upload CSV",
@@ -273,8 +281,10 @@ export const en: Record<TranslationKey, string> = {
   "connections.col.health": "Health",
   "connections.col.checked": "Checked",
   "connections.col.actions": "Actions",
+  "connections.add": "Add connection",
   "connections.action.health": "Health-check",
   "connections.action.resync": "Re-sync schema",
+  "connections.action.edit": "Edit config",
   "connections.action.delete": "Delete",
   "connections.health.never": "Never checked",
   "connections.health.ok": "OK",
@@ -294,6 +304,26 @@ export const en: Record<TranslationKey, string> = {
   "connections.delete.toast.ok": "Connection deleted",
   "connections.delete.toast.fail": "Delete failed",
 
+  // Connection edit dialog
+  "connection_edit.title": "Edit connection — {name}",
+  "connection_edit.subtitle":
+    "DSN, source_table, connector_type are immutable (identity) — recreate the connection to change them.",
+  "connection_edit.field.sample_size_cap": "Sample size cap (rows)",
+  "connection_edit.field.active": "Active (allow crawler)",
+  "connection_edit.cancel": "Cancel",
+  "connection_edit.save": "Save",
+  "connection_edit.saving": "Saving...",
+  "connection_edit.toast.ok": "Connection updated",
+  "connection_edit.toast.fail": "Update failed",
+
+  // Inline hints for profiling fields
+  "connect.hint.pk_columns":
+    "Empty: uniqueness.pk = tier 0. Enter 1+ column to enable scoring.",
+  "connect.hint.mandatory_columns":
+    "Empty: completeness.record falls back to all non-null columns. Set to constrain.",
+  "connect.hint.freshness":
+    "Empty: currentness.freshness = tier 0. Set a datetime column + SLA to enable scoring.",
+
   // Catalog detail — connection section
   "detail.connection.title": "Live source",
   "detail.connection.none": "No connection. Schema was entered manually via CSV.",
@@ -301,8 +331,60 @@ export const en: Record<TranslationKey, string> = {
   "detail.connection.never_checked": "Never checked",
   "detail.connection.crawl_drift":
     "Schema drift {when}: {added} added, {type_changed} type changes, {nullable_changed} nullable changes, {removed} missing",
+  "detail.connection.crawl_drift.short": "Drift +{added}/-{removed}",
   "detail.connection.crawl_failed": "Last crawl failed {when}",
+  "detail.connection.crawl_failed.short": "Crawl failed",
   "detail.connection.crawl_clean": "Last crawl {when} — no drift",
+  "detail.connection.crawl_clean.short": "Crawled",
+
+  // CSV upload (Phase 6 — CSV connector)
+  "upload_csv.title": "Upload CSV as dataset",
+  "upload_csv.subtitle":
+    "Upload one CSV file — schema is auto-inferred and registered as a connector_type=csv source. Unlike metadata import: the CSV IS the data and will be sampled/profiled for readiness.",
+  "upload_csv.no_permission":
+    "You do not have upload permission. Admin / data steward only.",
+  "upload_csv.dropzone": "Drag and drop a CSV here, or click to select",
+  "upload_csv.field.dataset_name": "Dataset name",
+  "upload_csv.field.source_system": "Source system",
+  "upload_csv.field.source_system.hint": "e.g. CSV_UPLOAD, ManualImport",
+  "upload_csv.field.business_description": "Business description",
+  "upload_csv.field.owner_team": "Owner team",
+  "upload_csv.field.tags": "Tags (comma-separated)",
+  "upload_csv.advanced.title": "Profiling config (optional)",
+  "upload_csv.field.pk_columns": "Primary key columns",
+  "upload_csv.field.mandatory_columns": "Mandatory columns",
+  "upload_csv.field.freshness_column": "Freshness column",
+  "upload_csv.field.freshness_sla_days": "Freshness SLA (days)",
+  "upload_csv.submit": "Upload + register",
+  "upload_csv.submitting": "Uploading...",
+  "upload_csv.toast.success": "Registered {name} with {n} columns",
+  "upload_csv.toast.fail": "Upload failed",
+  "upload_csv.result.view": "Open dataset",
+  "upload_csv.result.another": "Upload another",
+  "nav.upload_csv": "Upload CSV",
+
+  // Bulk edit + export (Phase 7)
+  "import.tab.upload": "Upload CSV as dataset",
+  "import.tab.legacy": "Import metadata (legacy)",
+  "import.tab.bulk": "Bulk edit",
+  "import.legacy.show": "Show legacy options",
+  "import.legacy.hide": "Hide legacy options",
+  "import.legacy.warning":
+    "Legacy path. For datasets with a connection (`csv` / `postgres`), schema is auto-discovered — this path isn't needed. Use /connect or /upload-csv for new datasets.",
+  "bulk_edit.title": "Bulk edit business metadata",
+  "bulk_edit.subtitle":
+    "Round-trip workflow: download the CSV → open in Excel and edit business_description / owner_team / tags → re-upload. Schema columns are never touched.",
+  "bulk_edit.export": "Download current CSV",
+  "bulk_edit.exporting": "Downloading...",
+  "bulk_edit.export.fail": "Download failed",
+  "bulk_edit.dropzone": "Drop the edited CSV here",
+  "bulk_edit.submit": "Apply changes",
+  "bulk_edit.submitting": "Applying...",
+  "bulk_edit.toast.ok":
+    "Updated {processed}/{total} datasets",
+  "bulk_edit.toast.partial":
+    "Updated {processed}/{total} with {errors} errors",
+  "bulk_edit.toast.fail": "Bulk edit failed",
 
   // Async assess (Phase 3 wiring)
   "assess.async.queued": "Assessment queued",
@@ -310,6 +392,8 @@ export const en: Record<TranslationKey, string> = {
   "assess.async.completed": "Assessed — tier {tier}, score {score}",
   "assess.async.failed": "Assessment failed",
   "assess.async.button": "Assess (async)",
+  "assess.button.first": "Run assessment",
+  "assess.button.recompute": "Re-run",
 
   // Dataset edit dialog
   "edit.title": "Edit metadata — {name}",

@@ -1,4 +1,4 @@
-"""Connection endpoints — Phase 1 + 2 of Connector roadmap.
+"""Connection endpoints — Phases 1, 2, 6 of Connector roadmap.
 
 Phase 1:
   POST /connections/test          — try DSN, return schema preview, no persist
@@ -11,11 +11,30 @@ Phase 2:
   DELETE /connections/{id}        — drop the live link (dataset stays)
   POST   /connections/{id}/health — probe + persist last_health_*
   POST   /connections/{id}/resync — re-discover schema + audit-log diff
+
+Phase 6:
+  POST /datasets/upload-csv  — upload a CSV file, register it as a dataset
+                                with connector_type='csv'
 """
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+import os
+import re
+import uuid
+from pathlib import Path
+
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    Form,
+    HTTPException,
+    Query,
+    UploadFile,
+    status,
+)
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_db, require_role
+from app.core.config import settings
 from app.models.user import User
 from app.repositories import connection_repo
 from app.schemas.connection import (
@@ -27,6 +46,7 @@ from app.schemas.connection import (
     RegisterFromConnectionRequest,
     RegisterFromConnectionResponse,
     ResyncSchemaResponse,
+    UploadCsvResponse,
 )
 from app.services import connection_service
 from app.services.readiness.connectors import ConnectorError
@@ -196,3 +216,115 @@ def register_from_connection(
         )
     except ConnectorError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+
+
+# ---- Phase 6 — CSV upload -----------------------------------------------
+
+
+_SAFE_NAME_RE = re.compile(r"[^a-zA-Z0-9._-]+")
+
+
+def _safe_filename(name: str) -> str:
+    """Strip everything that isn't alnum/dot/dash/underscore. Keeps extension."""
+    base = os.path.basename(name or "upload.csv")
+    cleaned = _SAFE_NAME_RE.sub("_", base)
+    return cleaned[:120] or "upload.csv"
+
+
+@dataset_router.post(
+    "/upload-csv",
+    response_model=UploadCsvResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def upload_csv_dataset(
+    file: UploadFile = File(...),
+    dataset_name: str = Form(...),
+    source_system: str = Form("CSV_UPLOAD"),
+    description: str | None = Form(None),
+    business_description: str | None = Form(None),
+    owner_team: str | None = Form(None),
+    tags: str | None = Form(None, description="Comma-separated tag list"),
+    primary_key_columns: str | None = Form(None, description="Comma-separated"),
+    mandatory_columns: str | None = Form(None, description="Comma-separated"),
+    freshness_column: str | None = Form(None),
+    freshness_sla_days: int | None = Form(None),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("admin", "data_steward")),
+):
+    """Persist an uploaded CSV under CSV_UPLOAD_DIR, register it as a dataset
+    backed by the `csv` connector. Schema is auto-discovered from the file
+    header + a sample of rows for type inference.
+
+    Filename collisions are avoided with a UUID prefix; the original name is
+    stored as `source_table` for display.
+    """
+    if not file.filename or not file.filename.lower().endswith(".csv"):
+        raise HTTPException(status_code=400, detail="Only .csv files are accepted")
+
+    upload_dir = Path(settings.CSV_UPLOAD_DIR)
+    upload_dir.mkdir(parents=True, exist_ok=True)
+
+    safe_name = _safe_filename(file.filename)
+    stored_name = f"{uuid.uuid4().hex}__{safe_name}"
+    stored_path = (upload_dir / stored_name).resolve()
+    # Defence-in-depth: make sure the resolved path stays inside upload_dir
+    # (sanitised filename should already prevent traversal).
+    if upload_dir.resolve() not in stored_path.parents:
+        raise HTTPException(status_code=400, detail="Invalid filename")
+
+    bytes_written = 0
+    with open(stored_path, "wb") as out:
+        while True:
+            chunk = file.file.read(64 * 1024)
+            if not chunk:
+                break
+            bytes_written += len(chunk)
+            if bytes_written > settings.CSV_UPLOAD_MAX_BYTES:
+                out.close()
+                stored_path.unlink(missing_ok=True)
+                raise HTTPException(
+                    status_code=413,
+                    detail=(
+                        f"File exceeds limit of "
+                        f"{settings.CSV_UPLOAD_MAX_BYTES // (1024 * 1024)} MB"
+                    ),
+                )
+            out.write(chunk)
+
+    def _csv_split(s: str | None) -> list[str] | None:
+        if not s:
+            return None
+        items = [p.strip() for p in s.split(",") if p.strip()]
+        return items or None
+
+    try:
+        result = connection_service.discover_and_register_dataset(
+            db,
+            connector_type="csv",
+            dsn=connection_service.csv_dsn_from_path(str(stored_path)),
+            source_table=safe_name,  # display only; connector ignores it
+            dataset_name=dataset_name,
+            description=description,
+            business_description=business_description,
+            source_system=source_system,
+            owner_team=owner_team,
+            tags=_csv_split(tags) or [],
+            primary_key_columns=_csv_split(primary_key_columns),
+            mandatory_columns=_csv_split(mandatory_columns),
+            freshness_column=freshness_column,
+            freshness_sla_days=freshness_sla_days,
+        )
+    except ConnectorError as exc:
+        # Clean up the file if registration fails — no orphan storage
+        stored_path.unlink(missing_ok=True)
+        raise HTTPException(status_code=400, detail=str(exc))
+
+    return UploadCsvResponse(
+        dataset_id=result.dataset_id,
+        dataset_name=result.dataset_name,
+        connection_id=result.connection_id,
+        columns_created=result.columns_created,
+        file_size_bytes=bytes_written,
+        stored_path=str(stored_path),
+        created_at=result.created_at,
+    )

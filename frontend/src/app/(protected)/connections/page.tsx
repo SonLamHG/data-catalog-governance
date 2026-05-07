@@ -7,6 +7,8 @@ import { toast } from "sonner";
 import {
   Activity,
   Database,
+  MoreHorizontal,
+  Pencil,
   Plug,
   RefreshCw,
   Trash2,
@@ -20,6 +22,13 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
   Table,
   TableBody,
   TableCell,
@@ -28,6 +37,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { ConnectionHealthBadge } from "@/components/app/connection-health-badge";
+import { ConnectionEditDialog } from "@/components/app/connection-edit-dialog";
 import { EmptyState } from "@/components/app/empty-state";
 import { cn } from "@/lib/utils";
 
@@ -117,6 +127,9 @@ export default function ConnectionsPage() {
     }
   }
 
+  // Edit dialog state — open + which connection to load
+  const [editing, setEditing] = useState<ConnectionRead | null>(null);
+
   if (!canUse) {
     return (
       <div className="p-6 max-w-2xl">
@@ -142,7 +155,7 @@ export default function ConnectionsPage() {
           </p>
         </div>
         <Link href="/connect" className={buttonVariants({ size: "sm" })}>
-          + {t("nav.connect")}
+          + {t("connections.add")}
         </Link>
       </div>
 
@@ -163,7 +176,7 @@ export default function ConnectionsPage() {
               description={t("connections.empty")}
               action={
                 <Link href="/connect" className={buttonVariants({ size: "sm" })}>
-                  + {t("nav.connect")}
+                  + {t("connections.add")}
                 </Link>
               }
             />
@@ -193,6 +206,7 @@ export default function ConnectionsPage() {
                   onHealth={() => healthMut.mutate(c.id)}
                   onResync={() => onResync(c.id)}
                   onDelete={() => onDelete(c.id)}
+                  onEdit={() => setEditing(c)}
                   t={t}
                 />
               ))}
@@ -200,6 +214,12 @@ export default function ConnectionsPage() {
           </Table>
         </div>
       )}
+
+      <ConnectionEditDialog
+        conn={editing}
+        open={editing !== null}
+        onOpenChange={(o) => !o && setEditing(null)}
+      />
     </div>
   );
 }
@@ -210,6 +230,7 @@ function ConnectionRow({
   onHealth,
   onResync,
   onDelete,
+  onEdit,
   t,
 }: {
   c: ConnectionRead;
@@ -217,6 +238,7 @@ function ConnectionRow({
   onHealth: () => void;
   onResync: () => void;
   onDelete: () => void;
+  onEdit: () => void;
   t: ReturnType<typeof useTranslations>;
 }) {
   return (
@@ -254,36 +276,44 @@ function ConnectionRow({
           : t("connections.health.never")}
       </TableCell>
       <TableCell className="text-right">
-        <div className="inline-flex items-center gap-1">
-          <Button
-            size="sm"
-            variant="ghost"
-            disabled={busy}
-            onClick={onHealth}
-            title={t("connections.action.health")}
-          >
-            <Activity className="size-3.5" />
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            disabled={busy}
-            onClick={onResync}
-            title={t("connections.action.resync")}
-          >
-            <RefreshCw className={cn("size-3.5", busy && "animate-spin")} />
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            disabled={busy}
-            onClick={onDelete}
-            title={t("connections.action.delete")}
-            className="text-red-600 hover:text-red-700 hover:bg-red-50"
-          >
-            <Trash2 className="size-3.5" />
-          </Button>
-        </div>
+        <DropdownMenu>
+          <DropdownMenuTrigger render={
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={busy}
+              aria-label={t("connections.col.actions")}
+            >
+              {busy ? (
+                <RefreshCw className="size-4 animate-spin" />
+              ) : (
+                <MoreHorizontal className="size-4" />
+              )}
+            </Button>
+          } />
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onClick={onHealth}>
+              <Activity className="size-3.5" />
+              {t("connections.action.health")}
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={onResync}>
+              <RefreshCw className="size-3.5" />
+              {t("connections.action.resync")}
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={onEdit}>
+              <Pencil className="size-3.5" />
+              {t("connections.action.edit")}
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              onClick={onDelete}
+              className="text-red-600 focus:text-red-700"
+            >
+              <Trash2 className="size-3.5" />
+              {t("connections.action.delete")}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </TableCell>
     </TableRow>
   );

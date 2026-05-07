@@ -135,3 +135,17 @@ class ResyncSchemaResponse(BaseModel):
     columns_nullable_changed: int
     diff: list[SchemaDiffEntry]
     resynced_at: datetime
+
+
+# ---- Phase 6 — CSV upload ------------------------------------------------
+
+
+class UploadCsvResponse(BaseModel):
+    """Returned after the file lands and the catalog row is created."""
+    dataset_id: int
+    dataset_name: str
+    connection_id: int
+    columns_created: int
+    file_size_bytes: int
+    stored_path: str  # absolute path on the catalog host (admin debug aid)
+    created_at: datetime

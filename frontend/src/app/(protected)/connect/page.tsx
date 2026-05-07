@@ -508,6 +508,9 @@ export default function ConnectPage() {
                     value={pkColumns}
                     onChange={(e) => setPkColumns(e.target.value)}
                   />
+                  <p className="text-xs text-muted-foreground">
+                    {t("connect.hint.pk_columns")}
+                  </p>
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="mandatory_columns">
@@ -519,6 +522,9 @@ export default function ConnectPage() {
                     value={mandatoryColumns}
                     onChange={(e) => setMandatoryColumns(e.target.value)}
                   />
+                  <p className="text-xs text-muted-foreground">
+                    {t("connect.hint.mandatory_columns")}
+                  </p>
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="freshness_column">
@@ -548,6 +554,9 @@ export default function ConnectPage() {
                   />
                 </div>
               </div>
+              <p className="text-xs text-muted-foreground -mt-1">
+                {t("connect.hint.freshness")}
+              </p>
             </div>
           )}
 

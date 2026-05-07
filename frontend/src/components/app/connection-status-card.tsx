@@ -126,51 +126,62 @@ export function ConnectionStatusCard({ datasetId }: { datasetId: number }) {
 
   return (
     <Card>
-      <CardContent className="p-3 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3 min-w-0">
-          <Plug className="size-4 text-primary shrink-0" />
-          <div className="min-w-0">
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="font-mono text-xs px-1.5 py-0.5 rounded bg-muted">
-                {conn.connector_type}
-              </span>
-              <span className="font-mono text-xs text-foreground/80 truncate">
-                {conn.source_table}
-              </span>
-              <ConnectionHealthBadge status={conn.last_health_status} />
-              <CrawlBadge conn={conn} />
-            </div>
-            <div className="text-[11px] text-muted-foreground mt-0.5">
-              {checkedLabel}
+      <CardContent className="p-3 space-y-2">
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex items-start gap-2 min-w-0 flex-1">
+            <Plug className="size-4 text-primary shrink-0 mt-0.5" />
+            <div className="min-w-0 space-y-1">
+              <div className="flex items-baseline gap-2 flex-wrap">
+                <span className="font-mono text-xs px-1.5 py-0.5 rounded bg-muted">
+                  {conn.connector_type}
+                </span>
+                <span className="font-mono text-xs text-foreground/80 truncate">
+                  {conn.source_table}
+                </span>
+              </div>
+              <div className="text-[11px] text-muted-foreground">
+                {checkedLabel}
+              </div>
             </div>
           </div>
+          {canAct && (
+            <div className="flex items-center gap-1 shrink-0">
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => healthMut.mutate()}
+                disabled={busy}
+              >
+                <Activity className="size-3.5 sm:mr-1" />
+                <span className="hidden sm:inline">
+                  {healthMut.isPending
+                    ? t("connections.health.checking")
+                    : t("connections.action.health")}
+                </span>
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={onResync}
+                disabled={busy}
+              >
+                <RefreshCw
+                  className={cn(
+                    "size-3.5 sm:mr-1",
+                    resyncMut.isPending && "animate-spin",
+                  )}
+                />
+                <span className="hidden sm:inline">
+                  {t("connections.action.resync")}
+                </span>
+              </Button>
+            </div>
+          )}
         </div>
-        {canAct && (
-          <div className="flex items-center gap-1 shrink-0">
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => healthMut.mutate()}
-              disabled={busy}
-            >
-              <Activity className="size-3.5 mr-1" />
-              {healthMut.isPending
-                ? t("connections.health.checking")
-                : t("connections.action.health")}
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={onResync}
-              disabled={busy}
-            >
-              <RefreshCw
-                className={cn("size-3.5 mr-1", resyncMut.isPending && "animate-spin")}
-              />
-              {t("connections.action.resync")}
-            </Button>
-          </div>
-        )}
+        <div className="flex items-center gap-2 flex-wrap">
+          <ConnectionHealthBadge status={conn.last_health_status} />
+          <CrawlBadge conn={conn} />
+        </div>
       </CardContent>
     </Card>
   );
@@ -198,7 +209,7 @@ function CrawlBadge({ conn }: { conn: import("@/lib/endpoints").ConnectionRead }
         })}
       >
         <AlertTriangle className="size-3.5 mr-1" />
-        Crawl failed
+        {t("detail.connection.crawl_failed.short")}
       </Badge>
     );
   }
@@ -218,13 +229,15 @@ function CrawlBadge({ conn }: { conn: import("@/lib/endpoints").ConnectionRead }
         title={summary}
       >
         <AlertTriangle className="size-3.5 mr-1" />
-        Drift +{c.columns_added}/-{c.columns_removed}
+        {t("detail.connection.crawl_drift.short", {
+          added: c.columns_added,
+          removed: c.columns_removed,
+        })}
         {c.columns_type_changed > 0 ? `/Δ${c.columns_type_changed}` : ""}
       </Badge>
     );
   }
 
-  // Clean run — quiet success badge with timestamp tooltip.
   return (
     <Badge
       variant="outline"
@@ -234,7 +247,7 @@ function CrawlBadge({ conn }: { conn: import("@/lib/endpoints").ConnectionRead }
       })}
     >
       <CheckCircle2 className="size-3.5 mr-1" />
-      Crawled
+      {t("detail.connection.crawl_clean.short")}
     </Badge>
   );
 }

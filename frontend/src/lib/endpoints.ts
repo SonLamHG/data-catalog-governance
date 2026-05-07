@@ -124,6 +124,38 @@ export const endpoints = {
         body: fd,
       });
     },
+    bulkEdit: (file: File) => {
+      const fd = new FormData();
+      fd.append("file", file);
+      return api<ImportJobResult>("/datasets/bulk-edit", {
+        method: "POST",
+        body: fd,
+      });
+    },
+    /**
+     * Trigger a CSV download of the catalog via the protected /export.csv
+     * endpoint. We can't `window.open(url)` because the browser won't attach
+     * our Bearer token; fetch + Blob URL is the standard workaround.
+     */
+    exportDownload: async (): Promise<{ blobUrl: string; filename: string }> => {
+      const { API_BASE_URL, API_PREFIX } = await import("./config");
+      const { getStoredToken } = await import("./auth");
+      const token = getStoredToken();
+      const res = await fetch(
+        `${API_BASE_URL}${API_PREFIX}/datasets/export.csv`,
+        {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        },
+      );
+      if (!res.ok) {
+        throw new Error(`Export failed: ${res.status} ${res.statusText}`);
+      }
+      const blob = await res.blob();
+      return {
+        blobUrl: URL.createObjectURL(blob),
+        filename: "datasets.csv",
+      };
+    },
   },
 
   connections: {
@@ -156,6 +188,11 @@ export const endpoints = {
       }),
     resync: (id: number) =>
       api<ResyncSchemaResponse>(`/connections/${id}/resync`, { method: "POST" }),
+    uploadCsv: (form: FormData) =>
+      api<UploadCsvResponse>("/datasets/upload-csv", {
+        method: "POST",
+        body: form,
+      }),
   },
 
   search: {
@@ -219,6 +256,10 @@ export const endpoints = {
 
   dashboard: {
     get: () => api<Dashboard>("/dashboard"),
+    driftSummary: (hours = 24) =>
+      api<DriftSummaryResponse>("/dashboard/drift-summary", {
+        query: { hours },
+      }),
   },
 
   violations: {
@@ -712,6 +753,37 @@ export type ScanJobStatus = {
   score: number | null;
   error: string | null;
   error_type: string | null;
+};
+
+// ---- Phase 5 — drift summary -------------------------------------------
+
+export type DriftEvent = {
+  dataset_id: number;
+  dataset_name: string;
+  completed_at: string;
+  status: "completed" | "failed";
+  columns_added: number;
+  columns_removed: number;
+  columns_type_changed: number;
+  columns_nullable_changed: number;
+};
+
+export type DriftSummaryResponse = {
+  window_hours: number;
+  drift_events: DriftEvent[];
+  failed_crawls: DriftEvent[];
+};
+
+// ---- Phase 6 — CSV upload ----------------------------------------------
+
+export type UploadCsvResponse = {
+  dataset_id: number;
+  dataset_name: string;
+  connection_id: number;
+  columns_created: number;
+  file_size_bytes: number;
+  stored_path: string;
+  created_at: string;
 };
 
 // ---- v2 types (hand-written; openapi-typescript regen will replace) ------

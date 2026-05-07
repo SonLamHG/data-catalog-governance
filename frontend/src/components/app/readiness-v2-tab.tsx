@@ -171,6 +171,12 @@ export function ReadinessV2Tab({
     isPending: asyncAssess.isPending,
   };
 
+  function assessButtonLabel(): string {
+    if (asyncAssess.phase === "pending") return t("assess.async.queued");
+    if (asyncAssess.phase === "running") return t("assess.async.running");
+    return a ? t("assess.button.recompute") : t("assess.button.first");
+  }
+
   const transitionMutation = useMutation({
     mutationFn: ({
       assessmentId,
@@ -266,11 +272,7 @@ export function ReadinessV2Tab({
                 ) : (
                   <Sparkles />
                 )}
-                {assessMutation.isPending
-                  ? "Đang chấm..."
-                  : a
-                    ? "Chấm lại"
-                    : "Chấm tự động"}
+                {assessButtonLabel()}
               </Button>
             )}
           </div>
@@ -329,7 +331,7 @@ export function ReadinessV2Tab({
                       {assessMutation.isPending && (
                         <Loader2 className="size-4 mr-2 animate-spin" />
                       )}
-                      Chấm tự động
+                      {assessButtonLabel()}
                     </Button>
                   ) : undefined
                 }

@@ -72,6 +72,7 @@ def assess(
             # Lazy imports avoid pulling the connector layer at module import.
             from app.services.connection_service import resolve_connection_dsn
             from app.services.readiness.connectors import get_connector
+            from app.services.readiness.connectors import csv_file  # noqa: F401 — register
             from app.services.readiness.connectors import postgres  # noqa: F401 — register
 
             connector = get_connector(source.connector_type, resolve_connection_dsn(source))

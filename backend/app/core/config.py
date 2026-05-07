@@ -37,6 +37,15 @@ class Settings(BaseSettings):
     SECRET_STORE_BACKEND: str = "local"
     FERNET_KEY: str = ""
 
+    # CSV upload storage (Phase 6 — CSV connector)
+    # Directory where uploaded CSVs are persisted. Connectors read from here on
+    # every readiness scan, so the path must be stable across worker restarts.
+    # In production point at a mounted volume / S3FS mount.
+    CSV_UPLOAD_DIR: str = "data_uploads"
+    # Hard cap on individual upload size. CSV connector streams everything so
+    # memory isn't the constraint — the cap is for catalog-storage cost + UX.
+    CSV_UPLOAD_MAX_BYTES: int = 50 * 1024 * 1024  # 50 MB
+
     model_config = {"env_file": ["../.env", ".env"], "env_file_encoding": "utf-8", "extra": "ignore"}
 
 

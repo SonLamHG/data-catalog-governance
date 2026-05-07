@@ -47,12 +47,6 @@ export function Sidebar() {
       items: [
         { href: "/violations", label: t("nav.violations"), icon: ShieldAlert },
         {
-          href: "/connect",
-          label: t("nav.connect"),
-          icon: Plug,
-          roles: ["admin", "data_steward"],
-        },
-        {
           href: "/connections",
           label: t("nav.connections"),
           icon: Plug,
