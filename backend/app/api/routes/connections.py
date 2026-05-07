@@ -43,6 +43,8 @@ from app.schemas.connection import (
     ConnectionTestRequest,
     ConnectionTestResponse,
     ConnectionUpdateRequest,
+    ListTablesRequest,
+    ListTablesResponse,
     RegisterFromConnectionRequest,
     RegisterFromConnectionResponse,
     ResyncSchemaResponse,
@@ -52,6 +54,22 @@ from app.services import connection_service
 from app.services.readiness.connectors import ConnectorError
 
 router = APIRouter(prefix="/connections", tags=["connections"])
+
+
+@router.post("/list-tables", response_model=ListTablesResponse)
+def list_source_tables(
+    payload: ListTablesRequest,
+    current_user: User = Depends(require_role("admin", "data_steward")),
+):
+    """Step-1 wizard helper: enumerate tables visible at this DSN so the user
+    picks from a dropdown instead of typing schema/table by memory.
+
+    Errors come back as `ok=false` envelope (consistent with /test).
+    """
+    return connection_service.list_tables(
+        connector_type=payload.connector_type,
+        dsn=payload.dsn,
+    )
 
 
 @router.post("/test", response_model=ConnectionTestResponse)
@@ -327,4 +345,6 @@ def upload_csv_dataset(
         file_size_bytes=bytes_written,
         stored_path=str(stored_path),
         created_at=result.created_at,
+        assess_job_id=result.assess_job_id,
+        classify_job_id=result.classify_job_id,
     )

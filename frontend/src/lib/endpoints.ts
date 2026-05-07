@@ -159,6 +159,11 @@ export const endpoints = {
   },
 
   connections: {
+    listTables: (body: ListTablesRequest) =>
+      api<ListTablesResponse>("/connections/list-tables", {
+        method: "POST",
+        body,
+      }),
     test: (body: ConnectionTestRequest) =>
       api<ConnectionTestResponse>("/connections/test", {
         method: "POST",
@@ -602,6 +607,18 @@ export const CONNECTOR_TYPES = [
 ] as const;
 export type ConnectorType = (typeof CONNECTOR_TYPES)[number];
 
+export type ListTablesRequest = {
+  connector_type: ConnectorType;
+  dsn: string;
+};
+
+export type ListTablesResponse = {
+  ok: boolean;
+  connector_type: string;
+  tables: string[];
+  error: string | null;
+};
+
 export type ConnectionTestRequest = {
   connector_type: ConnectorType;
   dsn: string;
@@ -648,6 +665,9 @@ export type RegisterFromConnectionResponse = {
   columns_updated: number;
   connection_id: number;
   created_at: string;
+  // Phase 8 — auto-fire scoring jobs. null = not fired (disabled / recent / err)
+  assess_job_id: number | null;
+  classify_job_id: number | null;
 };
 
 // ---- Phase 2 — connection lifecycle types -------------------------------
@@ -784,6 +804,9 @@ export type UploadCsvResponse = {
   file_size_bytes: number;
   stored_path: string;
   created_at: string;
+  // Phase 8 — same auto-fire job ids as RegisterFromConnectionResponse
+  assess_job_id: number | null;
+  classify_job_id: number | null;
 };
 
 // ---- v2 types (hand-written; openapi-typescript regen will replace) ------

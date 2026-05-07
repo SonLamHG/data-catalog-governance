@@ -11,11 +11,13 @@ import {
   ChevronRight,
   Plug,
 } from "lucide-react";
+import { AutoScoreProgress } from "@/components/app/auto-score-progress";
 import {
   CONNECTOR_TYPES,
   endpoints,
   type ConnectionTestResponse,
   type ConnectorType,
+  type ListTablesResponse,
   type RegisterFromConnectionResponse,
 } from "@/lib/endpoints";
 import { useAuth } from "@/lib/auth";
@@ -67,16 +69,48 @@ export default function ConnectPage() {
   const [dsn, setDsn] = useState("");
   const [sourceTable, setSourceTable] = useState("");
 
+  // Two probes feed step 1:
+  //   1. tablesResult — from POST /connections/list-tables (after user clicks "Connect")
+  //   2. testResult   — from POST /connections/test once user picks a table
+  // The dropdown of tables drives sourceTable selection so the user never has to
+  // memorise schema/table names.
+  const [tablesResult, setTablesResult] = useState<ListTablesResponse | null>(
+    null,
+  );
   const [testResult, setTestResult] = useState<ConnectionTestResponse | null>(
     null,
   );
 
-  const testMutation = useMutation({
+  const listTablesMutation = useMutation({
     mutationFn: () =>
+      endpoints.connections.listTables({
+        connector_type: connectorType,
+        dsn,
+      }),
+    onSuccess: (resp) => {
+      setTablesResult(resp);
+      // Reset downstream state so a re-connect doesn't carry stale schema
+      setTestResult(null);
+      setSourceTable("");
+      if (!resp.ok) {
+        toast.error(t("connect.toast.connect_fail"), {
+          description: resp.error ?? undefined,
+        });
+      } else if (resp.tables.length === 0) {
+        toast.warning(t("connect.tables.empty"));
+      }
+    },
+    onError: (err: Error) => {
+      toast.error(t("connect.toast.connect_fail"), { description: err.message });
+    },
+  });
+
+  const testMutation = useMutation({
+    mutationFn: (table: string) =>
       endpoints.connections.test({
         connector_type: connectorType,
         dsn,
-        source_table: sourceTable,
+        source_table: table,
       }),
     onSuccess: (resp) => {
       setTestResult(resp);
@@ -97,6 +131,11 @@ export default function ConnectPage() {
       toast.error(t("connect.toast.test_fail"), { description: err.message });
     },
   });
+
+  function onPickTable(table: string) {
+    setSourceTable(table);
+    if (table) testMutation.mutate(table);
+  }
 
   // ---- Step 2 — business metadata ---------------------------------------
   const [datasetName, setDatasetName] = useState("");
@@ -146,8 +185,8 @@ export default function ConnectPage() {
     },
   });
 
-  const canTest =
-    !!dsn.trim() && !!sourceTable.trim() && !testMutation.isPending;
+  const canConnect = !!dsn.trim() && !listTablesMutation.isPending;
+  const tablesAvailable = tablesResult?.ok && tablesResult.tables.length > 0;
   const step2Open = !!testResult?.ok;
   const canRegister =
     step2Open &&
@@ -225,6 +264,10 @@ export default function ConnectPage() {
                 value={String(registerResult.columns_updated)}
               />
             </div>
+            <AutoScoreProgress
+              assessJobId={registerResult.assess_job_id}
+              classifyJobId={registerResult.classify_job_id}
+            />
             <div className="flex gap-2 pt-2">
               <Link
                 href={`/catalog/${registerResult.dataset_id}`}
@@ -269,9 +312,13 @@ export default function ConnectPage() {
               </Label>
               <Select
                 value={connectorType}
-                onValueChange={(v) =>
-                  setConnectorType((v as ConnectorType) ?? "postgres")
-                }
+                onValueChange={(v) => {
+                  setConnectorType((v as ConnectorType) ?? "postgres");
+                  // Reset probes since connector_type changed
+                  setTablesResult(null);
+                  setTestResult(null);
+                  setSourceTable("");
+                }}
               >
                 <SelectTrigger id="connector_type" className="w-full h-8">
                   <SelectValue />
@@ -286,50 +333,88 @@ export default function ConnectPage() {
               </Select>
             </div>
             <div className="space-y-1.5 md:col-span-2">
-              <Label htmlFor="source_table">
-                {t("connect.field.source_table")}
-              </Label>
+              <Label htmlFor="dsn">{t("connect.field.dsn")}</Label>
               <Input
-                id="source_table"
-                placeholder="public.orders"
-                value={sourceTable}
-                onChange={(e) => setSourceTable(e.target.value)}
+                id="dsn"
+                type="text"
+                autoComplete="off"
+                spellCheck={false}
+                placeholder="postgresql+psycopg://user:pass@host:5432/db"
+                value={dsn}
+                onChange={(e) => {
+                  setDsn(e.target.value);
+                  // Stale dropdown: invalidate when DSN changes
+                  setTablesResult(null);
+                  setTestResult(null);
+                  setSourceTable("");
+                }}
+                className="font-mono text-xs"
               />
               <p className="text-xs text-muted-foreground">
-                {t("connect.field.source_table.hint")}
+                {t("connect.field.dsn.hint")}
               </p>
             </div>
           </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="dsn">{t("connect.field.dsn")}</Label>
-            <Input
-              id="dsn"
-              type="text"
-              autoComplete="off"
-              spellCheck={false}
-              placeholder="postgresql+psycopg://user:pass@host:5432/db"
-              value={dsn}
-              onChange={(e) => setDsn(e.target.value)}
-              className="font-mono text-xs"
-            />
-            <p className="text-xs text-muted-foreground">
-              {t("connect.field.dsn.hint")}
-            </p>
-          </div>
+
           <div className="flex gap-2 items-center pt-1">
             <Button
-              onClick={() => testMutation.mutate()}
-              disabled={!canTest}
+              onClick={() => listTablesMutation.mutate()}
+              disabled={!canConnect}
               size="sm"
             >
-              {testMutation.isPending
-                ? t("connect.testing")
-                : t("connect.test")}
+              {listTablesMutation.isPending
+                ? t("connect.connecting")
+                : t("connect.connect")}
             </Button>
-            {testResult && (
-              <TestResultBadge ok={testResult.ok} error={testResult.error} t={t} />
+            {tablesResult && !tablesResult.ok && (
+              <ConnectErrorBadge error={tablesResult.error} t={t} />
+            )}
+            {tablesResult?.ok && (
+              <Badge
+                variant="outline"
+                className="border-emerald-200 bg-emerald-50 text-emerald-700 font-medium"
+              >
+                <CheckCircle2 className="size-3.5 mr-1" />
+                {t("connect.tables.found", { count: tablesResult.tables.length })}
+              </Badge>
             )}
           </div>
+
+          {tablesAvailable && (
+            <div className="space-y-1.5 pt-2 border-t">
+              <Label htmlFor="source_table">
+                {t("connect.field.source_table")}
+              </Label>
+              <Select
+                value={sourceTable}
+                onValueChange={(v) => onPickTable(v ?? "")}
+              >
+                <SelectTrigger id="source_table" className="w-full font-mono text-xs">
+                  <SelectValue placeholder={t("connect.tables.placeholder")} />
+                </SelectTrigger>
+                <SelectContent>
+                  {tablesResult!.tables.map((tbl) => (
+                    <SelectItem key={tbl} value={tbl} className="font-mono text-xs">
+                      {tbl}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">
+                {t("connect.tables.hint")}
+              </p>
+              {testMutation.isPending && (
+                <p className="text-xs text-muted-foreground">
+                  {t("connect.testing")}
+                </p>
+              )}
+              {testResult && !testResult.ok && (
+                <p className="text-xs text-red-600">
+                  {testResult.error}
+                </p>
+              )}
+            </div>
+          )}
         </CardContent>
       </Card>
 
@@ -583,26 +668,13 @@ export default function ConnectPage() {
   );
 }
 
-function TestResultBadge({
-  ok,
+function ConnectErrorBadge({
   error,
   t,
 }: {
-  ok: boolean;
   error: string | null;
   t: ReturnType<typeof useTranslations>;
 }) {
-  if (ok) {
-    return (
-      <Badge
-        variant="outline"
-        className="border-emerald-200 bg-emerald-50 text-emerald-700 font-medium"
-      >
-        <CheckCircle2 className="size-3.5 mr-1" />
-        OK
-      </Badge>
-    );
-  }
   return (
     <div className="flex items-center gap-2 min-w-0">
       <Badge

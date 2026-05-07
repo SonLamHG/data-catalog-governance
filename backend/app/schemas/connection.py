@@ -32,6 +32,21 @@ class ConnectionTestResponse(BaseModel):
     error: str | None = None
 
 
+class ListTablesRequest(BaseModel):
+    """Step-1 wizard probe — no source_table required (we're discovering it)."""
+    connector_type: str
+    dsn: str
+
+
+class ListTablesResponse(BaseModel):
+    """Returned by /connections/list-tables. Errors come back as ok=false
+    rather than 500 so the wizard can show field-level validation."""
+    ok: bool
+    connector_type: str
+    tables: list[str] = []
+    error: str | None = None
+
+
 class RegisterFromConnectionRequest(BaseModel):
     # connection
     connector_type: str
@@ -58,6 +73,10 @@ class RegisterFromConnectionResponse(BaseModel):
     columns_updated: int
     connection_id: int
     created_at: datetime
+    # Phase 8 — auto-fire scoring jobs. Null means "not fired" (either
+    # disabled, no key, or a fresh result existed within skip-recent window).
+    assess_job_id: int | None = None
+    classify_job_id: int | None = None
 
 
 # ---- Phase 2 — lifecycle CRUD --------------------------------------------
@@ -149,3 +168,6 @@ class UploadCsvResponse(BaseModel):
     file_size_bytes: int
     stored_path: str  # absolute path on the catalog host (admin debug aid)
     created_at: datetime
+    # Phase 8 — same auto-scoring fields as RegisterFromConnectionResponse
+    assess_job_id: int | None = None
+    classify_job_id: int | None = None

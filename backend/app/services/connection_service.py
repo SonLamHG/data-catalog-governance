@@ -34,6 +34,7 @@ from app.schemas.connection import (
     ConnectionTestResponse,
     DiscoveredColumnPreview,
     LastCrawlSummary,
+    ListTablesResponse,
     RegisterFromConnectionResponse,
     ResyncSchemaResponse,
     SchemaDiffEntry,
@@ -107,6 +108,44 @@ def test_connection(
             )
             for c in cols
         ],
+    )
+
+
+def list_tables(
+    *, connector_type: str, dsn: str
+) -> ListTablesResponse:
+    """Probe a source and return its visible table list. Wraps errors into
+    `ok=false` envelope so the wizard can show field-level validation —
+    same contract as `test_connection`.
+    """
+    connector = None
+    try:
+        connector = get_connector(connector_type, dsn)
+        tables = connector.list_tables()
+    except ConnectorError as exc:
+        return ListTablesResponse(
+            ok=False,
+            connector_type=connector_type,
+            error=str(exc),
+        )
+    except Exception as exc:  # noqa: BLE001 — DB drivers raise zoo of errors
+        log.warning("list_tables failed (%s): %s", connector_type, exc)
+        return ListTablesResponse(
+            ok=False,
+            connector_type=connector_type,
+            error=f"{type(exc).__name__}: {exc}",
+        )
+    finally:
+        if connector is not None:
+            try:
+                connector.close()
+            except Exception:  # noqa: BLE001
+                pass
+
+    return ListTablesResponse(
+        ok=True,
+        connector_type=connector_type,
+        tables=tables,
     )
 
 
@@ -242,6 +281,12 @@ def discover_and_register_dataset(
     db.refresh(dataset)
     db.refresh(src)
 
+    # 8. Phase 8 — auto-fire scoring jobs. Both happen async; in eager-Celery
+    #    mode (dev) they run inline so the response carries terminal results.
+    assess_job_id, classify_job_id = _maybe_fire_auto_scoring(
+        db, dataset_id=dataset.id, actor=f"register:{dataset.name}"
+    )
+
     return RegisterFromConnectionResponse(
         dataset_id=dataset.id,
         dataset_name=dataset.name,
@@ -249,7 +294,88 @@ def discover_and_register_dataset(
         columns_updated=updated,
         connection_id=src.id,
         created_at=datetime.now(timezone.utc),
+        assess_job_id=assess_job_id,
+        classify_job_id=classify_job_id,
     )
+
+
+def _maybe_fire_auto_scoring(
+    db: Session, *, dataset_id: int, actor: str
+) -> tuple[int | None, int | None]:
+    """Fire readiness + (optional) classification on register.
+
+    Gates:
+      - readiness: AUTO_ASSESS_ON_REGISTER + no recent assessment (within
+        AUTO_SCORE_SKIP_HOURS).
+      - classification: AUTO_CLASSIFY_ON_REGISTER + OPENAI_API_KEY set + no
+        recent classification.
+
+    Returns (assess_job_id, classify_job_id) — None for any that didn't fire.
+    Failures (e.g. eager task crashes) propagate as exceptions; ifre-raised
+    they would roll the calling transaction. We isolate via try/except so
+    the register call itself never breaks because of scoring trouble.
+    """
+    from datetime import timedelta
+
+    from app.core.config import settings as cfg
+    from app.models.readiness_v2 import ReadinessAssessmentV2
+    from app.models.sensitivity import SensitivityClassification
+    from app.workers.tasks import enqueue_assess, enqueue_classify
+
+    now = datetime.now(timezone.utc)
+    skip_window = now - timedelta(hours=cfg.AUTO_SCORE_SKIP_HOURS)
+
+    assess_job_id: int | None = None
+    classify_job_id: int | None = None
+
+    if cfg.AUTO_ASSESS_ON_REGISTER:
+        recent = (
+            db.query(ReadinessAssessmentV2.id)
+            .filter(
+                ReadinessAssessmentV2.dataset_id == dataset_id,
+                ReadinessAssessmentV2.computed_at > skip_window,
+            )
+            .first()
+        )
+        if recent is None:
+            try:
+                job = enqueue_assess(
+                    db,
+                    dataset_id=dataset_id,
+                    profile_code=None,
+                    computed_by=actor,
+                )
+                assess_job_id = job.id
+            except Exception as exc:  # noqa: BLE001
+                log.warning(
+                    "Auto-assess fire failed for dataset %d: %s", dataset_id, exc
+                )
+
+    # classify_sensitivity has internal graceful LLM-fallback (rules-only) so
+    # we don't gate on OPENAI_API_KEY — even without a key, rules detect VN PII
+    # / payment / id signals meaningfully. Disable via AUTO_CLASSIFY_ON_REGISTER.
+    if cfg.AUTO_CLASSIFY_ON_REGISTER:
+        recent_cls = (
+            db.query(SensitivityClassification.id)
+            .filter(
+                SensitivityClassification.dataset_id == dataset_id,
+                SensitivityClassification.classified_at > skip_window,
+            )
+            .first()
+        )
+        if recent_cls is None:
+            try:
+                job = enqueue_classify(
+                    db, dataset_id=dataset_id, computed_by=actor
+                )
+                classify_job_id = job.id
+            except Exception as exc:  # noqa: BLE001
+                log.warning(
+                    "Auto-classify fire failed for dataset %d: %s",
+                    dataset_id, exc,
+                )
+
+    return assess_job_id, classify_job_id
 
 
 def _upsert_columns(

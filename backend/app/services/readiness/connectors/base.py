@@ -81,6 +81,16 @@ class Connector(Protocol):
         """
         ...
 
+    def list_tables(self) -> list[str]:
+        """Return all queryable tables in this connection.
+
+        For Postgres: every base table outside `pg_catalog` / `information_schema`,
+        as `schema.table`. CSV: a single-element list of the file's display name.
+        Used by the wizard's table picker so users don't have to memorise
+        schema/table names.
+        """
+        ...
+
     def count(self, table: str) -> int:
         """Exact row count of `table`."""
         ...

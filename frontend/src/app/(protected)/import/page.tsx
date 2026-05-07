@@ -37,6 +37,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { AutoScoreProgress } from "@/components/app/auto-score-progress";
 import { cn } from "@/lib/utils";
 
 const MAX_SIZE = 10 * 1024 * 1024;
@@ -302,6 +303,10 @@ function UploadAsDatasetPanel({ t }: { t: ReturnType<typeof useTranslations> }) 
           <div className="text-xs text-muted-foreground font-mono break-all">
             {result.stored_path}
           </div>
+          <AutoScoreProgress
+            assessJobId={result.assess_job_id}
+            classifyJobId={result.classify_job_id}
+          />
           <div className="flex gap-2 pt-2">
             <Link
               href={`/catalog/${result.dataset_id}`}

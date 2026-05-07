@@ -226,10 +226,18 @@ export const en: Record<TranslationKey, string> = {
     "e.g. postgresql+psycopg://user:pass@host:5432/db. Stored plaintext for now — Phase 4 moves to vault.",
   "connect.field.source_table": "Source table",
   "connect.field.source_table.hint": "e.g. public.orders or just orders (defaults to public schema)",
+  "connect.connect": "Connect",
+  "connect.connecting": "Connecting...",
+  "connect.tables.found": "Found {count} tables",
+  "connect.tables.empty":
+    "Connection ok but no tables visible — service account lacks privileges or DB is empty",
+  "connect.tables.placeholder": "-- Pick a table --",
+  "connect.tables.hint": "Pick a table to load schema preview",
   "connect.test": "Test connection",
-  "connect.testing": "Connecting...",
+  "connect.testing": "Loading schema...",
   "connect.test.ok": "Connection ok — discovered {count} columns, {rows} rows",
   "connect.test.fail": "Connection failed",
+  "connect.toast.connect_fail": "Could not reach source",
   "connect.preview.title": "Discovered schema",
   "connect.preview.empty": "No columns found — table may not exist or service account lacks permissions.",
   "connect.preview.col.name": "Column",
@@ -394,6 +402,14 @@ export const en: Record<TranslationKey, string> = {
   "assess.async.button": "Assess (async)",
   "assess.button.first": "Run assessment",
   "assess.button.recompute": "Re-run",
+
+  // Auto-score progress (Phase 8)
+  "auto_score.assess": "Readiness assessment",
+  "auto_score.classify": "Sensitivity classification",
+  "auto_score.status.pending": "pending",
+  "auto_score.status.running": "running",
+  "auto_score.status.completed": "completed",
+  "auto_score.status.failed": "failed",
 
   // Dataset edit dialog
   "edit.title": "Edit metadata — {name}",

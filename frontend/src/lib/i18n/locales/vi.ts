@@ -222,10 +222,18 @@ export const vi = {
     "vd: postgresql+psycopg://user:pass@host:5432/db. Lưu plaintext tạm — Phase 4 sẽ chuyển vault.",
   "connect.field.source_table": "Bảng nguồn",
   "connect.field.source_table.hint": "vd: public.orders hoặc orders (mặc định schema public)",
+  "connect.connect": "Connect",
+  "connect.connecting": "Đang kết nối...",
+  "connect.tables.found": "Tìm thấy {count} bảng",
+  "connect.tables.empty":
+    "Kết nối OK nhưng không có bảng nào — credential thiếu quyền hoặc DB rỗng",
+  "connect.tables.placeholder": "-- Chọn bảng --",
+  "connect.tables.hint": "Chọn bảng để xem schema preview",
   "connect.test": "Test connection",
-  "connect.testing": "Đang kết nối...",
+  "connect.testing": "Đang đọc schema...",
   "connect.test.ok": "Kết nối thành công — phát hiện {count} cột, {rows} rows",
   "connect.test.fail": "Kết nối thất bại",
+  "connect.toast.connect_fail": "Không kết nối được tới source",
   "connect.preview.title": "Schema phát hiện được",
   "connect.preview.empty": "Không có cột nào — bảng có thể không tồn tại hoặc account thiếu quyền.",
   "connect.preview.col.name": "Tên cột",
@@ -390,6 +398,14 @@ export const vi = {
   "assess.async.button": "Chấm async",
   "assess.button.first": "Chấm tự động",
   "assess.button.recompute": "Chấm lại",
+
+  // Auto-score progress (Phase 8)
+  "auto_score.assess": "Readiness assess",
+  "auto_score.classify": "Sensitivity classify",
+  "auto_score.status.pending": "đang chờ",
+  "auto_score.status.running": "đang chạy",
+  "auto_score.status.completed": "hoàn tất",
+  "auto_score.status.failed": "thất bại",
 
   // Dataset edit dialog
   "edit.title": "Sửa metadata — {name}",

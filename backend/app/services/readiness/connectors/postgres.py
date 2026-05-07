@@ -73,6 +73,24 @@ class PostgresConnector:
             connect_args={"options": "-c statement_timeout=60000"},  # 60s cap
         )
 
+    def list_tables(self) -> list[str]:
+        """Enumerate base tables visible to the connecting role.
+
+        Filters out PG system schemas. Returns `schema.table`. Order: schema
+        then table name, so the wizard dropdown is alphabetical-friendly.
+        """
+        sql = """
+            SELECT table_schema || '.' || table_name AS qualified
+            FROM information_schema.tables
+            WHERE table_schema NOT IN (
+                'pg_catalog', 'information_schema', 'pg_toast'
+            )
+              AND table_type = 'BASE TABLE'
+            ORDER BY table_schema, table_name
+        """
+        with self._engine.connect() as conn:
+            return [row[0] for row in conn.execute(text(sql)).all()]
+
     def discover_schema(self, table: str) -> list[DiscoveredColumn]:
         """Read column metadata from information_schema + pg_catalog.
 

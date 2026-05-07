@@ -277,7 +277,12 @@ def client_viewer(tmp_path, monkeypatch):
 
 
 def _cleanup_dataset(name: str):
-    """Remove rows the upload endpoint created so tests don't pollute DB."""
+    """Remove rows the upload endpoint created so tests don't pollute DB.
+
+    Phase 8 added auto-fire of readiness + sensitivity on register, so cleanup
+    must also wipe assessments + classifications (FK to Dataset is NOT NULL,
+    cascade is not set on those relationships).
+    """
     db = SessionLocal()
     try:
         ds = db.query(Dataset).filter_by(name=name).first()
@@ -285,16 +290,33 @@ def _cleanup_dataset(name: str):
             return
         from app.models.lineage import LineageEdge
         from app.models.operations import AIJobRun
+        from app.models.readiness import ReadinessAssessment
+        from app.models.readiness_v2 import (
+            ReadinessAssessmentV2,
+            ReadinessMeasureResult,
+        )
+        from app.models.sensitivity import SensitivityClassification
+        from app.models.snapshot import ProfilingSnapshot
 
-        # Lineage edges FK to dataset (target_dataset_id NOT NULL) — delete before dataset.
         db.query(LineageEdge).filter(
             (LineageEdge.target_dataset_id == ds.id)
             | (LineageEdge.source_dataset_id == ds.id)
         ).delete(synchronize_session=False)
+        # Children of v2 assessments first
+        v2_ids = [
+            r.id for r in db.query(ReadinessAssessmentV2.id).filter_by(dataset_id=ds.id).all()
+        ]
+        if v2_ids:
+            db.query(ReadinessMeasureResult).filter(
+                ReadinessMeasureResult.assessment_id.in_(v2_ids)
+            ).delete(synchronize_session=False)
+        db.query(ProfilingSnapshot).filter_by(dataset_id=ds.id).delete()
+        db.query(ReadinessAssessmentV2).filter_by(dataset_id=ds.id).delete()
+        db.query(ReadinessAssessment).filter_by(dataset_id=ds.id).delete()
+        db.query(SensitivityClassification).filter_by(dataset_id=ds.id).delete()
         db.query(DatasetSourceConnection).filter_by(dataset_id=ds.id).delete()
         db.query(DatasetColumn).filter_by(dataset_id=ds.id).delete()
         db.query(AIJobRun).filter_by(dataset_id=ds.id).delete()
-        # Tags + readiness rows are cascade-deletable via Dataset relationships
         db.delete(ds)
         db.commit()
     finally:

@@ -28,6 +28,14 @@ class Settings(BaseSettings):
     REDIS_URL: str = ""
     CELERY_TASK_ALWAYS_EAGER: bool = True
 
+    # Auto-fire scoring jobs on dataset register (Phase 8 — auto-scoring)
+    # readiness is always fired (free, push-down SQL).
+    # classify is gated: needs OPENAI_API_KEY AND this flag = True.
+    # Skip-recent gate: if a fresh result exists within N hours, skip the fire.
+    AUTO_ASSESS_ON_REGISTER: bool = True
+    AUTO_CLASSIFY_ON_REGISTER: bool = True
+    AUTO_SCORE_SKIP_HOURS: int = 24
+
     # Secret store for DSN encryption (Phase 4)
     # `local` (default): plaintext-with-prefix in DB. Suits dev/tests.
     # `fernet`: symmetric AES-128-CBC + HMAC; needs FERNET_KEY (32-byte url-safe

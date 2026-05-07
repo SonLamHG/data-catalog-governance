@@ -871,8 +871,16 @@ def provision_readonly_role(engine: Engine) -> None:
 
 
 def cleanup_existing_catalog_rows(catalog_db, table_names: list[str]) -> None:
-    """Wipe prior demo dataset rows so we re-register cleanly. Cascades through
-    lineage / source / columns / job rows that have FK to dataset_id."""
+    """Wipe prior demo dataset rows so we re-register cleanly.
+
+    Need to cover all FK-children of Dataset (sensitivity_classifications +
+    readiness_assessments aren't cascade-deleted via the ORM relationship).
+    """
+    from app.models.readiness import ReadinessAssessment
+    from app.models.readiness_v2 import ReadinessAssessmentV2, ReadinessMeasureResult
+    from app.models.sensitivity import SensitivityClassification
+    from app.models.snapshot import ProfilingSnapshot
+
     log.info("Cleaning prior demo catalog rows")
     catalog_names = [_catalog_name(t) for t in table_names]
     datasets = (
@@ -881,9 +889,33 @@ def cleanup_existing_catalog_rows(catalog_db, table_names: list[str]) -> None:
     if not datasets:
         return
     ids = [d.id for d in datasets]
+
     catalog_db.query(LineageEdge).filter(
         (LineageEdge.target_dataset_id.in_(ids))
         | (LineageEdge.source_dataset_id.in_(ids))
+    ).delete(synchronize_session=False)
+
+    v2_ids = [
+        r.id
+        for r in catalog_db.query(ReadinessAssessmentV2.id)
+        .filter(ReadinessAssessmentV2.dataset_id.in_(ids))
+        .all()
+    ]
+    if v2_ids:
+        catalog_db.query(ReadinessMeasureResult).filter(
+            ReadinessMeasureResult.assessment_id.in_(v2_ids)
+        ).delete(synchronize_session=False)
+    catalog_db.query(ProfilingSnapshot).filter(
+        ProfilingSnapshot.dataset_id.in_(ids)
+    ).delete(synchronize_session=False)
+    catalog_db.query(ReadinessAssessmentV2).filter(
+        ReadinessAssessmentV2.dataset_id.in_(ids)
+    ).delete(synchronize_session=False)
+    catalog_db.query(ReadinessAssessment).filter(
+        ReadinessAssessment.dataset_id.in_(ids)
+    ).delete(synchronize_session=False)
+    catalog_db.query(SensitivityClassification).filter(
+        SensitivityClassification.dataset_id.in_(ids)
     ).delete(synchronize_session=False)
     catalog_db.query(DatasetSourceConnection).filter(
         DatasetSourceConnection.dataset_id.in_(ids)

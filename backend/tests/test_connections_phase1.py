@@ -186,6 +186,9 @@ def stub_connector_registered():
                 DiscoveredColumn(name="b", data_type="text", nullable=True, ordinal_position=2),
             ]
 
+        def list_tables(self):
+            return ["schema_a.t1", "schema_a.t2", "schema_b.t3"]
+
         def count(self, table):
             return 42
 
@@ -269,6 +272,54 @@ def test_post_connections_test_requires_role(client_viewer):
         json={"connector_type": "postgres", "dsn": "postgres://x", "source_table": "t"},
     )
     assert resp.status_code == 403
+
+
+# ---------------------------------------------------------------------------
+# list-tables endpoint (table picker for wizard step 1)
+# ---------------------------------------------------------------------------
+
+
+def test_list_tables_ok_against_stub(stub_connector_registered):
+    """Stub connector's list_tables → service wraps in ok envelope."""
+    from app.services import connection_service
+
+    resp = connection_service.list_tables(connector_type="stub", dsn="stub://x")
+    assert resp.ok is True
+    assert resp.tables == ["schema_a.t1", "schema_a.t2", "schema_b.t3"]
+    assert resp.error is None
+
+
+def test_list_tables_unreachable_returns_envelope(stub_failing_connector):
+    from app.services import connection_service
+
+    resp = connection_service.list_tables(connector_type="stub_fail", dsn="bad://")
+    assert resp.ok is False
+    assert resp.tables == []
+    assert "cannot reach source" in (resp.error or "")
+
+
+def test_list_tables_route_requires_role(client_viewer):
+    resp = client_viewer.post(
+        "/api/v1/connections/list-tables",
+        json={"connector_type": "postgres", "dsn": "postgres://x"},
+    )
+    assert resp.status_code == 403
+
+
+def test_list_tables_route_returns_envelope_on_failure(client_admin):
+    """Admin can call but bad DSN comes back as ok=false (NOT 500)."""
+    resp = client_admin.post(
+        "/api/v1/connections/list-tables",
+        json={
+            "connector_type": "postgres",
+            "dsn": "postgres://nope:nope@127.0.0.1:1/none",
+        },
+    )
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["ok"] is False
+    assert body["error"]
+    assert body["tables"] == []
 
 
 def test_post_connections_test_returns_failure_envelope(client_admin):

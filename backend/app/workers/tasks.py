@@ -131,6 +131,107 @@ def enqueue_assess(
     return job
 
 
+# ---- Phase 8 — auto-classify on register --------------------------------
+
+
+@celery_app.task(name="ai20k.classify_dataset", bind=True)
+def classify_dataset_task(
+    self,
+    *,
+    job_id: int,
+    dataset_id: int,
+    computed_by: str,
+) -> dict:
+    """Run sensitivity classification in the background.
+
+    Mirror of `assess_dataset_task` but for the classification flow. Catalog
+    auto-fires this on register (when `AUTO_CLASSIFY_ON_REGISTER=True`). The
+    underlying service runs rules + LLM merge and persists a
+    SensitivityClassification row.
+    """
+    from app.services.classification_service import classify_sensitivity
+
+    db = SessionLocal()
+    try:
+        job = db.get(AIJobRun, job_id)
+        if job is None:
+            log.warning("classify_dataset_task: AIJobRun %d missing", job_id)
+            return {"status": "missing_job", "job_id": job_id}
+
+        job.status = "running"
+        db.commit()
+
+        try:
+            classification = classify_sensitivity(db, dataset_id)
+            db.commit()
+            db.refresh(classification)
+
+            job.status = "completed"
+            job.completed_at = datetime.now(timezone.utc)
+            job.result_json = {
+                "classification_id": classification.id,
+                "label": classification.label,
+                "confidence": (
+                    float(classification.confidence)
+                    if classification.confidence is not None
+                    else None
+                ),
+                "personal_data_category": classification.personal_data_category,
+                "model_version": classification.model_version,
+            }
+            db.commit()
+
+            return {
+                "status": "completed",
+                "job_id": job_id,
+                "classification_id": classification.id,
+                "label": classification.label,
+            }
+        except Exception as exc:  # noqa: BLE001
+            log.exception(
+                "classify_dataset_task failed: dataset=%d job=%d",
+                dataset_id, job_id,
+            )
+            db.rollback()
+            job = db.get(AIJobRun, job_id)
+            if job is not None:
+                job.status = "failed"
+                job.completed_at = datetime.now(timezone.utc)
+                job.result_json = {
+                    "error": str(exc),
+                    "error_type": type(exc).__name__,
+                }
+                db.commit()
+            raise
+    finally:
+        db.close()
+
+
+def enqueue_classify(
+    db,
+    *,
+    dataset_id: int,
+    computed_by: str,
+) -> AIJobRun:
+    """Helper: create AIJobRun + dispatch classify task."""
+    job = AIJobRun(
+        dataset_id=dataset_id,
+        job_type="sensitivity_classify",
+        status="pending",
+    )
+    db.add(job)
+    db.commit()
+    db.refresh(job)
+
+    classify_dataset_task.delay(
+        job_id=job.id,
+        dataset_id=dataset_id,
+        computed_by=computed_by,
+    )
+    db.refresh(job)
+    return job
+
+
 # ---- Phase 5 — scheduled crawler ----------------------------------------
 
 

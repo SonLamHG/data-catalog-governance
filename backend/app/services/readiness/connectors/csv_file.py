@@ -183,6 +183,10 @@ class CSVFileConnector:
     def __init__(self, dsn: str) -> None:
         self._path = _parse_csv_dsn(dsn)
 
+    def list_tables(self) -> list[str]:
+        """One file = one table. Return the filename for display."""
+        return [self._path.name]
+
     # The Connector protocol takes a `table` argument so PG can route it to a
     # qualified name. CSV has only one table per connection — we ignore the
     # arg but still type it for protocol conformance.
