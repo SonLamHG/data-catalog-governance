@@ -58,3 +58,64 @@ class RegisterFromConnectionResponse(BaseModel):
     columns_updated: int
     connection_id: int
     created_at: datetime
+
+
+# ---- Phase 2 — lifecycle CRUD --------------------------------------------
+
+
+class ConnectionRead(BaseModel):
+    id: int
+    dataset_id: int
+    dataset_name: str
+    connector_type: str
+    # `dsn` masked for transit (Phase 4 vault); we ship a redacted version
+    dsn_masked: str
+    source_table: str
+    primary_key_columns: list[str] | None = None
+    mandatory_columns: list[str] | None = None
+    freshness_column: str | None = None
+    freshness_sla_days: int | None = None
+    sample_size_cap: int
+    active: bool
+    last_health_check_at: datetime | None = None
+    last_health_status: str | None = None
+    last_health_error: str | None = None
+    created_at: datetime
+
+
+class ConnectionUpdateRequest(BaseModel):
+    """Editable fields. DSN/source_table/connector_type intentionally excluded —
+    those define identity; recreate via /datasets/from-connection if you must
+    change them. Avoids accidentally re-pointing an existing dataset."""
+    primary_key_columns: list[str] | None = None
+    mandatory_columns: list[str] | None = None
+    freshness_column: str | None = None
+    freshness_sla_days: int | None = None
+    sample_size_cap: int | None = None
+    active: bool | None = None
+
+
+class ConnectionHealthResponse(BaseModel):
+    connection_id: int
+    status: str  # ok | failed | unauthorized | timeout
+    error: str | None = None
+    total_rows: int | None = None
+    checked_at: datetime
+
+
+class SchemaDiffEntry(BaseModel):
+    column_name: str
+    change: str  # added | removed | type_changed | nullable_changed
+    before: dict | None = None  # {data_type, nullable} when applicable
+    after: dict | None = None
+
+
+class ResyncSchemaResponse(BaseModel):
+    connection_id: int
+    dataset_id: int
+    columns_added: int
+    columns_removed: int  # NOT actually deleted — just reported
+    columns_type_changed: int
+    columns_nullable_changed: int
+    diff: list[SchemaDiffEntry]
+    resynced_at: datetime

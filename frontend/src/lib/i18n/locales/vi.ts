@@ -256,6 +256,45 @@ export const vi = {
   "connect.need_test_first": "Hãy test connection thành công trước",
 
   "nav.connect": "Connection",
+  "nav.connections": "Connections",
+
+  // Connections list (Phase 2)
+  "connections.title": "Connections",
+  "connections.subtitle":
+    "Live source links cho từng dataset. Health-check + re-sync schema từ đây.",
+  "connections.empty": "Chưa có connection nào. Vào trang Connection để tạo.",
+  "connections.col.dataset": "Dataset",
+  "connections.col.connector": "Connector",
+  "connections.col.source_table": "Source table",
+  "connections.col.health": "Health",
+  "connections.col.checked": "Checked",
+  "connections.col.actions": "Actions",
+  "connections.action.health": "Health-check",
+  "connections.action.resync": "Re-sync schema",
+  "connections.action.delete": "Xoá",
+  "connections.health.never": "Chưa kiểm tra",
+  "connections.health.ok": "OK",
+  "connections.health.failed": "Failed",
+  "connections.health.unauthorized": "Unauthorized",
+  "connections.health.timeout": "Timeout",
+  "connections.health.checking": "Đang kiểm tra...",
+  "connections.health.toast.ok": "Connection ok ({rows} rows)",
+  "connections.health.toast.fail": "Health-check thất bại",
+  "connections.resync.confirm":
+    "Re-sync sẽ đọc schema từ source và cập nhật catalog. Tiếp tục?",
+  "connections.resync.toast.ok":
+    "Schema đồng bộ — thêm {added}, sửa type {type_changed}, sửa nullable {nullable_changed}, source thiếu {removed}",
+  "connections.resync.toast.fail": "Re-sync thất bại",
+  "connections.delete.confirm":
+    "Xoá connection sẽ ngắt liên kết live (dataset và schema vẫn còn). Tiếp tục?",
+  "connections.delete.toast.ok": "Đã xoá connection",
+  "connections.delete.toast.fail": "Xoá thất bại",
+
+  // Catalog detail — connection section
+  "detail.connection.title": "Live source",
+  "detail.connection.none": "Dataset này chưa có connection. Schema được nhập tay qua CSV.",
+  "detail.connection.last_check": "Kiểm tra lần cuối {when}",
+  "detail.connection.never_checked": "Chưa kiểm tra",
 
   // Dataset edit dialog
   "edit.title": "Sửa metadata — {name}",

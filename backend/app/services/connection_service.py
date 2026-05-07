@@ -25,14 +25,20 @@ from sqlalchemy.orm import Session
 from app.models.dataset import Dataset, DatasetColumn, DatasetTag
 from app.models.dataset_source import DatasetSourceConnection
 from app.models.owner import Owner
+from app.repositories import connection_repo
 from app.schemas.connection import (
+    ConnectionHealthResponse,
+    ConnectionRead,
     ConnectionTestResponse,
     DiscoveredColumnPreview,
     RegisterFromConnectionResponse,
+    ResyncSchemaResponse,
+    SchemaDiffEntry,
 )
-from app.services import lineage_service
+from app.services import audit_service, lineage_service
 from app.services.catalog_service import slugify
 from app.services.readiness.connectors import (
+    Connector,
     ConnectorError,
     DiscoveredColumn,
     get_connector,
@@ -40,6 +46,14 @@ from app.services.readiness.connectors import (
 from app.services.readiness.connectors import postgres  # noqa: F401 — register
 
 log = logging.getLogger(__name__)
+
+
+# Health status enum — kept as plain strings to match column type. Centralised
+# so callers don't drift into typos.
+HEALTH_OK = "ok"
+HEALTH_FAILED = "failed"
+HEALTH_UNAUTHORIZED = "unauthorized"
+HEALTH_TIMEOUT = "timeout"
 
 
 def test_connection(
@@ -266,3 +280,337 @@ def _upsert_columns(
                 existing_col.description = col.comment
             updated += 1
     return created, updated
+
+
+# ---- Phase 2 — lifecycle CRUD --------------------------------------------
+
+
+def _mask_dsn(dsn: str) -> str:
+    """Strip password from a DSN for safe display.
+
+    Best-effort — handles standard `scheme://user:pass@host/db` form. If the
+    pattern doesn't match, returns the original string unchanged (better to
+    show something than break the UI). Plaintext storage is still a Phase 4
+    concern; this only protects the read path.
+    """
+    if "://" not in dsn:
+        return dsn
+    scheme, rest = dsn.split("://", 1)
+    if "@" not in rest:
+        return dsn
+    creds, host_part = rest.rsplit("@", 1)
+    if ":" not in creds:
+        # `user@host` form — no password to mask
+        return dsn
+    user, _ = creds.split(":", 1)
+    return f"{scheme}://{user}:***@{host_part}"
+
+
+def to_read(conn: DatasetSourceConnection) -> ConnectionRead:
+    """Map ORM → Pydantic, masking DSN."""
+    return ConnectionRead(
+        id=conn.id,
+        dataset_id=conn.dataset_id,
+        dataset_name=conn.dataset.name if conn.dataset else "",
+        connector_type=conn.connector_type,
+        dsn_masked=_mask_dsn(conn.dsn),
+        source_table=conn.source_table,
+        primary_key_columns=conn.primary_key_columns,
+        mandatory_columns=conn.mandatory_columns,
+        freshness_column=conn.freshness_column,
+        freshness_sla_days=conn.freshness_sla_days,
+        sample_size_cap=conn.sample_size_cap,
+        active=conn.active,
+        last_health_check_at=conn.last_health_check_at,
+        last_health_status=conn.last_health_status,
+        last_health_error=conn.last_health_error,
+        created_at=conn.created_at,
+    )
+
+
+def update_connection(
+    db: Session,
+    *,
+    connection_id: int,
+    actor_id: int,
+    primary_key_columns: list[str] | None = None,
+    mandatory_columns: list[str] | None = None,
+    freshness_column: str | None = None,
+    freshness_sla_days: int | None = None,
+    sample_size_cap: int | None = None,
+    active: bool | None = None,
+) -> DatasetSourceConnection | None:
+    """Patch editable fields. Returns None if connection_id not found.
+
+    Uses sentinel-style: any field passed as `None` is left unchanged. To clear
+    an array/text field explicitly, pass `[]` / `""` — but for arrays SQLA will
+    coerce these to NULL anyway, so the practical clear path is via UI sending
+    `null` (which currently can't be distinguished from "no change"). Phase 3
+    will tighten this with a dedicated PATCH-with-Json-Merge-Patch semantics.
+    """
+    conn = connection_repo.get_connection(db, connection_id)
+    if conn is None:
+        return None
+
+    changes: dict = {}
+    if primary_key_columns is not None:
+        changes["primary_key_columns"] = primary_key_columns
+        conn.primary_key_columns = primary_key_columns
+    if mandatory_columns is not None:
+        changes["mandatory_columns"] = mandatory_columns
+        conn.mandatory_columns = mandatory_columns
+    if freshness_column is not None:
+        changes["freshness_column"] = freshness_column
+        conn.freshness_column = freshness_column
+    if freshness_sla_days is not None:
+        changes["freshness_sla_days"] = freshness_sla_days
+        conn.freshness_sla_days = freshness_sla_days
+    if sample_size_cap is not None:
+        changes["sample_size_cap"] = sample_size_cap
+        conn.sample_size_cap = sample_size_cap
+    if active is not None:
+        changes["active"] = active
+        conn.active = active
+
+    if changes:
+        audit_service.log(
+            db,
+            actor_id=actor_id,
+            action="update_connection",
+            entity_type="dataset_source_connection",
+            entity_id=conn.id,
+            payload={"dataset_id": conn.dataset_id, "changes": changes},
+        )
+    db.commit()
+    db.refresh(conn)
+    return conn
+
+
+def delete_connection(db: Session, *, connection_id: int, actor_id: int) -> bool:
+    """Hard-delete (UNIQUE per dataset_id, easy to recreate).
+
+    The dataset record itself is NOT deleted — only the live source link.
+    Existing dataset_columns stay intact so downstream lineage references
+    survive."""
+    conn = connection_repo.get_connection(db, connection_id)
+    if conn is None:
+        return False
+    audit_service.log(
+        db,
+        actor_id=actor_id,
+        action="delete_connection",
+        entity_type="dataset_source_connection",
+        entity_id=conn.id,
+        payload={
+            "dataset_id": conn.dataset_id,
+            "connector_type": conn.connector_type,
+            "source_table": conn.source_table,
+        },
+    )
+    db.delete(conn)
+    db.commit()
+    return True
+
+
+# ---- Health check + resync schema ---------------------------------------
+
+
+def _classify_error(exc: Exception) -> tuple[str, str]:
+    """Map an exception to (status_code, human_msg).
+
+    Heuristic — driver errors are noisy and inconsistent across PG/SF/BQ. We
+    scan the message for known fragments. Falls back to FAILED with the raw
+    error when nothing matches.
+    """
+    msg = str(exc)
+    lower = msg.lower()
+    if "timeout" in lower or "timed out" in lower:
+        return HEALTH_TIMEOUT, msg
+    if (
+        "authentication" in lower
+        or "permission denied" in lower
+        or "access denied" in lower
+        or "password" in lower
+        or "unauthorized" in lower
+        or "forbidden" in lower
+    ):
+        return HEALTH_UNAUTHORIZED, msg
+    return HEALTH_FAILED, msg
+
+
+def health_check(db: Session, *, connection_id: int) -> ConnectionHealthResponse | None:
+    """Probe the source — `count(table)` is cheap and exercises auth + reachability.
+
+    Persists the result to `last_health_*` columns so list views can render
+    badges without re-probing. Returns None if connection not found."""
+    conn = connection_repo.get_connection(db, connection_id)
+    if conn is None:
+        return None
+
+    now = datetime.now(timezone.utc)
+    status_code = HEALTH_OK
+    error: str | None = None
+    total: int | None = None
+
+    connector: Connector | None = None
+    try:
+        connector = get_connector(conn.connector_type, conn.dsn)
+        total = connector.count(conn.source_table)
+    except ConnectorError as exc:
+        status_code, error = _classify_error(exc)
+    except Exception as exc:  # noqa: BLE001 — DB drivers raise wide range
+        log.warning("health_check failed for connection %d: %s", connection_id, exc)
+        status_code, error = _classify_error(exc)
+    finally:
+        if connector is not None:
+            try:
+                connector.close()
+            except Exception:  # noqa: BLE001
+                pass
+
+    conn.last_health_check_at = now
+    conn.last_health_status = status_code
+    conn.last_health_error = error
+    db.commit()
+
+    return ConnectionHealthResponse(
+        connection_id=connection_id,
+        status=status_code,
+        error=error,
+        total_rows=total,
+        checked_at=now,
+    )
+
+
+def _build_diff(
+    existing: list[DatasetColumn], discovered: list[DiscoveredColumn]
+) -> tuple[list[SchemaDiffEntry], dict[str, int]]:
+    """Compute schema diff. NEVER deletes — `removed` is informational only.
+
+    Returns (entries, counters) where counters has keys: added, removed,
+    type_changed, nullable_changed.
+    """
+    discovered_by_name = {c.name: c for c in discovered}
+    existing_by_name = {c.column_name: c for c in existing}
+
+    entries: list[SchemaDiffEntry] = []
+    added = removed = type_changed = nullable_changed = 0
+
+    for name, disc in discovered_by_name.items():
+        if name not in existing_by_name:
+            entries.append(
+                SchemaDiffEntry(
+                    column_name=name,
+                    change="added",
+                    after={"data_type": disc.data_type, "nullable": disc.nullable},
+                )
+            )
+            added += 1
+            continue
+        ex = existing_by_name[name]
+        if ex.data_type != disc.data_type:
+            entries.append(
+                SchemaDiffEntry(
+                    column_name=name,
+                    change="type_changed",
+                    before={"data_type": ex.data_type, "nullable": ex.nullable},
+                    after={"data_type": disc.data_type, "nullable": disc.nullable},
+                )
+            )
+            type_changed += 1
+        elif ex.nullable != disc.nullable:
+            entries.append(
+                SchemaDiffEntry(
+                    column_name=name,
+                    change="nullable_changed",
+                    before={"data_type": ex.data_type, "nullable": ex.nullable},
+                    after={"data_type": disc.data_type, "nullable": disc.nullable},
+                )
+            )
+            nullable_changed += 1
+
+    for name, ex in existing_by_name.items():
+        if name not in discovered_by_name:
+            entries.append(
+                SchemaDiffEntry(
+                    column_name=name,
+                    change="removed",
+                    before={"data_type": ex.data_type, "nullable": ex.nullable},
+                )
+            )
+            removed += 1
+
+    return entries, {
+        "added": added,
+        "removed": removed,
+        "type_changed": type_changed,
+        "nullable_changed": nullable_changed,
+    }
+
+
+def resync_schema(
+    db: Session, *, connection_id: int, actor_id: int
+) -> ResyncSchemaResponse | None:
+    """Re-discover columns from live source, upsert + audit-log the diff.
+
+    Removed columns are NOT deleted (FK cascade safety + steward-curated
+    metadata preservation) — only reported in the diff payload.
+    """
+    conn = connection_repo.get_connection(db, connection_id)
+    if conn is None:
+        return None
+
+    connector = get_connector(conn.connector_type, conn.dsn)
+    try:
+        discovered = connector.discover_schema(conn.source_table)
+    finally:
+        try:
+            connector.close()
+        except Exception:  # noqa: BLE001
+            pass
+
+    if not discovered:
+        raise ConnectorError(
+            f"No columns discovered for {conn.source_table!r} — table may have "
+            f"been dropped or service account lost SELECT on information_schema"
+        )
+
+    existing_cols = (
+        db.query(DatasetColumn)
+        .filter(DatasetColumn.dataset_id == conn.dataset_id)
+        .all()
+    )
+    diff, counts = _build_diff(existing_cols, discovered)
+
+    # Upsert (same logic as discover_and_register's column path)
+    _upsert_columns(db, conn.dataset_id, discovered)
+
+    now = datetime.now(timezone.utc)
+    conn.last_health_check_at = now
+    conn.last_health_status = HEALTH_OK
+    conn.last_health_error = None
+
+    audit_service.log(
+        db,
+        actor_id=actor_id,
+        action="resync_connection_schema",
+        entity_type="dataset_source_connection",
+        entity_id=conn.id,
+        payload={
+            "dataset_id": conn.dataset_id,
+            "counts": counts,
+            "diff": [d.model_dump() for d in diff],
+        },
+    )
+    db.commit()
+
+    return ResyncSchemaResponse(
+        connection_id=conn.id,
+        dataset_id=conn.dataset_id,
+        columns_added=counts["added"],
+        columns_removed=counts["removed"],
+        columns_type_changed=counts["type_changed"],
+        columns_nullable_changed=counts["nullable_changed"],
+        diff=diff,
+        resynced_at=now,
+    )

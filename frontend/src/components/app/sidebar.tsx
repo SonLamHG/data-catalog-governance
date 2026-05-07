@@ -53,6 +53,12 @@ export function Sidebar() {
           roles: ["admin", "data_steward"],
         },
         {
+          href: "/connections",
+          label: t("nav.connections"),
+          icon: Plug,
+          roles: ["admin", "data_steward"],
+        },
+        {
           href: "/import",
           label: t("nav.import"),
           icon: Upload,

@@ -42,6 +42,10 @@ class DatasetSourceConnection(Base):
     freshness_sla_days = Column(Integer, nullable=True)
     sample_size_cap = Column(Integer, default=100_000, nullable=False)
     active = Column(Boolean, default=True, nullable=False)
+    # Phase 2 health tracking — populated by health_check + auto-set on resync.
+    last_health_check_at = Column(DateTime(timezone=True), nullable=True)
+    last_health_status = Column(String(30), nullable=True)  # ok|failed|unauthorized|timeout
+    last_health_error = Column(Text, nullable=True)
     created_at = Column(
         DateTime(timezone=True),
         default=lambda: datetime.now(timezone.utc),

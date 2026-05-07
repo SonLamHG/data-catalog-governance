@@ -1,18 +1,32 @@
-"""Connection endpoints — Phase 1 of Connector roadmap.
+"""Connection endpoints — Phase 1 + 2 of Connector roadmap.
 
+Phase 1:
   POST /connections/test          — try DSN, return schema preview, no persist
   POST /datasets/from-connection  — create or upsert dataset by introspecting source
+
+Phase 2:
+  GET    /connections             — list (admin/steward)
+  GET    /connections/{id}        — detail
+  PATCH  /connections/{id}        — edit profiling config + active flag
+  DELETE /connections/{id}        — drop the live link (dataset stays)
+  POST   /connections/{id}/health — probe + persist last_health_*
+  POST   /connections/{id}/resync — re-discover schema + audit-log diff
 """
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_db, require_role
 from app.models.user import User
+from app.repositories import connection_repo
 from app.schemas.connection import (
+    ConnectionHealthResponse,
+    ConnectionRead,
     ConnectionTestRequest,
     ConnectionTestResponse,
+    ConnectionUpdateRequest,
     RegisterFromConnectionRequest,
     RegisterFromConnectionResponse,
+    ResyncSchemaResponse,
 )
 from app.services import connection_service
 from app.services.readiness.connectors import ConnectorError
@@ -35,6 +49,111 @@ def test_connection(
         dsn=payload.dsn,
         source_table=payload.source_table,
     )
+
+
+# ---- Phase 2 — lifecycle endpoints --------------------------------------
+
+
+@router.get("", response_model=list[ConnectionRead])
+def list_connections(
+    active_only: bool = Query(False),
+    connector_type: str | None = Query(None),
+    health_status: str | None = Query(None, description="ok | failed | unauthorized | timeout"),
+    dataset_id: int | None = Query(None, description="Return only the connection for this dataset (0 or 1 row)"),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("admin", "data_steward")),
+):
+    rows = connection_repo.list_connections(
+        db,
+        active_only=active_only,
+        connector_type=connector_type,
+        health_status=health_status,
+        dataset_id=dataset_id,
+    )
+    return [connection_service.to_read(r) for r in rows]
+
+
+@router.get("/{connection_id}", response_model=ConnectionRead)
+def get_connection(
+    connection_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("admin", "data_steward")),
+):
+    conn = connection_repo.get_connection(db, connection_id)
+    if conn is None:
+        raise HTTPException(status_code=404, detail="Connection not found")
+    return connection_service.to_read(conn)
+
+
+@router.patch("/{connection_id}", response_model=ConnectionRead)
+def patch_connection(
+    connection_id: int,
+    payload: ConnectionUpdateRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("admin", "data_steward")),
+):
+    conn = connection_service.update_connection(
+        db,
+        connection_id=connection_id,
+        actor_id=current_user.id,
+        primary_key_columns=payload.primary_key_columns,
+        mandatory_columns=payload.mandatory_columns,
+        freshness_column=payload.freshness_column,
+        freshness_sla_days=payload.freshness_sla_days,
+        sample_size_cap=payload.sample_size_cap,
+        active=payload.active,
+    )
+    if conn is None:
+        raise HTTPException(status_code=404, detail="Connection not found")
+    return connection_service.to_read(conn)
+
+
+@router.delete("/{connection_id}", status_code=status.HTTP_204_NO_CONTENT)
+def remove_connection(
+    connection_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("admin", "data_steward")),
+):
+    ok = connection_service.delete_connection(
+        db, connection_id=connection_id, actor_id=current_user.id
+    )
+    if not ok:
+        raise HTTPException(status_code=404, detail="Connection not found")
+
+
+@router.post("/{connection_id}/health", response_model=ConnectionHealthResponse)
+def check_health(
+    connection_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("admin", "data_steward")),
+):
+    """On-demand probe. Updates `last_health_*` on the connection row."""
+    result = connection_service.health_check(db, connection_id=connection_id)
+    if result is None:
+        raise HTTPException(status_code=404, detail="Connection not found")
+    return result
+
+
+@router.post("/{connection_id}/resync", response_model=ResyncSchemaResponse)
+def resync(
+    connection_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("admin", "data_steward")),
+):
+    """Re-introspect schema + upsert dataset_columns. Reports a diff (added,
+    removed, type_changed, nullable_changed) and audit-logs it.
+
+    Removed columns are NOT deleted — see service docstring.
+    """
+    try:
+        result = connection_service.resync_schema(
+            db, connection_id=connection_id, actor_id=current_user.id
+        )
+    except ConnectorError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    if result is None:
+        raise HTTPException(status_code=404, detail="Connection not found")
+    return result
 
 
 # Mounted under the datasets path even though it's in the connections router,

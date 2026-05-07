@@ -137,6 +137,25 @@ export const endpoints = {
         method: "POST",
         body,
       }),
+    list: (params: ConnectionListParams = {}) =>
+      api<ConnectionRead[]>("/connections", {
+        query: params as Record<string, string | number | boolean | undefined>,
+      }),
+    byDataset: (datasetId: number) =>
+      api<ConnectionRead[]>("/connections", {
+        query: { dataset_id: datasetId },
+      }),
+    get: (id: number) => api<ConnectionRead>(`/connections/${id}`),
+    patch: (id: number, body: ConnectionPatchBody) =>
+      api<ConnectionRead>(`/connections/${id}`, { method: "PATCH", body }),
+    delete: (id: number) =>
+      api<void>(`/connections/${id}`, { method: "DELETE" }),
+    health: (id: number) =>
+      api<ConnectionHealthResponse>(`/connections/${id}/health`, {
+        method: "POST",
+      }),
+    resync: (id: number) =>
+      api<ResyncSchemaResponse>(`/connections/${id}/resync`, { method: "POST" }),
   },
 
   search: {
@@ -574,6 +593,77 @@ export type RegisterFromConnectionResponse = {
   columns_updated: number;
   connection_id: number;
   created_at: string;
+};
+
+// ---- Phase 2 — connection lifecycle types -------------------------------
+
+export const HEALTH_STATUSES = [
+  "ok",
+  "failed",
+  "unauthorized",
+  "timeout",
+] as const;
+export type HealthStatus = (typeof HEALTH_STATUSES)[number];
+
+export type ConnectionRead = {
+  id: number;
+  dataset_id: number;
+  dataset_name: string;
+  connector_type: string;
+  dsn_masked: string;
+  source_table: string;
+  primary_key_columns: string[] | null;
+  mandatory_columns: string[] | null;
+  freshness_column: string | null;
+  freshness_sla_days: number | null;
+  sample_size_cap: number;
+  active: boolean;
+  last_health_check_at: string | null;
+  last_health_status: HealthStatus | null;
+  last_health_error: string | null;
+  created_at: string;
+};
+
+export type ConnectionListParams = {
+  active_only?: boolean;
+  connector_type?: string;
+  health_status?: HealthStatus;
+  dataset_id?: number;
+};
+
+export type ConnectionPatchBody = {
+  primary_key_columns?: string[] | null;
+  mandatory_columns?: string[] | null;
+  freshness_column?: string | null;
+  freshness_sla_days?: number | null;
+  sample_size_cap?: number | null;
+  active?: boolean | null;
+};
+
+export type ConnectionHealthResponse = {
+  connection_id: number;
+  status: HealthStatus;
+  error: string | null;
+  total_rows: number | null;
+  checked_at: string;
+};
+
+export type SchemaDiffEntry = {
+  column_name: string;
+  change: "added" | "removed" | "type_changed" | "nullable_changed";
+  before: { data_type: string; nullable: boolean } | null;
+  after: { data_type: string; nullable: boolean } | null;
+};
+
+export type ResyncSchemaResponse = {
+  connection_id: number;
+  dataset_id: number;
+  columns_added: number;
+  columns_removed: number;
+  columns_type_changed: number;
+  columns_nullable_changed: number;
+  diff: SchemaDiffEntry[];
+  resynced_at: string;
 };
 
 // ---- v2 types (hand-written; openapi-typescript regen will replace) ------

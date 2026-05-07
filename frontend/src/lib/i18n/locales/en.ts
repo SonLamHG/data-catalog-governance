@@ -260,6 +260,45 @@ export const en: Record<TranslationKey, string> = {
   "connect.need_test_first": "Test the connection successfully first",
 
   "nav.connect": "Connection",
+  "nav.connections": "Connections",
+
+  // Connections list (Phase 2)
+  "connections.title": "Connections",
+  "connections.subtitle":
+    "Live source links per dataset. Health-check + re-sync schema from here.",
+  "connections.empty": "No connections yet. Visit the Connection page to create one.",
+  "connections.col.dataset": "Dataset",
+  "connections.col.connector": "Connector",
+  "connections.col.source_table": "Source table",
+  "connections.col.health": "Health",
+  "connections.col.checked": "Checked",
+  "connections.col.actions": "Actions",
+  "connections.action.health": "Health-check",
+  "connections.action.resync": "Re-sync schema",
+  "connections.action.delete": "Delete",
+  "connections.health.never": "Never checked",
+  "connections.health.ok": "OK",
+  "connections.health.failed": "Failed",
+  "connections.health.unauthorized": "Unauthorized",
+  "connections.health.timeout": "Timeout",
+  "connections.health.checking": "Checking...",
+  "connections.health.toast.ok": "Connection ok ({rows} rows)",
+  "connections.health.toast.fail": "Health-check failed",
+  "connections.resync.confirm":
+    "Re-sync will read schema from source and update the catalog. Continue?",
+  "connections.resync.toast.ok":
+    "Schema synced — {added} added, {type_changed} type changes, {nullable_changed} nullable changes, {removed} removed from source",
+  "connections.resync.toast.fail": "Re-sync failed",
+  "connections.delete.confirm":
+    "Deleting the connection severs the live link (dataset and schema remain). Continue?",
+  "connections.delete.toast.ok": "Connection deleted",
+  "connections.delete.toast.fail": "Delete failed",
+
+  // Catalog detail — connection section
+  "detail.connection.title": "Live source",
+  "detail.connection.none": "No connection. Schema was entered manually via CSV.",
+  "detail.connection.last_check": "Last checked {when}",
+  "detail.connection.never_checked": "Never checked",
 
   // Dataset edit dialog
   "edit.title": "Edit metadata — {name}",

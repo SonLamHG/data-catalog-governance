@@ -46,6 +46,7 @@ import { LineageGraph } from "@/components/app/lineage-graph";
 import { LineageList } from "@/components/app/lineage-list";
 import { ReadinessV2Tab } from "@/components/app/readiness-v2-tab";
 import { EmptyState } from "@/components/app/empty-state";
+import { ConnectionStatusCard } from "@/components/app/connection-status-card";
 import { useAuth } from "@/lib/auth";
 import { flags } from "@/lib/feature-flags";
 
@@ -330,7 +331,8 @@ export default function DatasetDetailPage({
           <TabsTrigger value="lineage">{t("detail.tab.lineage")}</TabsTrigger>
         </TabsList>
 
-        <TabsContent value="schema" className="pt-4">
+        <TabsContent value="schema" className="pt-4 space-y-4">
+          <ConnectionStatusCard datasetId={ds.id} />
           {ds.columns.length === 0 ? (
             <Card>
               <CardContent>
