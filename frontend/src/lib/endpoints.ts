@@ -126,6 +126,19 @@ export const endpoints = {
     },
   },
 
+  connections: {
+    test: (body: ConnectionTestRequest) =>
+      api<ConnectionTestResponse>("/connections/test", {
+        method: "POST",
+        body,
+      }),
+    register: (body: RegisterFromConnectionRequest) =>
+      api<RegisterFromConnectionResponse>("/datasets/from-connection", {
+        method: "POST",
+        body,
+      }),
+  },
+
   search: {
     filters: () => api<FilterOptions>("/filters"),
     search: (q: string, page = 1, page_size = 20) =>
@@ -503,6 +516,64 @@ export type ReadinessV2DriftHistory = {
   dataset_id: number;
   baseline_snapshot_id: number | null;
   points: ReadinessV2DriftPoint[];
+};
+
+// ---- Connections (Phase 1 of Connector roadmap) -------------------------
+
+export const CONNECTOR_TYPES = [
+  "postgres",
+  "snowflake",
+  "bigquery",
+  "s3",
+] as const;
+export type ConnectorType = (typeof CONNECTOR_TYPES)[number];
+
+export type ConnectionTestRequest = {
+  connector_type: ConnectorType;
+  dsn: string;
+  source_table: string;
+};
+
+export type DiscoveredColumnPreview = {
+  name: string;
+  data_type: string;
+  nullable: boolean;
+  ordinal_position: number;
+  comment: string | null;
+};
+
+export type ConnectionTestResponse = {
+  ok: boolean;
+  connector_type: string;
+  source_table: string;
+  total_rows: number | null;
+  columns: DiscoveredColumnPreview[];
+  error: string | null;
+};
+
+export type RegisterFromConnectionRequest = {
+  connector_type: ConnectorType;
+  dsn: string;
+  source_table: string;
+  dataset_name: string;
+  description?: string | null;
+  business_description?: string | null;
+  source_system: string;
+  owner_team?: string | null;
+  tags?: string[];
+  primary_key_columns?: string[] | null;
+  mandatory_columns?: string[] | null;
+  freshness_column?: string | null;
+  freshness_sla_days?: number | null;
+};
+
+export type RegisterFromConnectionResponse = {
+  dataset_id: number;
+  dataset_name: string;
+  columns_created: number;
+  columns_updated: number;
+  connection_id: number;
+  created_at: string;
 };
 
 // ---- v2 types (hand-written; openapi-typescript regen will replace) ------

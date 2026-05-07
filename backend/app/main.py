@@ -6,6 +6,7 @@ from app.api.routes import (
     ai,
     audit,
     auth,
+    connections,
     dashboard,
     datasets,
     dpia,
@@ -40,6 +41,8 @@ app.add_middleware(
 prefix = settings.API_PREFIX
 app.include_router(auth.router, prefix=prefix)
 app.include_router(datasets.router, prefix=prefix)
+app.include_router(connections.router, prefix=prefix)
+app.include_router(connections.dataset_router, prefix=prefix)
 app.include_router(search.router, prefix=prefix)
 app.include_router(ai.router, prefix=prefix)
 app.include_router(readiness.router, prefix=prefix)

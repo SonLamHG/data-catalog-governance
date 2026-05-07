@@ -24,6 +24,7 @@ from app.services.readiness.connectors.base import (
     ColumnStats,
     Connector,
     ConnectorError,
+    DiscoveredColumn,
     SampleResult,
     register_connector,
 )
@@ -46,6 +47,16 @@ def _quote_qualified(table: str) -> str:
     raise ConnectorError(f"Invalid table identifier: {table!r}")
 
 
+def _split_schema_table(table: str) -> tuple[str, str]:
+    """Return (schema, table) — defaults to 'public' if unqualified."""
+    parts = table.split(".")
+    if len(parts) == 1:
+        return "public", parts[0]
+    if len(parts) == 2:
+        return parts[0], parts[1]
+    raise ConnectorError(f"Invalid table identifier: {table!r}")
+
+
 @register_connector("postgres")
 class PostgresConnector:
     connector_type = "postgres"
@@ -61,6 +72,59 @@ class PostgresConnector:
             pool_recycle=300,
             connect_args={"options": "-c statement_timeout=60000"},  # 60s cap
         )
+
+    def discover_schema(self, table: str) -> list[DiscoveredColumn]:
+        """Read column metadata from information_schema + pg_catalog.
+
+        Comments come from `pg_catalog.col_description(oid, attnum)`. We join
+        on `pg_class` to resolve the oid for the target relation.
+        """
+        schema, table_name = _split_schema_table(table)
+        # Bind names as parameters — never interpolate into SQL string.
+        sql = """
+            SELECT
+                c.column_name,
+                c.data_type,
+                c.udt_name,
+                c.character_maximum_length,
+                c.is_nullable,
+                c.ordinal_position,
+                pgd.description AS comment
+            FROM information_schema.columns c
+            LEFT JOIN pg_catalog.pg_class pgc
+                ON pgc.relname = c.table_name
+                AND pgc.relnamespace = (
+                    SELECT oid FROM pg_catalog.pg_namespace WHERE nspname = c.table_schema
+                )
+            LEFT JOIN pg_catalog.pg_description pgd
+                ON pgd.objoid = pgc.oid AND pgd.objsubid = c.ordinal_position
+            WHERE c.table_schema = :schema AND c.table_name = :table
+            ORDER BY c.ordinal_position
+        """
+        with self._engine.connect() as conn:
+            rows = conn.execute(text(sql), {"schema": schema, "table": table_name}).mappings().all()
+
+        out: list[DiscoveredColumn] = []
+        for r in rows:
+            # Render type as user expects: "varchar(255)", "int4", "timestamptz".
+            # information_schema's `data_type` is verbose ("character varying");
+            # `udt_name` is the short Postgres name. Prefer udt_name + length.
+            udt = r["udt_name"]
+            length = r["character_maximum_length"]
+            if length is not None and udt in ("varchar", "bpchar", "char"):
+                rendered = f"{udt}({length})"
+            else:
+                rendered = udt or r["data_type"]
+            out.append(
+                DiscoveredColumn(
+                    name=r["column_name"],
+                    data_type=rendered,
+                    nullable=r["is_nullable"] == "YES",
+                    ordinal_position=int(r["ordinal_position"]),
+                    comment=r["comment"],
+                )
+            )
+        return out
 
     def count(self, table: str) -> int:
         sql = f"SELECT COUNT(*) AS n FROM {_quote_qualified(table)}"
