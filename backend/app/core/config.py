@@ -46,6 +46,19 @@ class Settings(BaseSettings):
     # memory isn't the constraint — the cap is for catalog-storage cost + UX.
     CSV_UPLOAD_MAX_BYTES: int = 50 * 1024 * 1024  # 50 MB
 
+    # Demo warehouse (separate PG cluster) — used by `scripts/seed_warehouse.py`
+    # and stored as the DSN inside `dataset_source_connections` for seeded
+    # demo datasets. Default points at the docker-compose `warehouse` service
+    # (profile=warehouse), accessible from the host on 5434.
+    WAREHOUSE_URL: str = (
+        "postgresql+psycopg://postgres:postgres@localhost:5434/warehouse"
+    )
+    # The DSN that gets stored in catalog (i.e. what the connector resolves
+    # later) uses a least-privilege read-only user. Seed script provisions it.
+    WAREHOUSE_READONLY_URL: str = (
+        "postgresql+psycopg://wh_reader:demo_pw@localhost:5434/warehouse"
+    )
+
     model_config = {"env_file": ["../.env", ".env"], "env_file_encoding": "utf-8", "extra": "ignore"}
 
 
