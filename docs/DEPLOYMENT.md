@@ -1,6 +1,6 @@
 # Production Deployment — AI20K-153
 
-Kiến trúc 4 container, chạy sau 1 nginx reverse proxy.
+Kiến trúc 5 container, chạy sau 1 nginx reverse proxy.
 
 ```
                  [Internet]
@@ -17,11 +17,13 @@ Kiến trúc 4 container, chạy sau 1 nginx reverse proxy.
            │ :8000  │ │  :3000   │
            └───┬────┘ └──────────┘
                │
-               ▼
-           ┌────────┐
-           │   db   │  (postgres:16, volume persistent)
-           │ :5432  │
-           └────────┘
+       ┌───────┴────────┐
+       ▼                ▼
+   ┌────────┐      ┌──────────┐
+   │   db   │      │warehouse │  (Phase 6 demo data —
+   │ :5432  │      │  :5432   │   separate cluster, sample
+   │catalog │      │  ecom.*  │   e-commerce data)
+   └────────┘      └──────────┘
 ```
 
 ## Files
@@ -76,8 +78,9 @@ Cùng script xử lý re-deploy: pull code mới → rebuild images → rolling 
 ### Bắt buộc (script fail nếu thiếu)
 | Biến | Ghi chú |
 |------|---------|
-| `POSTGRES_PASSWORD` | Mạnh, 24+ ký tự. `openssl rand -base64 32` |
+| `POSTGRES_PASSWORD` | Catalog DB. Mạnh, 24+ ký tự. `openssl rand -base64 32` |
 | `JWT_SECRET` | 64+ hex. `openssl rand -hex 32` |
+| `WAREHOUSE_PG_PASSWORD` | Warehouse PG admin (Phase 6). Khác `POSTGRES_PASSWORD` để tách blast radius |
 
 ### Nên chỉnh cho prod
 | Biến | Default | Khuyến nghị prod |
@@ -91,6 +94,66 @@ Cùng script xử lý re-deploy: pull code mới → rebuild images → rolling 
 |------|----------|
 | `OPENAI_API_KEY` | Bật readiness hybrid (rules + LLM). Trống → rules-only |
 | `NEXT_PUBLIC_API_URL` | Trống nếu FE/BE cùng domain (qua nginx). Điền nếu khác domain |
+| `WH_READER_PASSWORD` | Read-only role catalog dùng để query warehouse. Default `demo_pw` (đổi thực sự cho prod) |
+
+## Demo warehouse — kết nối DSN
+
+Phase 6 connector showcase. Warehouse là Postgres riêng, chứa sample data
+e-commerce (50k orders, 50k customers, 16k products, …). Catalog kết nối qua
+`dataset_source_connections.dsn_ref` với DSN dạng read-only:
+
+```
+postgresql+psycopg://wh_reader:<WH_READER_PASSWORD>@warehouse:5432/warehouse
+```
+
+### Khi nào dùng DSN này
+
+1. **Tự động**: `seed_warehouse.py` chạy 1 lần lúc deploy → register 9 dataset
+   với DSN này (resolve qua `WAREHOUSE_READONLY_URL` env vào `dataset_source_connections.dsn_ref`)
+2. **Thủ công ở UI**: vào `/connect` wizard → paste DSN này vào field DSN +
+   bất kỳ table name nào trong schema `ecom` (vd: `ecom.customers`,
+   `ecom.orders`) → Test → Register
+
+### Hostname gotcha
+
+| Context | DSN dùng |
+|---------|----------|
+| **Trong Docker network** (backend container → warehouse container) | `warehouse:5432` ← service name |
+| **Từ host machine** (dev test, psql client trên laptop) | `localhost:5434` ← host port mapping |
+
+`localhost:5434` chỉ hoạt động ở dev profile (`docker-compose --profile=warehouse up`)
+khi container expose port. Trong prod compose, port không expose ra host →
+backend BẮT BUỘC dùng service name `warehouse:5432`.
+
+### Tables có thể truy cập (schema `ecom`)
+
+```
+ecom.customers          50,000 rows  (PK: customer_id, freshness: updated_at)
+ecom.orders             50,000 rows  (PK: order_id, freshness: updated_at)
+ecom.order_items        ~52,000 rows (composite PK: order_id + order_item_id)
+ecom.payments           ~52,000 rows (composite PK)
+ecom.reviews            ~30,000 rows
+ecom.products           16,000 rows
+ecom.geolocation        50,000 rows
+ecom.sellers            1,500 rows
+ecom.product_categories 10 rows
+```
+
+### Default credentials
+
+```
+user:     wh_reader
+password: ${WH_READER_PASSWORD}    # default: demo_pw (env override)
+host:     warehouse                # service name in Docker network
+host:     localhost                # from host machine (dev only)
+port:     5432 (Docker) | 5434 (host mapping)
+database: warehouse
+schema:   ecom
+```
+
+**Bảo mật**: `wh_reader` chỉ có quyền `SELECT` trên schema `ecom`. Nếu DSN
+leak, attacker không thể write/delete data warehouse + không thể truy cập
+catalog DB (cluster khác, cred khác). Provision qua `seed_warehouse.py`.
 
 ## Healthchecks
 
