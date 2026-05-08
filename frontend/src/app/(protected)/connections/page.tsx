@@ -143,14 +143,16 @@ export default function ConnectionsPage() {
   }
 
   return (
-    <div className="p-6 space-y-5 max-w-6xl">
+    <div className="p-6 space-y-5">
       <div className="flex items-end justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold flex items-center gap-2">
-            <Plug className="size-5 text-primary" />
+        <div className="space-y-1">
+          <h1 className="font-heading text-2xl font-semibold tracking-tight flex items-center gap-2">
+            <span className="inline-flex size-8 items-center justify-center rounded-lg bg-gradient-to-br from-primary/20 to-primary/5 ring-1 ring-primary/20 text-primary">
+              <Plug className="size-4" />
+            </span>
             {t("connections.title")}
           </h1>
-          <p className="text-sm text-muted-foreground mt-1">
+          <p className="text-sm text-muted-foreground">
             {t("connections.subtitle")}
           </p>
         </div>

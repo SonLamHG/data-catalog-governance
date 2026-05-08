@@ -31,6 +31,19 @@ from app.services.readiness.measures.common import MeasureContext
 log = logging.getLogger(__name__)
 
 
+# Maps V2 tier (0-5) to V1 readiness level enum used by the dataset list view.
+# The list endpoint reads `dataset.readiness_level` directly; this keeps the
+# UI in sync with the V2 assessment without requiring a schema migration.
+_TIER_TO_LEVEL = {
+    0: "not_assessed",
+    1: "findable",
+    2: "understandable",
+    3: "accessible",
+    4: "trustworthy",
+    5: "safe",
+}
+
+
 def assess(
     db: Session,
     dataset_id: int,
@@ -151,6 +164,11 @@ def assess(
                 method_used=result.method_used,
             )
         )
+
+    # Backfill denormalized readiness fields read by the dataset list view.
+    dataset.readiness_score = round(agg.score, 2)
+    dataset.readiness_level = _TIER_TO_LEVEL.get(agg.tier, "not_assessed")
+    db.flush()
 
     # ---- Snapshot capture (Phase 4) -------------------------------------
     # If we have a connector, take a sample and record per-column stats. This

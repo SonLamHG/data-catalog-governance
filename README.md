@@ -51,6 +51,37 @@ pip install -r requirements.txt
 python -m src.agent
 ```
 
+## Demo Warehouse (AI20K-153 catalog)
+
+The catalog ships with a separate Postgres "warehouse" container holding
+50k+ rows of synthetic e-commerce data (Phase 6 connector showcase). After
+deploy, the catalog auto-registers 9 datasets pointing at it.
+
+### DSN to use the warehouse from the catalog
+
+```
+postgresql+psycopg://wh_reader:<WH_READER_PASSWORD>@warehouse:5432/warehouse
+```
+
+- **Hostname** is the Docker service name `warehouse` — not `localhost`.
+  Backend resolves it via Docker DNS.
+- **From the host machine** (e.g. `psql` on your laptop): use `localhost:5434`
+  instead. Port mapping only works in dev profile (`docker-compose --profile=warehouse up`).
+- **Default `WH_READER_PASSWORD`**: `demo_pw`. Override via `.env.production`.
+
+### Available tables (schema `ecom`)
+
+`customers`, `orders`, `order_items`, `payments`, `reviews`, `products`,
+`product_categories`, `sellers`, `geolocation` — see
+[docs/DEPLOYMENT.md](./docs/DEPLOYMENT.md#demo-warehouse--kết-nối-dsn) for
+row counts and primary keys.
+
+### Use it in the UI
+
+`/connect` wizard → paste the DSN above + table name like `ecom.customers`
+→ Test → Register. Schema is auto-discovered, readiness + sensitivity
+score automatically.
+
 ## Weekly Journal
 
 Update **[JOURNAL.md](./JOURNAL.md)** at the end of every week to document your product-building journey:
