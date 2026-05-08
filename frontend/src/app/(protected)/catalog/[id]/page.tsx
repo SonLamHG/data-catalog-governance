@@ -3,7 +3,7 @@
 import { use, useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, ArrowLeft, Database, Sparkles, Loader2, Pencil, ShieldCheck, Upload, ChevronDown, ChevronUp } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Database, Sparkles, Loader2, Pencil, ShieldCheck, Trash2, Upload, ChevronDown, ChevronUp } from "lucide-react";
 import { toast } from "sonner";
 
 import { ApiError } from "@/lib/api";
@@ -42,6 +42,7 @@ import { ReadinessBar } from "@/components/app/readiness-bar";
 import { SensitivityReviewDialog } from "@/components/app/sensitivity-review-dialog";
 import { ReadinessReviewDialog } from "@/components/app/readiness-review-dialog";
 import { DatasetEditDialog } from "@/components/app/dataset-edit-dialog";
+import { DatasetDeleteDialog } from "@/components/app/dataset-delete-dialog";
 import { LineageGraph } from "@/components/app/lineage-graph";
 import { LineageList } from "@/components/app/lineage-list";
 import { ReadinessV2Tab } from "@/components/app/readiness-v2-tab";
@@ -148,6 +149,7 @@ export default function DatasetDetailPage({
   const [classifying, setClassifying] = useState(false);
   const [lineageView, setLineageView] = useState<"graph" | "list">("graph");
   const [activeTab, setActiveTab] = useState<string>("readiness");
+  const [showDelete, setShowDelete] = useState(false);
 
   const query = useQuery({
     queryKey: ["dataset", datasetId],
@@ -302,9 +304,27 @@ export default function DatasetDetailPage({
                 {t("detail.reassess")}
               </Button>
             )}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setShowDelete(true)}
+              className="text-red-600 hover:text-red-700 hover:bg-red-50 border-red-200"
+              title={t("dataset_delete.menu")}
+            >
+              <Trash2 className="size-3.5" />
+            </Button>
           </div>
         )}
       </div>
+
+      {canWrite && (
+        <DatasetDeleteDialog
+          datasetId={ds.id}
+          datasetName={ds.name}
+          open={showDelete}
+          onOpenChange={setShowDelete}
+        />
+      )}
 
       {/* Status strip: always-visible KPIs, click jumps to corresponding tab */}
       <StatusStrip

@@ -403,6 +403,27 @@ export const en: Record<TranslationKey, string> = {
   "assess.button.first": "Run assessment",
   "assess.button.recompute": "Re-run",
 
+  // Dataset delete (Phase 9)
+  "dataset_delete.menu": "Delete dataset",
+  "dataset_delete.title": "Delete dataset {name}?",
+  "dataset_delete.subtitle":
+    "This is irreversible. All metadata, the live connection, and history will be permanently removed.",
+  "dataset_delete.impact_label": "Will be removed:",
+  "dataset_delete.impact.columns": "All schema columns + tags",
+  "dataset_delete.impact.connection": "Source connection (CSV files on disk are unlinked)",
+  "dataset_delete.impact.lineage": "Lineage edges (source + target) + column-level lineage",
+  "dataset_delete.impact.readiness": "Readiness assessments (v1 + v2) + measure results",
+  "dataset_delete.impact.sensitivity": "Sensitivity classifications + DPIA",
+  "dataset_delete.impact.violations": "Policy violations",
+  "dataset_delete.impact.jobs": "AI job run history",
+  "dataset_delete.impact.csv": "Profiling snapshots",
+  "dataset_delete.type_to_confirm": "Type '{name}' exactly to confirm:",
+  "dataset_delete.cancel": "Cancel",
+  "dataset_delete.confirm": "Permanently delete",
+  "dataset_delete.deleting": "Deleting...",
+  "dataset_delete.toast.ok": "Deleted {name}",
+  "dataset_delete.toast.fail": "Delete failed",
+
   // Auto-score progress (Phase 8)
   "auto_score.assess": "Readiness assessment",
   "auto_score.classify": "Sensitivity classification",

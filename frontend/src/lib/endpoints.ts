@@ -112,6 +112,8 @@ export const endpoints = {
         method: "PATCH",
         body,
       }),
+    delete: (id: number) =>
+      api<DatasetDeleteResponse>(`/datasets/${id}`, { method: "DELETE" }),
   },
 
   imports: {
@@ -773,6 +775,22 @@ export type ScanJobStatus = {
   score: number | null;
   error: string | null;
   error_type: string | null;
+};
+
+// ---- Phase 9 — dataset delete ------------------------------------------
+
+export type DatasetDeleteResponse = {
+  dataset_id: number;
+  dataset_name: string;
+  columns: number;
+  source_connection_removed: boolean;
+  lineage_edges: number;
+  column_lineage_edges: number;
+  readiness_assessments: number;
+  sensitivity_classifications: number;
+  policy_violations: number;
+  ai_job_runs: number;
+  csv_file_unlinked: boolean;
 };
 
 // ---- Phase 5 — drift summary -------------------------------------------

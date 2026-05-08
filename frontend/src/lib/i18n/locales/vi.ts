@@ -399,6 +399,27 @@ export const vi = {
   "assess.button.first": "Chấm tự động",
   "assess.button.recompute": "Chấm lại",
 
+  // Dataset delete (Phase 9)
+  "dataset_delete.menu": "Xoá dataset",
+  "dataset_delete.title": "Xoá dataset {name}?",
+  "dataset_delete.subtitle":
+    "Hành động không thể hoàn tác. Mọi metadata + connection + history sẽ bị xoá vĩnh viễn.",
+  "dataset_delete.impact_label": "Sẽ xoá luôn:",
+  "dataset_delete.impact.columns": "Tất cả schema columns + tags",
+  "dataset_delete.impact.connection": "Source connection (nếu là CSV thì xoá luôn file trên disk)",
+  "dataset_delete.impact.lineage": "Lineage edges (cả source và target) + column-level lineage",
+  "dataset_delete.impact.readiness": "Readiness assessments (v1 + v2) + measure results",
+  "dataset_delete.impact.sensitivity": "Sensitivity classifications + DPIA",
+  "dataset_delete.impact.violations": "Policy violations",
+  "dataset_delete.impact.jobs": "AI job run history",
+  "dataset_delete.impact.csv": "Profiling snapshots",
+  "dataset_delete.type_to_confirm": "Gõ chính xác '{name}' để xác nhận:",
+  "dataset_delete.cancel": "Huỷ",
+  "dataset_delete.confirm": "Xoá vĩnh viễn",
+  "dataset_delete.deleting": "Đang xoá...",
+  "dataset_delete.toast.ok": "Đã xoá {name}",
+  "dataset_delete.toast.fail": "Xoá thất bại",
+
   // Auto-score progress (Phase 8)
   "auto_score.assess": "Readiness assess",
   "auto_score.classify": "Sensitivity classify",

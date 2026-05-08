@@ -832,7 +832,10 @@ def overlay_vn_pii(engine: Engine, rng: random.Random) -> None:
 
 
 READONLY_ROLE = "wh_reader"
-READONLY_PASSWORD = "demo_pw"  # noqa: S105 — demo only, documented in config
+# Allow override via env so prod (docker-compose.prod.yml) can rotate the
+# wh_reader password without editing this file. Falls back to demo_pw for
+# local dev where setup is laissez-faire.
+READONLY_PASSWORD = os.environ.get("WH_READER_PASSWORD", "demo_pw")  # noqa: S105
 
 
 def provision_readonly_role(engine: Engine) -> None:

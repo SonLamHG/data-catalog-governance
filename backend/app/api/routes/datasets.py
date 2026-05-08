@@ -9,6 +9,7 @@ from app.repositories import dataset_repo
 from app.schemas.common import PaginatedResponse
 from app.schemas.dataset import (
     ColumnSchema,
+    DatasetDeleteResponse,
     DatasetDetail,
     DatasetSummary,
     DatasetUpdateRequest,
@@ -18,7 +19,7 @@ from app.schemas.import_job import ImportJobResult
 from app.schemas.lineage import LineageEdge as LineageEdgeSchema, LineageGraphResponse
 from app.schemas.readiness import ReadinessDimensionScore, ReadinessResult
 from app.schemas.sensitivity import SensitivityResult
-from app.services import catalog_service, lineage_service
+from app.services import catalog_service, dataset_service, lineage_service
 from app.api.routes.lineage import build_graph_response
 
 MAX_LINEAGE_DEPTH = 10
@@ -205,6 +206,41 @@ def get_dataset(dataset_id: int, db: Session = Depends(get_db)):
     if not ds:
         raise HTTPException(status_code=404, detail="Dataset not found")
     return _build_detail(ds, db)
+
+
+@router.delete("/{dataset_id}", response_model=DatasetDeleteResponse)
+def delete_dataset_endpoint(
+    dataset_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("admin", "data_steward")),
+):
+    """Hard-delete a dataset and every dependent row.
+
+    Removes the source connection (and its CSV file if applicable), all
+    columns, lineage edges, readiness assessments, sensitivity
+    classifications, policy violations, and audit job rows. Action is
+    audit-logged with full impact counts before the delete commits.
+
+    This is destructive and irreversible — FE must confirm with the user.
+    """
+    # Snapshot the name for the response before the row vanishes.
+    ds = db.get(Dataset, dataset_id)
+    if ds is None:
+        raise HTTPException(status_code=404, detail="Dataset not found")
+    name = ds.name
+
+    impact = dataset_service.delete_dataset(
+        db, dataset_id=dataset_id, actor_id=current_user.id
+    )
+    if impact is None:
+        # Race: row vanished between get + delete. Treat as 404.
+        raise HTTPException(status_code=404, detail="Dataset not found")
+
+    return DatasetDeleteResponse(
+        dataset_id=dataset_id,
+        dataset_name=name,
+        **impact,
+    )
 
 
 @router.get("/{dataset_id}/lineage/upstream", response_model=LineageGraphResponse)
