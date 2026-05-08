@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from app.models.dataset import Dataset, DatasetColumn, DatasetTag
 from app.models.operations import ImportJob
 from app.models.owner import Owner
-from app.services import lineage_service, policy_service
+from app.services import classification_service, lineage_service, policy_service
 from app.workers.tasks import enqueue_assess
 
 log = logging.getLogger(__name__)
@@ -339,11 +339,13 @@ def import_from_csv(
         except Exception as e:
             errors.append({"row": i, "message": str(e)})
 
-    # Auto-assess readiness + detect policy violations for each imported dataset.
-    # Phase 3: readiness assess goes through the Celery task queue. In dev/test
-    # eager-mode, the task runs sync so the import job still completes with
-    # readiness scored — but in prod-async mode the import returns fast and
-    # workers process scan jobs in parallel.
+    # Auto-classify → assess readiness → detect policy violations for each imported dataset.
+    # Order follows sequence diagram: Classification must precede Readiness so the
+    # "safe" dimension has a sensitivity_level to score against.
+    # Phase 3: classification runs sync (fast — rules + LLM on metadata only),
+    # readiness assess goes through the Celery task queue. In dev/test eager-mode
+    # the task runs sync so the import job still completes with readiness scored;
+    # in prod-async mode the import returns fast and workers process scan jobs in parallel.
     # Policy violations stay sync (no profiling needed, runs in <100ms).
     db.flush()
     for row in datasets_reader:
@@ -353,6 +355,10 @@ def import_from_csv(
         dataset = db.query(Dataset).filter(Dataset.name == name).first()
         if not dataset:
             continue
+        try:
+            classification_service.classify_sensitivity(db, dataset.id)
+        except Exception as e:
+            log.warning(f"Auto-classification failed for {name}: {e}")
         try:
             enqueue_assess(
                 db,
