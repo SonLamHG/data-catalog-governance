@@ -69,12 +69,18 @@ def assess(
     connector = None
     if source is not None:
         try:
+            # Lazy imports avoid pulling the connector layer at module import.
+            from app.services.connection_service import resolve_connection_dsn
             from app.services.readiness.connectors import get_connector
+            from app.services.readiness.connectors import csv_file  # noqa: F401 — register
             from app.services.readiness.connectors import postgres  # noqa: F401 — register
 
-            connector = get_connector(source.connector_type, source.dsn)
+            connector = get_connector(source.connector_type, resolve_connection_dsn(source))
         except ConnectorError as exc:
             log.warning("Connector unavailable for dataset %d: %s", dataset_id, exc)
+            connector = None
+        except Exception as exc:  # noqa: BLE001 — DSN resolution can fail too
+            log.warning("DSN resolution failed for dataset %d: %s", dataset_id, exc)
             connector = None
 
     ctx = MeasureContext(dataset=dataset, source=source, connector=connector)

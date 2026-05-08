@@ -6,6 +6,7 @@ from app.api.routes import (
     ai,
     audit,
     auth,
+    connections,
     dashboard,
     datasets,
     dpia,
@@ -15,6 +16,7 @@ from app.api.routes import (
     readiness_v2_compliance,
     readiness_v2_governance,
     readiness_v2_ml,
+    scan_jobs,
     search,
     violations,
 )
@@ -40,6 +42,8 @@ app.add_middleware(
 prefix = settings.API_PREFIX
 app.include_router(auth.router, prefix=prefix)
 app.include_router(datasets.router, prefix=prefix)
+app.include_router(connections.router, prefix=prefix)
+app.include_router(connections.dataset_router, prefix=prefix)
 app.include_router(search.router, prefix=prefix)
 app.include_router(ai.router, prefix=prefix)
 app.include_router(readiness.router, prefix=prefix)
@@ -53,6 +57,7 @@ app.include_router(violations.router, prefix=prefix)
 app.include_router(lineage.router, prefix=prefix)
 app.include_router(audit.router, prefix=prefix)
 app.include_router(admin_users.router, prefix=prefix)
+app.include_router(scan_jobs.router, prefix=prefix)
 
 
 @app.get("/health")

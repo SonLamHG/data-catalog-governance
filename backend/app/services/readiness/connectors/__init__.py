@@ -10,8 +10,16 @@ from app.services.readiness.connectors.base import (
     ColumnStats,
     Connector,
     ConnectorError,
+    DiscoveredColumn,
     SampleResult,
     get_connector,
 )
 
-__all__ = ["Connector", "ConnectorError", "ColumnStats", "SampleResult", "get_connector"]
+__all__ = [
+    "Connector",
+    "ConnectorError",
+    "ColumnStats",
+    "DiscoveredColumn",
+    "SampleResult",
+    "get_connector",
+]

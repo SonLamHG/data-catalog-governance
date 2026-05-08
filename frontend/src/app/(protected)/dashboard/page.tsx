@@ -278,9 +278,94 @@ export default function DashboardPage() {
               </CardContent>
             </Card>
           </div>
+
+          <DriftWidget t={t} />
         </>
       )}
     </div>
+  );
+}
+
+/**
+ * Phase 5 surfacing — show recent drift events + failed crawls so admin
+ * doesn't have to dig through audit logs to know what happened overnight.
+ */
+function DriftWidget({ t }: { t: TFunc }) {
+  const { data, isLoading } = useQuery({
+    queryKey: ["dashboard", "drift-summary"],
+    queryFn: () => endpoints.dashboard.driftSummary(24),
+    // Refetch on focus so an admin coming back to the page sees fresh state
+    refetchOnWindowFocus: true,
+  });
+
+  if (isLoading) {
+    return <Skeleton className="h-32" />;
+  }
+  const drift = data?.drift_events ?? [];
+  const failed = data?.failed_crawls ?? [];
+  if (drift.length === 0 && failed.length === 0) return null;
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base flex items-center gap-2">
+          <Activity className="size-4 text-amber-600" />
+          {t("dashboard.drift.title", { hours: data?.window_hours ?? 24 })}
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {failed.length > 0 && (
+          <div>
+            <div className="text-xs font-semibold text-red-700 mb-1.5">
+              {t("dashboard.drift.failed_label", { n: failed.length })}
+            </div>
+            <ul className="space-y-1">
+              {failed.slice(0, 5).map((e) => (
+                <li key={`f-${e.dataset_id}-${e.completed_at}`} className="text-sm">
+                  <Link
+                    href={`/catalog/${e.dataset_id}`}
+                    className="hover:underline font-medium"
+                  >
+                    {e.dataset_name}
+                  </Link>
+                  <span className="text-xs text-muted-foreground ml-2">
+                    {new Date(e.completed_at).toLocaleString()}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {drift.length > 0 && (
+          <div>
+            <div className="text-xs font-semibold text-amber-700 mb-1.5">
+              {t("dashboard.drift.drift_label", { n: drift.length })}
+            </div>
+            <ul className="space-y-1">
+              {drift.slice(0, 8).map((e) => (
+                <li
+                  key={`d-${e.dataset_id}-${e.completed_at}`}
+                  className="text-sm flex items-center justify-between gap-3"
+                >
+                  <Link
+                    href={`/catalog/${e.dataset_id}`}
+                    className="hover:underline font-medium truncate"
+                  >
+                    {e.dataset_name}
+                  </Link>
+                  <span className="text-xs text-muted-foreground shrink-0">
+                    +{e.columns_added} / -{e.columns_removed}
+                    {e.columns_type_changed
+                      ? ` / Δ${e.columns_type_changed}`
+                      : ""}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </CardContent>
+    </Card>
   );
 }
 

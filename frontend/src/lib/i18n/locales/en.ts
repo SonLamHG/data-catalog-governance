@@ -47,6 +47,11 @@ export const en: Record<TranslationKey, string> = {
   "lang.en": "English",
   "lang.aria": "Toggle language",
 
+  // Dashboard — drift widget (Phase 5 surfacing)
+  "dashboard.drift.title": "Schema drift in last {hours}h",
+  "dashboard.drift.failed_label": "{n} failed crawls",
+  "dashboard.drift.drift_label": "{n} datasets with drift",
+
   // Dashboard
   "dashboard.title": "Dashboard",
   "dashboard.subtitle": "Overview of catalog health and governance",
@@ -88,8 +93,11 @@ export const en: Record<TranslationKey, string> = {
   "catalog.empty.title": "No matching datasets",
   "catalog.empty.desc.filtered":
     "Try removing some filters or searching with a different keyword.",
-  "catalog.empty.desc.none": "No datasets in the catalog yet.",
+  "catalog.empty.desc.none":
+    "No datasets yet. Upload a CSV or connect to a live source to start.",
   "catalog.empty.clear": "Clear all filters",
+  "catalog.empty.cta.upload": "Upload CSV",
+  "catalog.empty.cta.connect": "Add connection",
   "catalog.pagination": "Page {page} of {total} · {count} datasets",
   "catalog.prev": "Previous",
   "catalog.next": "Next",
@@ -175,9 +183,9 @@ export const en: Record<TranslationKey, string> = {
   "violations.show_all": "Show all severities",
 
   // Import
-  "import.title": "Import Dataset",
+  "import.title": "Datasets — import / upload / bulk edit",
   "import.subtitle":
-    "Upload dataset and column metadata as CSV files. Files must be UTF-8, max 10MB each.",
+    "Three flows: upload a CSV as the dataset itself (file = real data), bulk-edit business metadata, or the legacy 2-file metadata import.",
   "import.no_permission":
     "You do not have access to the Import page. This feature is for admins and data stewards.",
   "import.upload.title": "Upload CSV",
@@ -202,6 +210,227 @@ export const en: Record<TranslationKey, string> = {
   "import.result.errors.label": "Errors:",
   "import.result.view": "View in Catalog",
   "import.result.another": "Import another file",
+
+  // Connect — register dataset from a live source (Phase 1 Connector)
+  "connect.title": "Register from Connection",
+  "connect.subtitle":
+    "Point the catalog at a table in Postgres/Snowflake/BigQuery. Schema is auto-discovered — no columns.csv needed.",
+  "connect.no_permission":
+    "You do not have access. This feature is for admins and data stewards.",
+  "connect.step.connection": "1. Connection",
+  "connect.step.preview": "2. Preview & metadata",
+  "connect.step.done": "3. Done",
+  "connect.field.connector_type": "Connector",
+  "connect.field.dsn": "DSN (connection string)",
+  "connect.field.dsn.hint":
+    "e.g. postgresql+psycopg://user:pass@host:5432/db. Stored plaintext for now — Phase 4 moves to vault.",
+  "connect.field.source_table": "Source table",
+  "connect.field.source_table.hint": "e.g. public.orders or just orders (defaults to public schema)",
+  "connect.connect": "Connect",
+  "connect.connecting": "Connecting...",
+  "connect.tables.found": "Found {count} tables",
+  "connect.tables.empty":
+    "Connection ok but no tables visible — service account lacks privileges or DB is empty",
+  "connect.tables.placeholder": "-- Pick a table --",
+  "connect.tables.hint": "Pick a table to load schema preview",
+  "connect.test": "Test connection",
+  "connect.testing": "Loading schema...",
+  "connect.test.ok": "Connection ok — discovered {count} columns, {rows} rows",
+  "connect.test.fail": "Connection failed",
+  "connect.toast.connect_fail": "Could not reach source",
+  "connect.preview.title": "Discovered schema",
+  "connect.preview.empty": "No columns found — table may not exist or service account lacks permissions.",
+  "connect.preview.col.name": "Column",
+  "connect.preview.col.type": "Type",
+  "connect.preview.col.nullable": "Nullable",
+  "connect.preview.col.comment": "Comment",
+  "connect.metadata.title": "Business metadata",
+  "connect.metadata.hint":
+    "The connector cannot infer these — fill them in. Editable later.",
+  "connect.field.dataset_name": "Dataset name (catalog)",
+  "connect.field.source_system": "Source system",
+  "connect.field.source_system.hint": "e.g. OMS, CRM, PIM, Inventory",
+  "connect.field.description": "Technical description",
+  "connect.field.business_description": "Business description",
+  "connect.field.owner_team": "Owner team",
+  "connect.field.tags": "Tags (comma-separated)",
+  "connect.advanced.title": "Profiling config (optional)",
+  "connect.advanced.hint":
+    "Leave blank if unsure — editable later. Affects completeness, uniqueness, freshness scores.",
+  "connect.field.pk_columns": "Primary key columns (comma-separated)",
+  "connect.field.mandatory_columns": "Mandatory columns (comma-separated)",
+  "connect.field.freshness_column": "Freshness column",
+  "connect.field.freshness_column.hint": "e.g. updated_at, created_at",
+  "connect.field.freshness_sla_days": "Freshness SLA (days)",
+  "connect.register": "Create dataset",
+  "connect.registering": "Creating...",
+  "connect.back": "Back to edit connection",
+  "connect.result.title": "Dataset registered",
+  "connect.result.columns_created": "Columns added",
+  "connect.result.columns_updated": "Columns updated",
+  "connect.result.view": "Open dataset",
+  "connect.result.another": "Register another",
+  "connect.toast.test_fail": "Test connection failed",
+  "connect.toast.register_ok": "Created dataset {name}",
+  "connect.toast.register_fail": "Failed to create dataset",
+  "connect.need_test_first": "Test the connection successfully first",
+
+  "nav.connect": "Connection",
+  "nav.connections": "Connections",
+
+  // Connections list (Phase 2)
+  "connections.title": "Connections",
+  "connections.subtitle":
+    "Live source links per dataset. Health-check + re-sync schema from here.",
+  "connections.empty": "No connections yet. Visit the Connection page to create one.",
+  "connections.col.dataset": "Dataset",
+  "connections.col.connector": "Connector",
+  "connections.col.source_table": "Source table",
+  "connections.col.health": "Health",
+  "connections.col.checked": "Checked",
+  "connections.col.actions": "Actions",
+  "connections.add": "Add connection",
+  "connections.action.health": "Health-check",
+  "connections.action.resync": "Re-sync schema",
+  "connections.action.edit": "Edit config",
+  "connections.action.delete": "Delete",
+  "connections.health.never": "Never checked",
+  "connections.health.ok": "OK",
+  "connections.health.failed": "Failed",
+  "connections.health.unauthorized": "Unauthorized",
+  "connections.health.timeout": "Timeout",
+  "connections.health.checking": "Checking...",
+  "connections.health.toast.ok": "Connection ok ({rows} rows)",
+  "connections.health.toast.fail": "Health-check failed",
+  "connections.resync.confirm":
+    "Re-sync will read schema from source and update the catalog. Continue?",
+  "connections.resync.toast.ok":
+    "Schema synced — {added} added, {type_changed} type changes, {nullable_changed} nullable changes, {removed} removed from source",
+  "connections.resync.toast.fail": "Re-sync failed",
+  "connections.delete.confirm":
+    "Deleting the connection severs the live link (dataset and schema remain). Continue?",
+  "connections.delete.toast.ok": "Connection deleted",
+  "connections.delete.toast.fail": "Delete failed",
+
+  // Connection edit dialog
+  "connection_edit.title": "Edit connection — {name}",
+  "connection_edit.subtitle":
+    "DSN, source_table, connector_type are immutable (identity) — recreate the connection to change them.",
+  "connection_edit.field.sample_size_cap": "Sample size cap (rows)",
+  "connection_edit.field.active": "Active (allow crawler)",
+  "connection_edit.cancel": "Cancel",
+  "connection_edit.save": "Save",
+  "connection_edit.saving": "Saving...",
+  "connection_edit.toast.ok": "Connection updated",
+  "connection_edit.toast.fail": "Update failed",
+
+  // Inline hints for profiling fields
+  "connect.hint.pk_columns":
+    "Empty: uniqueness.pk = tier 0. Enter 1+ column to enable scoring.",
+  "connect.hint.mandatory_columns":
+    "Empty: completeness.record falls back to all non-null columns. Set to constrain.",
+  "connect.hint.freshness":
+    "Empty: currentness.freshness = tier 0. Set a datetime column + SLA to enable scoring.",
+
+  // Catalog detail — connection section
+  "detail.connection.title": "Live source",
+  "detail.connection.none": "No connection. Schema was entered manually via CSV.",
+  "detail.connection.last_check": "Last checked {when}",
+  "detail.connection.never_checked": "Never checked",
+  "detail.connection.crawl_drift":
+    "Schema drift {when}: {added} added, {type_changed} type changes, {nullable_changed} nullable changes, {removed} missing",
+  "detail.connection.crawl_drift.short": "Drift +{added}/-{removed}",
+  "detail.connection.crawl_failed": "Last crawl failed {when}",
+  "detail.connection.crawl_failed.short": "Crawl failed",
+  "detail.connection.crawl_clean": "Last crawl {when} — no drift",
+  "detail.connection.crawl_clean.short": "Crawled",
+
+  // CSV upload (Phase 6 — CSV connector)
+  "upload_csv.title": "Upload CSV as dataset",
+  "upload_csv.subtitle":
+    "Upload one CSV file — schema is auto-inferred and registered as a connector_type=csv source. Unlike metadata import: the CSV IS the data and will be sampled/profiled for readiness.",
+  "upload_csv.no_permission":
+    "You do not have upload permission. Admin / data steward only.",
+  "upload_csv.dropzone": "Drag and drop a CSV here, or click to select",
+  "upload_csv.field.dataset_name": "Dataset name",
+  "upload_csv.field.source_system": "Source system",
+  "upload_csv.field.source_system.hint": "e.g. CSV_UPLOAD, ManualImport",
+  "upload_csv.field.business_description": "Business description",
+  "upload_csv.field.owner_team": "Owner team",
+  "upload_csv.field.tags": "Tags (comma-separated)",
+  "upload_csv.advanced.title": "Profiling config (optional)",
+  "upload_csv.field.pk_columns": "Primary key columns",
+  "upload_csv.field.mandatory_columns": "Mandatory columns",
+  "upload_csv.field.freshness_column": "Freshness column",
+  "upload_csv.field.freshness_sla_days": "Freshness SLA (days)",
+  "upload_csv.submit": "Upload + register",
+  "upload_csv.submitting": "Uploading...",
+  "upload_csv.toast.success": "Registered {name} with {n} columns",
+  "upload_csv.toast.fail": "Upload failed",
+  "upload_csv.result.view": "Open dataset",
+  "upload_csv.result.another": "Upload another",
+  "nav.upload_csv": "Upload CSV",
+
+  // Bulk edit + export (Phase 7)
+  "import.tab.upload": "Upload CSV as dataset",
+  "import.tab.legacy": "Import metadata (legacy)",
+  "import.tab.bulk": "Bulk edit",
+  "import.legacy.show": "Show legacy options",
+  "import.legacy.hide": "Hide legacy options",
+  "import.legacy.warning":
+    "Legacy path. For datasets with a connection (`csv` / `postgres`), schema is auto-discovered — this path isn't needed. Use /connect or /upload-csv for new datasets.",
+  "bulk_edit.title": "Bulk edit business metadata",
+  "bulk_edit.subtitle":
+    "Round-trip workflow: download the CSV → open in Excel and edit business_description / owner_team / tags → re-upload. Schema columns are never touched.",
+  "bulk_edit.export": "Download current CSV",
+  "bulk_edit.exporting": "Downloading...",
+  "bulk_edit.export.fail": "Download failed",
+  "bulk_edit.dropzone": "Drop the edited CSV here",
+  "bulk_edit.submit": "Apply changes",
+  "bulk_edit.submitting": "Applying...",
+  "bulk_edit.toast.ok":
+    "Updated {processed}/{total} datasets",
+  "bulk_edit.toast.partial":
+    "Updated {processed}/{total} with {errors} errors",
+  "bulk_edit.toast.fail": "Bulk edit failed",
+
+  // Async assess (Phase 3 wiring)
+  "assess.async.queued": "Assessment queued",
+  "assess.async.running": "Worker running assessment...",
+  "assess.async.completed": "Assessed — tier {tier}, score {score}",
+  "assess.async.failed": "Assessment failed",
+  "assess.async.button": "Assess (async)",
+  "assess.button.first": "Run assessment",
+  "assess.button.recompute": "Re-run",
+
+  // Dataset delete (Phase 9)
+  "dataset_delete.menu": "Delete dataset",
+  "dataset_delete.title": "Delete dataset {name}?",
+  "dataset_delete.subtitle":
+    "This is irreversible. All metadata, the live connection, and history will be permanently removed.",
+  "dataset_delete.impact_label": "Will be removed:",
+  "dataset_delete.impact.columns": "All schema columns + tags",
+  "dataset_delete.impact.connection": "Source connection (CSV files on disk are unlinked)",
+  "dataset_delete.impact.lineage": "Lineage edges (source + target) + column-level lineage",
+  "dataset_delete.impact.readiness": "Readiness assessments (v1 + v2) + measure results",
+  "dataset_delete.impact.sensitivity": "Sensitivity classifications + DPIA",
+  "dataset_delete.impact.violations": "Policy violations",
+  "dataset_delete.impact.jobs": "AI job run history",
+  "dataset_delete.impact.csv": "Profiling snapshots",
+  "dataset_delete.type_to_confirm": "Type '{name}' exactly to confirm:",
+  "dataset_delete.cancel": "Cancel",
+  "dataset_delete.confirm": "Permanently delete",
+  "dataset_delete.deleting": "Deleting...",
+  "dataset_delete.toast.ok": "Deleted {name}",
+  "dataset_delete.toast.fail": "Delete failed",
+
+  // Auto-score progress (Phase 8)
+  "auto_score.assess": "Readiness assessment",
+  "auto_score.classify": "Sensitivity classification",
+  "auto_score.status.pending": "pending",
+  "auto_score.status.running": "running",
+  "auto_score.status.completed": "completed",
+  "auto_score.status.failed": "failed",
 
   // Dataset edit dialog
   "edit.title": "Edit metadata — {name}",
@@ -258,10 +487,7 @@ export const en: Record<TranslationKey, string> = {
 
   // Lineage components
   "lineage.empty.title": "No lineage for this dataset",
-  "lineage.empty.desc":
-    "Import from CSV or register lineage via API to display the graph.",
-  "lineage.impact.empty.title": "No upstream/downstream lineage",
-  "lineage.impact.empty.desc": "Increase depth or add lineage via API.",
+  "lineage.empty.desc": "Increase depth, import from CSV, or register lineage via API to display the graph.",
   "lineage.loading": "Loading...",
   "lineage.list.incoming": "Inputs ({count})",
   "lineage.list.outgoing": "Outputs ({count})",

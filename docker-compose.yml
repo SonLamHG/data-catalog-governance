@@ -15,5 +15,78 @@ services:
       timeout: 5s
       retries: 5
 
+  # Phase B (data realism) — separate Postgres acting as the "warehouse" the
+  # catalog points at. Tách hẳn cluster, separate creds, separate failure
+  # domain. Match enterprise pattern (catalog ≠ data store).
+  #
+  # Bring up with `docker-compose --profile=warehouse up -d` and seed with
+  # `python -m scripts.seed_warehouse`. By default this stays off so devs
+  # who don't need demo data don't pay container/RAM cost.
+  warehouse:
+    image: postgres:16
+    profiles: ["warehouse"]
+    environment:
+      POSTGRES_DB: warehouse
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5434:5432"
+    volumes:
+      - warehouse_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # Phase 3 Connector — async profiling. Opt-in via `--profile=async`:
+  #   docker-compose --profile=async up -d
+  # Without the profile, dev defaults to in-process eager Celery (no Redis).
+  redis:
+    image: redis:7-alpine
+    profiles: ["async"]
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  worker:
+    build: ./backend
+    profiles: ["async"]
+    command: celery -A app.workers.celery_app worker --loglevel=info --concurrency=2
+    environment:
+      DATABASE_URL: postgresql+psycopg://postgres:postgres@db:5432/ai20k
+      REDIS_URL: redis://redis:6379/0
+      CELERY_TASK_ALWAYS_EAGER: "False"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  # Phase 5 — scheduled crawler. Single beat process (more = duplicate firings).
+  # The schedule itself is defined in app.workers.celery_app (beat_schedule).
+  # Volume persists last-run state so a restart doesn't replay missed runs.
+  beat:
+    build: ./backend
+    profiles: ["async"]
+    command: celery -A app.workers.celery_app beat --loglevel=info --schedule /var/celery/celerybeat-schedule
+    environment:
+      DATABASE_URL: postgresql+psycopg://postgres:postgres@db:5432/ai20k
+      REDIS_URL: redis://redis:6379/0
+      CELERY_TASK_ALWAYS_EAGER: "False"
+    volumes:
+      - celery_beat_state:/var/celery
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
 volumes:
   postgres_data:
+  warehouse_data:
+  celery_beat_state:

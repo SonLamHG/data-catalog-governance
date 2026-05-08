@@ -6,6 +6,7 @@ import {
   Activity,
   Database,
   LayoutDashboard,
+  Plug,
   ShieldAlert,
   Upload,
   Users,
@@ -45,6 +46,12 @@ export function Sidebar() {
       title: t("nav.section.governance"),
       items: [
         { href: "/violations", label: t("nav.violations"), icon: ShieldAlert },
+        {
+          href: "/connections",
+          label: t("nav.connections"),
+          icon: Plug,
+          roles: ["admin", "data_steward"],
+        },
         {
           href: "/import",
           label: t("nav.import"),

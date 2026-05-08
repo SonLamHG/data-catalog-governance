@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useEffect, memo } from "react";
+import { memo, useEffect, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import {
   Background,
@@ -17,28 +18,40 @@ import {
   type NodeProps,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { Database, Eye, Network, Server } from "lucide-react";
+import { Database, Eye, Loader2, Network, Server } from "lucide-react";
 
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+import { endpoints, type LineageGraphResponse } from "@/lib/endpoints";
 import { EmptyState } from "@/components/app/empty-state";
-import {
-  buildLineageGraph,
-  layoutLR,
-  type FlowNodeData,
-} from "@/lib/lineage-graph";
-import type { components } from "@/types/api";
 import { useTranslations } from "@/lib/i18n";
 
-type LineageEdge = components["schemas"]["LineageEdge"];
+import { ColumnLineageDrawer } from "./column-lineage-drawer";
 
-type DatasetNodeData = FlowNodeData & { onOpen?: (id: number) => void };
+const FIT_VIEW_OPTIONS = { padding: 0.2, minZoom: 0.15, maxZoom: 1.4, duration: 200 };
+const COL_WIDTH = 360;
+const ROW_GAP = 32;
+const DATASET_HEIGHT = 56;
+const SYSTEM_HEIGHT = 44;
+const DEFAULT_DEPTH = 3;
+const DEPTH_OPTIONS = [1, 2, 3, 5];
+
+type GraphNode = LineageGraphResponse["nodes"][number];
+type GraphEdge = LineageGraphResponse["edges"][number];
+
+type FlowNodeData = {
+  label: string;
+  datasetId?: number | null;
+  isRoot?: boolean;
+  onOpen?: (id: number) => void;
+};
 
 const DatasetNode = memo(function DatasetNode({
   data,
-}: NodeProps<RFNode<DatasetNodeData, "dataset">>) {
-  const { label, datasetId, isFocus, onOpen } = data;
-  const clickable = !isFocus && datasetId != null && onOpen != null;
-
+}: NodeProps<RFNode<FlowNodeData, "dataset">>) {
+  const { label, datasetId, isRoot, onOpen } = data;
+  const clickable = !isRoot && datasetId != null && onOpen != null;
   return (
     <>
       <Handle
@@ -49,18 +62,21 @@ const DatasetNode = memo(function DatasetNode({
       <div
         role={clickable ? "button" : undefined}
         tabIndex={clickable ? 0 : undefined}
-        onClick={() => {
-          if (clickable && onOpen && datasetId != null) onOpen(datasetId);
-        }}
+        onClick={() => clickable && onOpen && datasetId != null && onOpen(datasetId)}
         onKeyDown={(e) => {
-          if ((e.key === "Enter" || e.key === " ") && clickable && onOpen && datasetId != null) {
+          if (
+            (e.key === "Enter" || e.key === " ") &&
+            clickable &&
+            onOpen &&
+            datasetId != null
+          ) {
             e.preventDefault();
             onOpen(datasetId);
           }
         }}
         className={cn(
           "flex h-14 w-[220px] items-center gap-2.5 rounded-lg border px-3 text-sm shadow-sm transition-colors",
-          isFocus
+          isRoot
             ? "border-emerald-400 bg-emerald-50 text-emerald-900 ring-2 ring-emerald-400/50 dark:border-emerald-500 dark:bg-emerald-950/60 dark:text-emerald-100"
             : clickable
               ? "cursor-pointer border-border bg-card text-card-foreground hover:border-foreground/30 hover:shadow-md"
@@ -70,12 +86,12 @@ const DatasetNode = memo(function DatasetNode({
         <div
           className={cn(
             "flex h-8 w-8 shrink-0 items-center justify-center rounded-md",
-            isFocus
+            isRoot
               ? "bg-emerald-500 text-white dark:bg-emerald-600"
               : "bg-muted text-muted-foreground",
           )}
         >
-          {isFocus ? <Eye className="h-4 w-4" /> : <Database className="h-4 w-4" />}
+          {isRoot ? <Eye className="h-4 w-4" /> : <Database className="h-4 w-4" />}
         </div>
         <div className="min-w-0 flex-1 truncate font-medium">{label}</div>
       </div>
@@ -93,13 +109,7 @@ const SourceSystemNode = memo(function SourceSystemNode({
 }: NodeProps<RFNode<FlowNodeData, "source_system">>) {
   return (
     <>
-      <div
-        className={cn(
-          "flex h-11 w-[160px] items-center gap-2 rounded-full border px-3 text-xs font-medium shadow-sm",
-          "border-sky-200 bg-sky-50 text-sky-900",
-          "dark:border-sky-800 dark:bg-sky-950/50 dark:text-sky-100",
-        )}
-      >
+      <div className="flex h-11 w-[160px] items-center gap-2 rounded-full border border-sky-200 bg-sky-50 px-3 text-xs font-medium text-sky-900 shadow-sm dark:border-sky-800 dark:bg-sky-950/50 dark:text-sky-100">
         <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-sky-500 text-white">
           <Server className="h-3.5 w-3.5" />
         </div>
@@ -119,54 +129,146 @@ const nodeTypes = {
   source_system: SourceSystemNode,
 };
 
-type LineageGraphProps = {
-  datasetId: number;
-  datasetName: string;
-  incoming: LineageEdge[];
-  outgoing: LineageEdge[];
-};
+function buildLayered({
+  upstream,
+  downstream,
+  rootDatasetId,
+  rootName,
+  rootSystem,
+}: {
+  upstream: LineageGraphResponse | undefined;
+  downstream: LineageGraphResponse | undefined;
+  rootDatasetId: number;
+  rootName: string;
+  rootSystem: string | null;
+}) {
+  // Group nodes into columns by signed depth: upstream nodes get negative depth,
+  // root = 0, downstream = positive. Source-system nodes only appear upstream.
+  const columns = new Map<number, GraphNode[]>();
+  const allEdges: GraphEdge[] = [];
 
-const FIT_VIEW_OPTIONS = { padding: 0.2, minZoom: 0.2, maxZoom: 1.4, duration: 200 };
+  const seenKeys = new Set<string>();
+
+  function addNode(n: GraphNode, signedDepth: number) {
+    if (seenKeys.has(n.key)) return;
+    seenKeys.add(n.key);
+    const list = columns.get(signedDepth) ?? [];
+    list.push(n);
+    columns.set(signedDepth, list);
+  }
+
+  addNode(
+    {
+      key: `ds:${rootDatasetId}`,
+      dataset_id: rootDatasetId,
+      name: rootName,
+      source_system: rootSystem,
+      is_root: true,
+      depth: 0,
+    },
+    0,
+  );
+
+  if (upstream) {
+    for (const n of upstream.nodes) {
+      if (n.is_root) continue;
+      addNode(n, -Math.max(1, n.depth));
+    }
+    allEdges.push(...upstream.edges);
+  }
+  if (downstream) {
+    for (const n of downstream.nodes) {
+      if (n.is_root) continue;
+      addNode(n, Math.max(1, n.depth));
+    }
+    allEdges.push(...downstream.edges);
+  }
+
+  const sortedDepths = [...columns.keys()].sort((a, b) => a - b);
+  const minDepth = sortedDepths[0] ?? 0;
+
+  const positioned: RFNode<FlowNodeData>[] = [];
+  for (const depth of sortedDepths) {
+    const col = columns.get(depth)!;
+    const heights = col.map((n) =>
+      n.dataset_id == null ? SYSTEM_HEIGHT : DATASET_HEIGHT,
+    );
+    const totalH = heights.reduce((s, h) => s + h, 0) + ROW_GAP * (col.length - 1);
+    let y = -totalH / 2;
+    col.forEach((n, idx) => {
+      positioned.push({
+        id: n.key,
+        type: n.dataset_id == null ? "source_system" : "dataset",
+        data: {
+          label: n.name,
+          datasetId: n.dataset_id,
+          isRoot: n.is_root,
+        },
+        position: { x: (depth - minDepth) * COL_WIDTH, y },
+      });
+      y += heights[idx] + ROW_GAP;
+    });
+  }
+
+  const edgeMap = new Map<number, GraphEdge>();
+  for (const e of allEdges) edgeMap.set(e.id, e);
+
+  return { nodes: positioned, edges: [...edgeMap.values()] };
+}
 
 function LineageGraphInner({
   datasetId,
   datasetName,
-  incoming,
-  outgoing,
-}: LineageGraphProps) {
+  rootSystem,
+  depth,
+  onEdgeClick,
+}: {
+  datasetId: number;
+  datasetName: string;
+  rootSystem: string | null;
+  depth: number;
+  onEdgeClick: (edge: GraphEdge) => void;
+}) {
   const router = useRouter();
   const nodesInitialized = useNodesInitialized();
   const { fitView } = useReactFlow();
 
+  const upstream = useQuery({
+    queryKey: ["lineage-upstream", datasetId, depth],
+    queryFn: () => endpoints.lineage.upstream(datasetId, depth),
+  });
+  const downstream = useQuery({
+    queryKey: ["lineage-downstream", datasetId, depth],
+    queryFn: () => endpoints.lineage.downstream(datasetId, depth),
+  });
+
   const { nodes, edges } = useMemo(() => {
-    const graph = buildLineageGraph({
-      focusDatasetId: datasetId,
-      focusDatasetName: datasetName,
-      incoming,
-      outgoing,
+    const layered = buildLayered({
+      upstream: upstream.data,
+      downstream: downstream.data,
+      rootDatasetId: datasetId,
+      rootName: datasetName,
+      rootSystem,
     });
-    const positioned = layoutLR(graph.nodes, graph.edges);
     const openDataset = (id: number) => router.push(`/catalog/${id}`);
-    const rfNodes: RFNode[] = positioned.map((n) =>
+    const rfNodes: RFNode[] = layered.nodes.map((n) =>
       n.type === "dataset"
         ? { ...n, data: { ...n.data, onOpen: openDataset } }
         : { ...n },
     );
-    const rfEdges: RFEdge[] = graph.edges.map((e) => {
-      const confidence = e.data.confidence ?? 0.85;
-      const opacity = Math.max(0.55, confidence);
+    const rfEdges: RFEdge[] = layered.edges.map((e) => {
+      const src =
+        e.source_dataset_id != null ? `ds:${e.source_dataset_id}` : `sys:${e.source_system}`;
+      const tgt = `ds:${e.target_dataset_id}`;
+      const opacity = Math.max(0.55, e.confidence ?? 0.85);
       return {
-        id: e.id,
-        source: e.source,
-        target: e.target,
-        label: e.label,
+        id: `e:${e.id}`,
+        source: src,
+        target: tgt,
+        label: e.edge_type,
         labelBgPadding: [6, 3],
         labelBgBorderRadius: 6,
-        labelStyle: {
-          fontSize: 10,
-          fontWeight: 500,
-          fill: "rgb(71 85 105)",
-        },
+        labelStyle: { fontSize: 10, fontWeight: 500, fill: "rgb(71 85 105)" },
         labelBgStyle: {
           fill: "rgba(255,255,255,0.95)",
           stroke: "rgb(226 232 240)",
@@ -183,56 +285,100 @@ function LineageGraphInner({
           stroke: "rgb(100 116 139)",
           strokeWidth: 1.5,
           strokeOpacity: opacity,
+          cursor: "pointer",
         },
-        data: e.data,
+        data: { edge: e },
       };
     });
     return { nodes: rfNodes, edges: rfEdges };
-  }, [datasetId, datasetName, incoming, outgoing, router]);
+  }, [upstream.data, downstream.data, datasetId, datasetName, rootSystem, router]);
 
-  // Re-fit whenever node set actually changes — fitView prop only fires once on mount,
-  // but our useMemo can re-emit after data refetch. Wait for measured DOM via
-  // useNodesInitialized so fitView sees real node sizes.
   useEffect(() => {
     if (!nodesInitialized) return;
-    // Two-phase fit: immediate then after a frame. The first call covers the
-    // common case; the rAF call covers cases where the container width is
-    // still stabilizing (tab switch, parent layout shift).
     fitView(FIT_VIEW_OPTIONS);
     const raf = requestAnimationFrame(() => fitView(FIT_VIEW_OPTIONS));
     return () => cancelAnimationFrame(raf);
   }, [nodesInitialized, nodes.length, edges.length, fitView]);
 
+  const isLoading = upstream.isLoading || downstream.isLoading;
+
   return (
-    <ReactFlow
-      nodes={nodes}
-      edges={edges}
-      nodeTypes={nodeTypes}
-      fitView
-      fitViewOptions={FIT_VIEW_OPTIONS}
-      proOptions={{ hideAttribution: true }}
-      nodesDraggable={false}
-      nodesConnectable={false}
-      zoomOnDoubleClick={false}
-    >
-      <Background
-        gap={20}
-        size={1}
-        color="rgb(203 213 225)"
-        className="dark:opacity-30"
-      />
-      <Controls
-        showInteractive={false}
-        className="!bottom-3 !left-3 !rounded-md !border !border-border !bg-card !text-card-foreground !shadow-sm [&_button]:!bg-card [&_button]:!text-card-foreground [&_button]:!border-border"
-      />
-    </ReactFlow>
+    <>
+      {isLoading && <LoadingBadge />}
+      <ReactFlow
+        nodes={nodes}
+        edges={edges}
+        nodeTypes={nodeTypes}
+        fitView
+        fitViewOptions={FIT_VIEW_OPTIONS}
+        proOptions={{ hideAttribution: true }}
+        nodesDraggable={false}
+        nodesConnectable={false}
+        zoomOnDoubleClick={false}
+        onEdgeClick={(_, edge) => {
+          const e = (edge.data as { edge: GraphEdge } | undefined)?.edge;
+          if (e) onEdgeClick(e);
+        }}
+      >
+        <Background
+          gap={20}
+          size={1}
+          color="rgb(203 213 225)"
+          className="dark:opacity-30"
+        />
+        <Controls
+          showInteractive={false}
+          className="!bottom-3 !left-3 !rounded-md !border !border-border !bg-card !text-card-foreground !shadow-sm [&_button]:!bg-card [&_button]:!text-card-foreground [&_button]:!border-border"
+        />
+      </ReactFlow>
+    </>
   );
 }
 
-export function LineageGraph(props: LineageGraphProps) {
+function LoadingBadge() {
   const t = useTranslations();
+  return (
+    <div className="absolute right-3 top-3 z-10 flex items-center gap-1 rounded-full border border-border bg-card/85 px-2.5 py-1 text-[10px] font-medium text-muted-foreground backdrop-blur-sm">
+      <Loader2 className="h-3 w-3 animate-spin" /> {t("lineage.loading")}
+    </div>
+  );
+}
 
-  if (props.incoming.length === 0 && props.outgoing.length === 0) {
+export function LineageGraph({
+  datasetId,
+  datasetName,
+  rootSystem,
+}: {
+  datasetId: number;
+  datasetName: string;
+  rootSystem: string | null;
+}) {
+  const t = useTranslations();
+  const [depth, setDepth] = useState(DEFAULT_DEPTH);
+  const [drawerEdge, setDrawerEdge] = useState<GraphEdge | null>(null);
+
+  const upstream = useQuery({
+    queryKey: ["lineage-upstream", datasetId, depth],
+    queryFn: () => endpoints.lineage.upstream(datasetId, depth),
+  });
+  const downstream = useQuery({
+    queryKey: ["lineage-downstream", datasetId, depth],
+    queryFn: () => endpoints.lineage.downstream(datasetId, depth),
+  });
+
+  const isInitialLoading = upstream.isLoading || downstream.isLoading;
+  const totalEdges = (upstream.data?.edges.length ?? 0) + (downstream.data?.edges.length ?? 0);
+
+  if (isInitialLoading) {
+    return (
+      <div className="space-y-3">
+        <Skeleton className="h-8 w-32" />
+        <Skeleton className="h-[520px] w-full" />
+      </div>
+    );
+  }
+
+  if (totalEdges === 0) {
     return (
       <div className="rounded-lg border border-dashed border-border bg-muted/30">
         <EmptyState
@@ -244,28 +390,48 @@ export function LineageGraph(props: LineageGraphProps) {
     );
   }
 
-  const totalEdges = props.incoming.length + props.outgoing.length;
-  const nodeCount = countLineageNodes(props.incoming, props.outgoing);
+  const edgeLabel = drawerEdge
+    ? `${drawerEdge.source_dataset_name ?? drawerEdge.source_system} → ${drawerEdge.target_dataset_name}`
+    : null;
 
   return (
-    <div className="relative h-[520px] overflow-hidden rounded-xl border border-border bg-gradient-to-br from-muted/40 to-card shadow-sm">
-      <ReactFlowProvider>
-        <LineageGraphInner key={`lineage-${props.datasetId}`} {...props} />
-      </ReactFlowProvider>
-      <div className="pointer-events-none absolute right-3 top-3 rounded-full border border-border bg-card/85 px-2.5 py-1 text-[10px] font-medium text-muted-foreground backdrop-blur-sm">
-        {t("detail.lineage.nodes_edges", { edges: totalEdges, nodes: nodeCount })}
+    <>
+      <div className="mb-3 flex items-center gap-2 text-xs">
+        <span className="text-muted-foreground">{t("detail.lineage.depth")}</span>
+        {DEPTH_OPTIONS.map((d) => (
+          <Button
+            key={d}
+            size="sm"
+            variant={depth === d ? "default" : "outline"}
+            className="h-6 px-2 text-[10px]"
+            onClick={() => setDepth(d)}
+          >
+            {d}
+          </Button>
+        ))}
+        <span className="ml-auto text-[10px] text-muted-foreground">
+          {t("detail.lineage.edges", { count: totalEdges })}
+        </span>
       </div>
-    </div>
-  );
-}
 
-function countLineageNodes(incoming: LineageEdge[], outgoing: LineageEdge[]): number {
-  const keys = new Set<string>(["focus"]);
-  for (const e of incoming) {
-    keys.add(e.source_dataset_id != null ? `ds:${e.source_dataset_id}` : `sys:${e.source_system}`);
-  }
-  for (const e of outgoing) {
-    keys.add(`ds:${e.target_dataset_id}`);
-  }
-  return keys.size;
+      <div className="relative h-[520px] overflow-hidden rounded-xl border border-border bg-gradient-to-br from-muted/40 to-card shadow-sm">
+        <ReactFlowProvider>
+          <LineageGraphInner
+            datasetId={datasetId}
+            datasetName={datasetName}
+            rootSystem={rootSystem}
+            depth={depth}
+            onEdgeClick={(e) => setDrawerEdge(e)}
+          />
+        </ReactFlowProvider>
+      </div>
+
+      <ColumnLineageDrawer
+        edgeId={drawerEdge?.id ?? null}
+        edgeLabel={edgeLabel}
+        open={drawerEdge != null}
+        onOpenChange={(open) => !open && setDrawerEdge(null)}
+      />
+    </>
+  );
 }

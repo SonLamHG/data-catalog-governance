@@ -14,6 +14,25 @@ services:
       retries: 5
     restart: unless-stopped
 
+  # Demo warehouse — Phase 6 connector showcase. Hosts the e-commerce sample
+  # data the catalog points at via dataset_source_connections. In Docker
+  # network, backend reaches this via service name `warehouse:5432` — NOT
+  # `localhost:5434` which is dev-only host-port mapping.
+  warehouse:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: warehouse
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${WAREHOUSE_PG_PASSWORD:?Set WAREHOUSE_PG_PASSWORD in .env.production}
+    volumes:
+      - warehouse_prod_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d warehouse"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
   backend:
     build: ./backend
     environment:
@@ -23,10 +42,21 @@ services:
       DEBUG: ${DEBUG:-false}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-*}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      # Phase 6 — warehouse connector. WAREHOUSE_URL is the admin DSN used by
+      # seed_warehouse.py to provision schema + role. WAREHOUSE_READONLY_URL
+      # is what gets stored in dataset_source_connections.dsn_ref → connector
+      # uses this for every readiness scan (least-privilege).
+      WAREHOUSE_URL: postgresql+psycopg://postgres:${WAREHOUSE_PG_PASSWORD}@warehouse:5432/warehouse
+      WAREHOUSE_READONLY_URL: postgresql+psycopg://wh_reader:${WH_READER_PASSWORD:-demo_pw}@warehouse:5432/warehouse
+      # seed_warehouse.py reads this to create the wh_reader role with the
+      # matching password — must equal what's encoded in WAREHOUSE_READONLY_URL.
+      WH_READER_PASSWORD: ${WH_READER_PASSWORD:-demo_pw}
     volumes:
       - ./docs:/docs:ro
     depends_on:
       db:
+        condition: service_healthy
+      warehouse:
         condition: service_healthy
     healthcheck:
       test:
@@ -74,3 +104,4 @@ services:
 
 volumes:
   postgres_prod_data:
+  warehouse_prod_data:

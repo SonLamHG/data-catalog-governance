@@ -8,10 +8,14 @@ import {
   X,
   SlidersHorizontal,
   Inbox,
+  Plug,
   Rows3,
   Rows4,
+  Upload,
 } from "lucide-react";
 import { endpoints, type DatasetListParams } from "@/lib/endpoints";
+import { useAuth } from "@/lib/auth";
+import { buttonVariants } from "@/components/ui/button";
 import { getSensitivityLabel, getReadinessLabel } from "@/lib/format";
 import { useTranslations } from "@/lib/i18n";
 import {
@@ -51,6 +55,10 @@ type Density = "comfortable" | "compact";
 
 export default function CatalogPage() {
   const t = useTranslations();
+  const userRoles = useAuth((s) => s.user?.roles ?? []);
+  const canIngest = userRoles.some((r) =>
+    ["admin", "data_steward"].includes(r),
+  );
   const [page, setPage] = useState(1);
   const [searchInput, setSearchInput] = useState("");
   const [activeSearch, setActiveSearch] = useState<string | null>(null);
@@ -263,6 +271,26 @@ export default function CatalogPage() {
                             >
                               {t("catalog.empty.clear")}
                             </Button>
+                          ) : canIngest ? (
+                            <div className="flex gap-2 flex-wrap justify-center">
+                              <Link
+                                href="/import"
+                                className={buttonVariants({ size: "sm" })}
+                              >
+                                <Upload className="size-3.5 mr-1.5" />
+                                {t("catalog.empty.cta.upload")}
+                              </Link>
+                              <Link
+                                href="/connections"
+                                className={buttonVariants({
+                                  size: "sm",
+                                  variant: "outline",
+                                })}
+                              >
+                                <Plug className="size-3.5 mr-1.5" />
+                                {t("catalog.empty.cta.connect")}
+                              </Link>
+                            </div>
                           ) : undefined
                         }
                       />
