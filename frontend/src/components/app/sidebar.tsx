@@ -106,17 +106,19 @@ export function Sidebar() {
                     href={item.href}
                     aria-current={active ? "page" : undefined}
                     className={cn(
-                      "relative flex items-center gap-2.5 pl-3 pr-3 py-2 rounded-md text-sm transition-all",
-                      "before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-[2px] before:rounded-r-full before:bg-primary before:opacity-0 before:transition-opacity",
+                      "group/nav relative flex items-center gap-2.5 pl-3 pr-3 py-2 rounded-md text-sm transition-all",
+                      "before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-[3px] before:rounded-r-full before:bg-primary before:transition-all",
                       active
-                        ? "bg-sidebar-accent text-sidebar-accent-foreground font-medium before:opacity-100"
-                        : "text-sidebar-foreground/80 hover:bg-sidebar-accent/50 hover:text-sidebar-accent-foreground",
+                        ? "bg-gradient-to-r from-primary/12 via-primary/5 to-transparent text-sidebar-accent-foreground font-medium before:opacity-100 before:shadow-[0_0_8px_rgba(99,102,241,0.5)]"
+                        : "text-sidebar-foreground/75 before:opacity-0 hover:bg-sidebar-accent/40 hover:text-sidebar-accent-foreground hover:before:opacity-50",
                     )}
                   >
                     <Icon
                       className={cn(
                         "size-4 transition-colors",
-                        active ? "text-primary" : "text-muted-foreground",
+                        active
+                          ? "text-primary"
+                          : "text-muted-foreground/80 group-hover/nav:text-foreground/80",
                       )}
                     />
                     <span className="truncate">{item.label}</span>

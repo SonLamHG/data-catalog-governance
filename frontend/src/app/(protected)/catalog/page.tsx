@@ -12,6 +12,7 @@ import {
   Rows3,
   Rows4,
   Upload,
+  Database,
 } from "lucide-react";
 import { endpoints, type DatasetListParams } from "@/lib/endpoints";
 import { useAuth } from "@/lib/auth";
@@ -155,8 +156,13 @@ export default function CatalogPage() {
 
       <div className="flex-1 min-w-0 p-6 space-y-4">
         <div className="flex items-center justify-between gap-4 flex-wrap">
-          <div>
-            <h1 className="text-xl font-semibold">{t("catalog.title")}</h1>
+          <div className="space-y-1">
+            <h1 className="font-heading text-2xl font-semibold tracking-tight flex items-center gap-2">
+              <span className="inline-flex size-8 items-center justify-center rounded-lg bg-gradient-to-br from-primary/20 to-primary/5 ring-1 ring-primary/20 text-primary">
+                <Database className="size-4" />
+              </span>
+              {t("catalog.title")}
+            </h1>
             <p className="text-sm text-muted-foreground">
               {datasetsQuery.isLoading
                 ? t("catalog.loading")
