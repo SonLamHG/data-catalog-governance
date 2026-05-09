@@ -1,7 +1,7 @@
 import { formatDate } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import { useTranslations } from "@/lib/i18n";
-import { Sparkles, Download, Wand2, Pencil, Loader2, X } from "lucide-react";
+import { Sparkles, Download, Wand2, Pencil, Loader2, ChevronDown, ChevronUp } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import {
@@ -45,18 +45,38 @@ interface MetadataTabProps {
   onRefetch?: () => Promise<void>;
 }
 
+interface MetadataField {
+  key: string;
+  value: any;
+  isLLMGenerated: boolean;
+  section: string;
+}
+
 export function MetadataTab({ dataset, onRefetch }: MetadataTabProps) {
   const locale = useI18n((s) => s.locale);
   const t = useTranslations();
   const [enriching, setEnriching] = useState(false);
   const [showEditDialog, setShowEditDialog] = useState(false);
   const [editSubmitting, setEditSubmitting] = useState(false);
+  const [expandedSections, setExpandedSections] = useState<Set<string>>(
+    new Set(["basic", "dublin-core"])
+  );
 
   // Edit form state
   const [editName, setEditName] = useState(dataset.name);
   const [editDescription, setEditDescription] = useState(dataset.description ?? "");
   const [editStatus, setEditStatus] = useState<string>(dataset.status ?? "active");
   const [editTags, setEditTags] = useState(dataset.tags.join(", "));
+
+  // Get LLM-generated fields list
+  const llmGeneratedFields = new Set(
+    (dataset.enrichment?.full_metadata?.llm_generated?.fields || []) as string[]
+  );
+
+  // Check if a field is LLM-generated
+  const isFieldLLMGenerated = (fieldPath: string): boolean => {
+    return llmGeneratedFields.has(fieldPath);
+  };
 
   // Handle enrich metadata
   const handleEnrichMetadata = async () => {
@@ -105,48 +125,6 @@ export function MetadataTab({ dataset, onRefetch }: MetadataTabProps) {
     }
   };
 
-  // Extracted Metadata
-  const extractedMetadata = [
-    { key: "ID", value: dataset.id.toString() },
-    { key: "Name", value: dataset.name },
-    { key: "Slug", value: dataset.slug },
-    { key: "Source System", value: dataset.source_system },
-    { key: "Status", value: dataset.status },
-    { key: "Owner", value: dataset.owner?.name ?? "—" },
-    { key: "Tags", value: dataset.tags.length > 0 ? dataset.tags.join(", ") : "—" },
-    { key: "Technical Description", value: dataset.description ?? "—" },
-    { key: "Created At", value: formatDate(dataset.created_at, locale) },
-    { key: "Updated At", value: formatDate(dataset.updated_at, locale) },
-    { key: "Last Scanned", value: dataset.last_scanned_at ? formatDate(dataset.last_scanned_at, locale) : "—" },
-    { key: "Last Reviewed", value: dataset.last_reviewed_at ? formatDate(dataset.last_reviewed_at, locale) : "—" },
-  ];
-
-  // LLM Generated Metadata
-  const llmGeneratedMetadata = dataset.enrichment ? [
-    {
-      key: "Business Description",
-      value: dataset.enrichment.business_description ?? "—",
-      isLLMGenerated: true,
-    },
-    {
-      key: "Use Case Summary",
-      value: dataset.enrichment.use_case_summary ?? "—",
-      isLLMGenerated: true,
-    },
-    {
-      key: "Suggested Owner Team",
-      value: dataset.enrichment.suggested_owner_team ?? "—",
-      isLLMGenerated: true,
-    },
-    {
-      key: "Suggested Tags",
-      value: dataset.enrichment.tags && dataset.enrichment.tags.length > 0
-        ? dataset.enrichment.tags.join(", ")
-        : "—",
-      isLLMGenerated: true,
-    },
-  ] : [];
-
   // Handle download JSON metadata
   const handleDownloadMetadata = () => {
     const metadataUrl = `/api/datasets/${dataset.id}/metadata.json`;
@@ -156,6 +134,100 @@ export function MetadataTab({ dataset, onRefetch }: MetadataTabProps) {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+  };
+
+  // Build metadata fields from full bundle
+  const buildMetadataFields = (): MetadataField[] => {
+    const fields: MetadataField[] = [];
+
+    // Basic metadata
+    fields.push(
+      { key: "ID", value: dataset.id.toString(), isLLMGenerated: false, section: "basic" },
+      { key: "Name", value: dataset.name, isLLMGenerated: false, section: "basic" },
+      { key: "Slug", value: dataset.slug, isLLMGenerated: false, section: "basic" },
+      { key: "Source System", value: dataset.source_system, isLLMGenerated: false, section: "basic" },
+      { key: "Status", value: dataset.status, isLLMGenerated: false, section: "basic" },
+      { key: "Owner", value: dataset.owner?.name ?? "—", isLLMGenerated: false, section: "basic" },
+      { key: "Tags", value: dataset.tags.length > 0 ? dataset.tags.join(", ") : "—", isLLMGenerated: false, section: "basic" },
+      { key: "Technical Description", value: dataset.description ?? "—", isLLMGenerated: false, section: "basic" },
+      { key: "Created At", value: formatDate(dataset.created_at, locale), isLLMGenerated: false, section: "basic" },
+      { key: "Updated At", value: formatDate(dataset.updated_at, locale), isLLMGenerated: false, section: "basic" },
+      { key: "Last Scanned", value: dataset.last_scanned_at ? formatDate(dataset.last_scanned_at, locale) : "—", isLLMGenerated: false, section: "basic" },
+      { key: "Last Reviewed", value: dataset.last_reviewed_at ? formatDate(dataset.last_reviewed_at, locale) : "—", isLLMGenerated: false, section: "basic" }
+    );
+
+    // Dublin Core metadata
+    const dublinCore = dataset.enrichment?.full_metadata?.dublin_core;
+    if (dublinCore) {
+      Object.entries(dublinCore).forEach(([key, value]) => {
+        if (value) {
+          const fieldPath = `dublin_core.${key}`;
+          fields.push({
+            key: key.charAt(0).toUpperCase() + key.slice(1).replace(/_/g, " "),
+            value: value,
+            isLLMGenerated: isFieldLLMGenerated(fieldPath),
+            section: "dublin-core",
+          });
+        }
+      });
+    }
+
+    // ISO 11179 metadata
+    const iso11179 = dataset.enrichment?.full_metadata?.iso_11179_elements;
+    if (iso11179 && Array.isArray(iso11179)) {
+      iso11179.forEach((element: any, idx: number) => {
+        const fieldPath = `iso_11179_elements.${idx}`;
+        fields.push({
+          key: element.name || `Element ${idx + 1}`,
+          value: element.definition || "—",
+          isLLMGenerated: isFieldLLMGenerated(fieldPath),
+          section: "iso-11179",
+        });
+      });
+    }
+
+    // Quality notes
+    const qualityNotes = dataset.enrichment?.full_metadata?.quality_notes;
+    if (qualityNotes && Array.isArray(qualityNotes)) {
+      qualityNotes.forEach((note: string, idx: number) => {
+        const fieldPath = `quality_notes.${idx}`;
+        fields.push({
+          key: `Quality Note ${idx + 1}`,
+          value: note,
+          isLLMGenerated: isFieldLLMGenerated(fieldPath),
+          section: "quality-notes",
+        });
+      });
+    }
+
+    return fields;
+  };
+
+  const allFields = buildMetadataFields();
+  const sections = new Map<string, MetadataField[]>();
+
+  allFields.forEach((field) => {
+    if (!sections.has(field.section)) {
+      sections.set(field.section, []);
+    }
+    sections.get(field.section)!.push(field);
+  });
+
+  const toggleSection = (section: string) => {
+    const newExpanded = new Set(expandedSections);
+    if (newExpanded.has(section)) {
+      newExpanded.delete(section);
+    } else {
+      newExpanded.add(section);
+    }
+    setExpandedSections(newExpanded);
+  };
+
+  const sectionLabels: Record<string, string> = {
+    "basic": "Basic Metadata",
+    "dublin-core": "Dublin Core",
+    "iso-11179": "ISO 11179 Elements",
+    "quality-notes": "Quality Notes",
   };
 
   return (
@@ -199,93 +271,67 @@ export function MetadataTab({ dataset, onRefetch }: MetadataTabProps) {
         </div>
       </div>
 
-      {/* Extracted Metadata */}
-      <div>
-        <h3 className="text-sm font-semibold mb-3">Extracted Metadata</h3>
-        <div className="bg-card rounded-xl border border-border overflow-hidden shadow-sm">
-          <Table zebra>
-            <TableHeader sticky>
-              <TableRow>
-                <TableHead className="w-1/3">Field</TableHead>
-                <TableHead>Value</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {extractedMetadata.map((item) => (
-                <TableRow key={item.key}>
-                  <TableCell className="font-medium text-sm text-foreground/80">
-                    {item.key}
-                  </TableCell>
-                  <TableCell className="text-sm">
-                    {item.value}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
-      </div>
-
-      {/* LLM Generated Metadata */}
-      {llmGeneratedMetadata.length > 0 ? (
-        <div>
-          <h3 className="text-sm font-semibold mb-3 flex items-center gap-2">
-            <span>AI-Generated Metadata</span>
-            <Badge variant="secondary" className="text-[10px] font-normal bg-purple-100 text-purple-700 border-purple-200 dark:bg-purple-500/15 dark:text-purple-300 dark:border-purple-500/30">
-              LLM Generated
-            </Badge>
-          </h3>
-          <div className="space-y-3">
-            {llmGeneratedMetadata.map((item) => (
-              <Card key={item.key}>
-                <CardHeader className="pb-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <CardTitle className="text-sm flex items-center gap-2">
-                      {item.key}
-                      {item.isLLMGenerated && (
-                        <Sparkles className="size-3.5 text-purple-500 dark:text-purple-400" />
-                      )}
-                    </CardTitle>
-                  </div>
-                </CardHeader>
-                <CardContent>
-                  <p className="text-sm text-foreground/80 leading-relaxed">
-                    {item.value}
-                  </p>
-                </CardContent>
-              </Card>
-            ))}
-            {dataset.enrichment && (
-              <div className="text-xs text-muted-foreground pt-2">
-                Generated: {formatDate(dataset.enrichment.enriched_at, locale)} · Model: {dataset.enrichment.model_version}
+      {/* Unified Metadata Display with Sections */}
+      <div className="space-y-4">
+        {Array.from(sections.entries()).map(([sectionKey, fields]) => (
+          <Card key={sectionKey}>
+            <div
+              className="flex items-center justify-between p-4 cursor-pointer hover:bg-muted/50 transition-colors"
+              onClick={() => toggleSection(sectionKey)}
+            >
+              <h3 className="text-sm font-semibold flex items-center gap-2">
+                {sectionLabels[sectionKey] || sectionKey}
+                {fields.some((f) => f.isLLMGenerated) && (
+                  <Badge variant="secondary" className="text-[10px] font-normal bg-purple-100 text-purple-700 border-purple-200 dark:bg-purple-500/15 dark:text-purple-300 dark:border-purple-500/30">
+                    LLM Generated
+                  </Badge>
+                )}
+              </h3>
+              <div>
+                {expandedSections.has(sectionKey) ? (
+                  <ChevronUp className="size-4" />
+                ) : (
+                  <ChevronDown className="size-4" />
+                )}
               </div>
-            )}
-          </div>
-        </div>
-      ) : (
-        <div>
-          <h3 className="text-sm font-semibold mb-3">AI-Generated Metadata</h3>
-          <Card>
-            <CardContent className="py-6 text-center text-muted-foreground">
-              No AI-generated metadata available yet. Run enrichment to generate.
-            </CardContent>
-          </Card>
-        </div>
-      )}
+            </div>
 
-      {/* Full Metadata JSON Preview (if enrichment exists) */}
-      {dataset.enrichment?.full_metadata && (
-        <div>
-          <h3 className="text-sm font-semibold mb-3">Complete Enrichment Data</h3>
-          <Card>
-            <CardContent className="pt-6">
-              <pre className="text-xs bg-muted p-4 rounded-lg overflow-auto max-h-64 font-mono">
-                {JSON.stringify(dataset.enrichment.full_metadata, null, 2)}
-              </pre>
-            </CardContent>
+            {expandedSections.has(sectionKey) && (
+              <CardContent className="pt-0">
+                <div className="bg-muted/20 rounded-lg border border-border overflow-hidden">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead className="w-1/3">Field</TableHead>
+                        <TableHead>Value</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {fields.map((field, idx) => (
+                        <TableRow key={`${sectionKey}-${idx}`}>
+                          <TableCell className="font-medium text-sm text-foreground/80">
+                            <div className="flex items-center gap-2">
+                              <span>{field.key}</span>
+                              {field.isLLMGenerated && (
+                                <Sparkles className="size-3.5 text-purple-500 dark:text-purple-400" />
+                              )}
+                            </div>
+                          </TableCell>
+                          <TableCell className="text-sm">
+                            {typeof field.value === "string"
+                              ? field.value
+                              : JSON.stringify(field.value)}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              </CardContent>
+            )}
           </Card>
-        </div>
-      )}
+        ))}
+      </div>
 
       {/* Edit Metadata Dialog */}
       <Dialog open={showEditDialog} onOpenChange={setShowEditDialog}>

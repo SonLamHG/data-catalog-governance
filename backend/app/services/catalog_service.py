@@ -361,23 +361,23 @@ def import_from_csv(
         except Exception as e:
             log.warning(f"Auto-classification failed for {name}: {e}")
         try:
-            # Generate enrichment metadata
-            enrichment_result = metadata_service.generate_enrichment(dataset, dataset.columns)
+            # Generate full metadata bundle with LLM enrichment
+            enrichment_result = metadata_service.generate_full_metadata(dataset, dataset.columns)
             existing_enrichment = db.query(DatasetEnrichment).filter(DatasetEnrichment.dataset_id == dataset.id).first()
             if existing_enrichment:
-                existing_enrichment.business_description = enrichment_result.get("business_description")
-                existing_enrichment.tags_json = enrichment_result.get("tags")
-                existing_enrichment.suggested_owner_team = enrichment_result.get("suggested_owner_team")
-                existing_enrichment.use_case_summary = enrichment_result.get("use_case_summary")
+                existing_enrichment.business_description = enrichment_result.get("enrichment", {}).get("business_description")
+                existing_enrichment.tags_json = enrichment_result.get("enrichment", {}).get("tags")
+                existing_enrichment.suggested_owner_team = enrichment_result.get("enrichment", {}).get("suggested_owner_team")
+                existing_enrichment.use_case_summary = enrichment_result.get("enrichment", {}).get("use_case_summary")
                 existing_enrichment.full_metadata_json = enrichment_result
                 existing_enrichment.enriched_at = datetime.now(timezone.utc)
             else:
                 enrichment = DatasetEnrichment(
                     dataset_id=dataset.id,
-                    business_description=enrichment_result.get("business_description"),
-                    tags_json=enrichment_result.get("tags"),
-                    suggested_owner_team=enrichment_result.get("suggested_owner_team"),
-                    use_case_summary=enrichment_result.get("use_case_summary"),
+                    business_description=enrichment_result.get("enrichment", {}).get("business_description"),
+                    tags_json=enrichment_result.get("enrichment", {}).get("tags"),
+                    suggested_owner_team=enrichment_result.get("enrichment", {}).get("suggested_owner_team"),
+                    use_case_summary=enrichment_result.get("enrichment", {}).get("use_case_summary"),
                     full_metadata_json=enrichment_result,
                 )
                 db.add(enrichment)
