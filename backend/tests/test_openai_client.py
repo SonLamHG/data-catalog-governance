@@ -104,6 +104,20 @@ class TestCallStructuredSuccess:
         assert call_args.kwargs["model"] == "gpt-4o-mini"
         assert call_args.kwargs["temperature"] == 0.0
 
+    def test_wraps_json_schema_with_name_and_strict_flag(self):
+        mock_openai = MagicMock()
+        mock_openai.chat.completions.create.return_value = _make_response('{"label": "internal"}')
+
+        with patch("app.ai.clients.openai_client.get_client", return_value=mock_openai):
+            call_structured(**_CALL_KWARGS)
+
+        call_args = mock_openai.chat.completions.create.call_args
+        response_format = call_args.kwargs["response_format"]
+        assert response_format["type"] == "json_schema"
+        assert response_format["json_schema"]["name"] == "structured_response"
+        assert response_format["json_schema"]["strict"] is True
+        assert response_format["json_schema"]["schema"] == _SCHEMA
+
 
 # ---------------------------------------------------------------------------
 # Error handling — no retry cases
@@ -226,6 +240,19 @@ class TestGetClient:
     def test_returns_openai_instance_with_api_key(self):
         with patch("app.ai.clients.openai_client.settings") as mock_settings:
             mock_settings.OPENAI_API_KEY = "sk-test-key"
+            mock_settings.OPENAI_API_BASE_URL = "https://example.com/v1"
+            with patch("app.ai.clients.openai_client.OpenAI") as MockOpenAI:
+                client_module.get_client()
+                MockOpenAI.assert_called_once_with(
+                    api_key="sk-test-key",
+                    base_url="https://example.com/v1",
+                    timeout=client_module.OPENAI_TIMEOUT,
+                )
+
+    def test_returns_openai_instance_without_base_url_when_unset(self):
+        with patch("app.ai.clients.openai_client.settings") as mock_settings:
+            mock_settings.OPENAI_API_KEY = "sk-test-key"
+            mock_settings.OPENAI_API_BASE_URL = ""
             with patch("app.ai.clients.openai_client.OpenAI") as MockOpenAI:
                 client_module.get_client()
                 MockOpenAI.assert_called_once_with(

@@ -21,6 +21,7 @@ class Dataset(Base):
     readiness_score = Column(Float, nullable=True)
     status = Column(String(30), nullable=False, default="draft")
     last_scanned_at = Column(DateTime(timezone=True), nullable=True)
+    last_llm_evaluated_at = Column(DateTime(timezone=True), nullable=True)
     last_reviewed_at = Column(DateTime(timezone=True), nullable=True)
     created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
     updated_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc), nullable=False)

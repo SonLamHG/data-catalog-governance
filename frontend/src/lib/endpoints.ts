@@ -279,6 +279,11 @@ export const endpoints = {
       api<ViolationsList>("/violations", {
         query: { severity, page, page_size },
       }),
+    evaluateLLM: (datasetId: number, window?: string) =>
+      api<any[]>(`/violations/evaluate-llm/${datasetId}`, {
+        method: "POST",
+        query: window ? { window } : undefined,
+      }),
   },
 
   lineage: {
@@ -410,6 +415,12 @@ export const endpoints = {
       }),
     updateUser: (id: number, body: { role?: string; is_active?: boolean }) =>
       api<AdminUserItem>(`/admin/users/${id}`, { method: "PATCH", body }),
+    policyRules: {
+      list: () => api<any[]>("/admin/policy-rules"),
+      create: (body: any) => api<any>("/admin/policy-rules", { method: "POST", body }),
+      update: (name: string, body: any) => api<any>(`/admin/policy-rules/${name}`, { method: "PATCH", body }),
+      delete: (name: string) => api<any>(`/admin/policy-rules/${name}`, { method: "DELETE" }),
+    },
   },
 
   // Phase 3 (Connector roadmap) — background job status polling
@@ -909,3 +920,4 @@ export type ReadinessV2Assessment = {
   measure_results: ReadinessV2MeasureResult[];
   has_veto: boolean;
 };
+

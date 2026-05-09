@@ -8,6 +8,7 @@ import {
   LayoutDashboard,
   Plug,
   ShieldAlert,
+  ShieldCheck,
   Upload,
   Users,
   type LucideIcon,
@@ -64,16 +65,17 @@ export function Sidebar() {
           icon: Activity,
           roles: ["admin", "auditor"],
         },
-      ],
-    },
-    {
-      title: t("nav.section.admin"),
-      items: [
         {
           href: "/admin/users",
           label: t("nav.users"),
           icon: Users,
           roles: ["admin"],
+        },
+        {
+          href: "/admin/policy-rules",
+          label: t("nav.policy_rules"),
+          icon: ShieldCheck,
+          roles: ["admin", "data_steward"],
         },
       ],
     },
