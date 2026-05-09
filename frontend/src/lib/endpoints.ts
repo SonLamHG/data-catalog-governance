@@ -75,7 +75,7 @@ export type AdminUserListResponse = {
   total_pages: number;
 };
 
-export const ROLE_OPTIONS = ["admin", "data_steward", "dqo", "auditor", "viewer"] as const;
+export const ROLE_OPTIONS = ["admin", "data_steward", "viewer"] as const;
 export type RoleOption = (typeof ROLE_OPTIONS)[number];
 
 export const endpoints = {
