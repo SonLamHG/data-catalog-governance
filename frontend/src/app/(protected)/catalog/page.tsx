@@ -20,7 +20,6 @@ import { useAuth } from "@/lib/auth";
 import { buttonVariants } from "@/components/ui/button";
 import { getSensitivityLabel, getReadinessLabel } from "@/lib/format";
 import { useTranslations } from "@/lib/i18n";
-import { useAuth } from "@/lib/auth";
 import {
   Table,
   TableBody,
