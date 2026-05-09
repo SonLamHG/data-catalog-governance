@@ -43,6 +43,7 @@ import {
 } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/app/empty-state";
 import { cn } from "@/lib/utils";
 
@@ -69,9 +70,11 @@ export default function DashboardPage() {
   });
 
   return (
-    <div className="p-6 space-y-6 max-w-7xl">
-      <div>
-        <h1 className="text-xl font-semibold">{t("dashboard.title")}</h1>
+    <div className="p-6 space-y-6 max-w-7xl mx-auto w-full">
+      <div className="space-y-1">
+        <h1 className="font-heading text-2xl font-semibold tracking-tight">
+          {t("dashboard.title")}
+        </h1>
         <p className="text-sm text-muted-foreground">
           {t("dashboard.subtitle")}
         </p>
@@ -160,8 +163,14 @@ export default function DashboardPage() {
             </Card>
           </div>
 
-          {/* Source breakdown + review + violations */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          {/* Pending review CTA banner */}
+          <ReviewBanner
+            count={data.datasets_pending_review}
+            t={t}
+          />
+
+          {/* Source breakdown + violations */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
             <Card>
               <CardHeader className="pb-2">
                 <CardTitle className="text-sm">{t("dashboard.source.title")}</CardTitle>
@@ -193,38 +202,13 @@ export default function DashboardPage() {
                           </div>
                           <div className="h-1.5 bg-muted rounded-full overflow-hidden">
                             <div
-                              className="h-full bg-primary rounded-full transition-[width] duration-500"
+                              className="h-full bg-gradient-to-r from-primary to-primary/70 rounded-full transition-[width] duration-500"
                               style={{ width: `${pct}%` }}
                             />
                           </div>
                         </div>
                       );
                     })
-                )}
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm flex items-center gap-2">
-                  <CheckCircle2 className="size-4 text-muted-foreground" />
-                  {t("dashboard.review.title")}
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="text-4xl font-semibold tabular-nums text-primary">
-                  {data.datasets_pending_review}
-                </div>
-                <div className="text-xs text-muted-foreground mt-1">
-                  {t("dashboard.review.hint")}
-                </div>
-                {data.datasets_pending_review > 0 && (
-                  <Link
-                    href="/catalog"
-                    className="mt-3 inline-flex text-xs text-primary hover:underline font-medium"
-                  >
-                    {t("dashboard.review.goto")}
-                  </Link>
                 )}
               </CardContent>
             </Card>
@@ -291,9 +275,156 @@ export default function DashboardPage() {
               </CardContent>
             </Card>
           </div>
+
+          <DriftWidget t={t} />
         </>
       )}
     </div>
+  );
+}
+
+/**
+ * Phase 5 surfacing — show recent drift events + failed crawls so admin
+ * doesn't have to dig through audit logs to know what happened overnight.
+ */
+function DriftWidget({ t }: { t: TFunc }) {
+  const { data, isLoading } = useQuery({
+    queryKey: ["dashboard", "drift-summary"],
+    queryFn: () => endpoints.dashboard.driftSummary(24),
+    // Refetch on focus so an admin coming back to the page sees fresh state
+    refetchOnWindowFocus: true,
+  });
+
+  if (isLoading) {
+    return <Skeleton className="h-32" />;
+  }
+  const drift = data?.drift_events ?? [];
+  const failed = data?.failed_crawls ?? [];
+  if (drift.length === 0 && failed.length === 0) return null;
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base flex items-center gap-2">
+          <Activity className="size-4 text-amber-600" />
+          {t("dashboard.drift.title", { hours: data?.window_hours ?? 24 })}
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {failed.length > 0 && (
+          <div>
+            <div className="text-xs font-semibold text-red-700 mb-1.5">
+              {t("dashboard.drift.failed_label", { n: failed.length })}
+            </div>
+            <ul className="space-y-1">
+              {failed.slice(0, 5).map((e) => (
+                <li key={`f-${e.dataset_id}-${e.completed_at}`} className="text-sm">
+                  <Link
+                    href={`/catalog/${e.dataset_id}`}
+                    className="hover:underline font-medium"
+                  >
+                    {e.dataset_name}
+                  </Link>
+                  <span className="text-xs text-muted-foreground ml-2">
+                    {new Date(e.completed_at).toLocaleString()}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {drift.length > 0 && (
+          <div>
+            <div className="text-xs font-semibold text-amber-700 mb-1.5">
+              {t("dashboard.drift.drift_label", { n: drift.length })}
+            </div>
+            <ul className="space-y-1">
+              {drift.slice(0, 8).map((e) => (
+                <li
+                  key={`d-${e.dataset_id}-${e.completed_at}`}
+                  className="text-sm flex items-center justify-between gap-3"
+                >
+                  <Link
+                    href={`/catalog/${e.dataset_id}`}
+                    className="hover:underline font-medium truncate"
+                  >
+                    {e.dataset_name}
+                  </Link>
+                  <span className="text-xs text-muted-foreground shrink-0">
+                    +{e.columns_added} / -{e.columns_removed}
+                    {e.columns_type_changed
+                      ? ` / Δ${e.columns_type_changed}`
+                      : ""}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function ReviewBanner({ count, t }: { count: number; t: TFunc }) {
+  const isClean = count === 0;
+  return (
+    <Card
+      className={cn(
+        "relative overflow-hidden",
+        isClean
+          ? "bg-gradient-to-r from-emerald-500/8 via-emerald-500/4 to-transparent ring-emerald-500/20"
+          : "bg-gradient-to-r from-primary/8 via-primary/4 to-transparent ring-primary/20",
+      )}
+    >
+      <span
+        aria-hidden
+        className={cn(
+          "pointer-events-none absolute inset-y-0 left-0 w-1",
+          isClean ? "bg-emerald-500" : "bg-primary",
+        )}
+      />
+      <CardContent className="flex flex-wrap items-center justify-between gap-4 py-1">
+        <div className="flex items-center gap-4">
+          <div
+            className={cn(
+              "size-12 rounded-xl flex items-center justify-center ring-1",
+              isClean
+                ? "bg-gradient-to-br from-emerald-500/20 to-emerald-500/5 text-emerald-600 ring-emerald-500/30 dark:text-emerald-400"
+                : "bg-gradient-to-br from-primary/25 to-primary/5 text-primary ring-primary/30",
+            )}
+          >
+            <CheckCircle2 className="size-6" />
+          </div>
+          <div className="space-y-0.5">
+            <div className="flex items-baseline gap-2">
+              <span
+                className={cn(
+                  "font-heading text-3xl font-semibold tabular-nums tracking-tight",
+                  isClean ? "text-emerald-600 dark:text-emerald-400" : "text-primary",
+                )}
+              >
+                {count}
+              </span>
+              <span className="text-sm font-medium text-foreground/80">
+                {t("dashboard.review.title")}
+              </span>
+            </div>
+            <div className="text-xs text-muted-foreground">
+              {t("dashboard.review.hint")}
+            </div>
+          </div>
+        </div>
+        {!isClean && (
+          <Link
+            href="/catalog"
+            className={buttonVariants({ size: "sm", variant: "default" })}
+          >
+            {t("dashboard.review.goto")}
+          </Link>
+        )}
+      </CardContent>
+    </Card>
   );
 }
 
@@ -312,36 +443,49 @@ function MetricCard({
   tone?: "ok" | "warn" | "danger";
   valueClass?: string;
 }) {
+  const accent =
+    tone === "danger"
+      ? "from-red-500/15 to-red-500/0 text-red-600 ring-red-500/20 dark:text-red-400"
+      : tone === "warn"
+        ? "from-amber-500/15 to-amber-500/0 text-amber-600 ring-amber-500/20 dark:text-amber-400"
+        : "from-primary/20 to-primary/0 text-primary ring-primary/20";
   return (
-    <Card>
+    <Card className="relative overflow-hidden transition-all duration-200 hover:shadow-md hover:-translate-y-0.5 hover:ring-foreground/15">
+      <span
+        aria-hidden
+        className={cn(
+          "pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r",
+          tone === "danger"
+            ? "from-transparent via-red-500/40 to-transparent"
+            : tone === "warn"
+              ? "from-transparent via-amber-500/40 to-transparent"
+              : "from-transparent via-primary/40 to-transparent",
+        )}
+      />
       <CardContent>
-        <div className="flex items-center justify-between">
-          <div className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
+        <div className="flex items-start justify-between gap-3">
+          <div className="text-[11px] font-semibold text-muted-foreground uppercase tracking-[0.14em]">
             {label}
           </div>
           <div
             className={cn(
-              "size-8 rounded-md flex items-center justify-center transition-colors",
-              tone === "danger"
-                ? "bg-red-50 text-red-600 dark:bg-red-500/15 dark:text-red-400"
-                : tone === "warn"
-                  ? "bg-amber-50 text-amber-600 dark:bg-amber-500/15 dark:text-amber-400"
-                  : "bg-primary/10 text-primary",
+              "size-10 rounded-xl flex items-center justify-center bg-gradient-to-br ring-1 transition-transform group-hover/card:scale-105",
+              accent,
             )}
           >
-            <Icon className="size-4" />
+            <Icon className="size-[18px]" />
           </div>
         </div>
         <div
           className={cn(
-            "text-3xl font-semibold mt-2 tabular-nums",
+            "font-heading text-[2.25rem] leading-none font-semibold mt-3 tabular-nums tracking-tight",
             valueClass,
           )}
         >
           {value}
         </div>
         {hint !== undefined && (
-          <div className="text-xs text-muted-foreground mt-1">{hint}</div>
+          <div className="text-xs text-muted-foreground mt-2">{hint}</div>
         )}
       </CardContent>
     </Card>
@@ -367,13 +511,29 @@ function SensitivityChart({ data, t }: { data: Record<string, number>; t: TFunc 
 
   return (
     <div className="w-full text-muted-foreground">
-      <ResponsiveContainer width="100%" height={160} debounce={50}>
-        <BarChart data={entries} margin={{ top: 4, right: 8, left: -20, bottom: 0 }}>
+      <ResponsiveContainer width="100%" height={180} debounce={50}>
+        <BarChart data={entries} margin={{ top: 8, right: 8, left: -20, bottom: 0 }}>
+          <defs>
+            {entries.map((e, i) => (
+              <linearGradient
+                key={i}
+                id={`sens-bar-${i}`}
+                x1="0"
+                y1="0"
+                x2="0"
+                y2="1"
+              >
+                <stop offset="0%" stopColor={e.color} stopOpacity={1} />
+                <stop offset="100%" stopColor={e.color} stopOpacity={0.55} />
+              </linearGradient>
+            ))}
+          </defs>
           <XAxis
             dataKey="label"
             tick={{ fontSize: 11, fill: "currentColor" }}
             axisLine={false}
             tickLine={false}
+            dy={4}
           />
           <YAxis
             tick={{ fontSize: 11, fill: "currentColor" }}
@@ -382,7 +542,7 @@ function SensitivityChart({ data, t }: { data: Record<string, number>; t: TFunc 
             allowDecimals={false}
           />
           <Tooltip
-            cursor={{ fill: "color-mix(in oklch, currentColor 8%, transparent)" }}
+            cursor={{ fill: "color-mix(in oklch, currentColor 6%, transparent)" }}
             content={({ active, payload }) => {
               if (!active || !payload?.length) return null;
               const d = payload[0].payload as ChartEntry;
@@ -401,9 +561,9 @@ function SensitivityChart({ data, t }: { data: Record<string, number>; t: TFunc 
               );
             }}
           />
-          <Bar dataKey="count" radius={[4, 4, 0, 0]}>
+          <Bar dataKey="count" radius={[6, 6, 0, 0]} maxBarSize={56}>
             {entries.map((e, i) => (
-              <Cell key={i} fill={e.color} />
+              <Cell key={i} fill={`url(#sens-bar-${i})`} />
             ))}
           </Bar>
         </BarChart>
@@ -430,13 +590,29 @@ function ReadinessChart({ data, t }: { data: Record<string, number>; t: TFunc })
 
   return (
     <div className="w-full text-muted-foreground">
-      <ResponsiveContainer width="100%" height={160} debounce={50}>
-        <BarChart data={entries} margin={{ top: 4, right: 8, left: -20, bottom: 0 }}>
+      <ResponsiveContainer width="100%" height={180} debounce={50}>
+        <BarChart data={entries} margin={{ top: 8, right: 8, left: -20, bottom: 0 }}>
+          <defs>
+            {entries.map((e, i) => (
+              <linearGradient
+                key={i}
+                id={`ready-bar-${i}`}
+                x1="0"
+                y1="0"
+                x2="0"
+                y2="1"
+              >
+                <stop offset="0%" stopColor={e.color} stopOpacity={1} />
+                <stop offset="100%" stopColor={e.color} stopOpacity={0.55} />
+              </linearGradient>
+            ))}
+          </defs>
           <XAxis
             dataKey="label"
             tick={{ fontSize: 10, fill: "currentColor" }}
             axisLine={false}
             tickLine={false}
+            dy={4}
           />
           <YAxis
             tick={{ fontSize: 11, fill: "currentColor" }}
@@ -445,7 +621,7 @@ function ReadinessChart({ data, t }: { data: Record<string, number>; t: TFunc })
             allowDecimals={false}
           />
           <Tooltip
-            cursor={{ fill: "color-mix(in oklch, currentColor 8%, transparent)" }}
+            cursor={{ fill: "color-mix(in oklch, currentColor 6%, transparent)" }}
             content={({ active, payload }) => {
               if (!active || !payload?.length) return null;
               const d = payload[0].payload as ChartEntry;
@@ -467,9 +643,9 @@ function ReadinessChart({ data, t }: { data: Record<string, number>; t: TFunc })
               );
             }}
           />
-          <Bar dataKey="count" radius={[4, 4, 0, 0]}>
+          <Bar dataKey="count" radius={[6, 6, 0, 0]} maxBarSize={56}>
             {entries.map((e, i) => (
-              <Cell key={i} fill={e.color} />
+              <Cell key={i} fill={`url(#ready-bar-${i})`} />
             ))}
           </Bar>
         </BarChart>

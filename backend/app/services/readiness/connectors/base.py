@@ -1,10 +1,11 @@
 """Connector contract — what every source-system connector must implement.
 
 A connector is responsible for:
-  1. `count(table)` — total row count (cheap, exact or approximate).
-  2. `sample(table, size)` — return a sample of rows (stratified if possible).
-  3. `column_stats(table, columns)` — per-column completeness, distinct count.
-  4. `last_modified(table, column)` — freshness signal.
+  1. `discover_schema(table)` — read schema from source (column name, type, nullable).
+  2. `count(table)` — total row count (cheap, exact or approximate).
+  3. `sample(table, size)` — return a sample of rows (stratified if possible).
+  4. `column_stats(table, columns)` — per-column completeness, distinct count.
+  5. `last_modified(table, column)` — freshness signal.
 
 Heavy compute (e.g. distribution drift) happens in measure modules, NOT in the
 connector — the connector just hands back data.
@@ -51,6 +52,16 @@ class ColumnStats:
         return self.null_count / self.total_count
 
 
+@dataclass(frozen=True)
+class DiscoveredColumn:
+    """Schema info pulled from a live source — feeds dataset_columns rows."""
+    name: str
+    data_type: str            # raw type as reported by source (varchar(255), int4, ...)
+    nullable: bool
+    ordinal_position: int     # 1-based, preserves source column order
+    comment: str | None = None  # COMMENT ON COLUMN if present
+
+
 class Connector(Protocol):
     """Source connector contract.
 
@@ -60,6 +71,25 @@ class Connector(Protocol):
     connector_type: str
 
     def __init__(self, dsn: str) -> None: ...
+
+    def discover_schema(self, table: str) -> list[DiscoveredColumn]:
+        """Introspect schema of `table` from the source's catalog.
+
+        For Postgres: information_schema.columns + pg_catalog.col_description.
+        For BigQuery: INFORMATION_SCHEMA.COLUMNS.
+        Empty list if table not found (caller decides how to react).
+        """
+        ...
+
+    def list_tables(self) -> list[str]:
+        """Return all queryable tables in this connection.
+
+        For Postgres: every base table outside `pg_catalog` / `information_schema`,
+        as `schema.table`. CSV: a single-element list of the file's display name.
+        Used by the wizard's table picker so users don't have to memorise
+        schema/table names.
+        """
+        ...
 
     def count(self, table: str) -> int:
         """Exact row count of `table`."""

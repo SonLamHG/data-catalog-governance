@@ -4,7 +4,7 @@ import { use, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, ArrowLeft, CheckCircle, Clock, Database, Lock, Sparkles, Loader2, Pencil, ShieldCheck, Upload, XCircle, ChevronDown, ChevronUp } from "lucide-react";
+import { AlertTriangle, ArrowLeft, CheckCircle, Clock, Database, Lock, Sparkles, Loader2, Pencil, ShieldCheck, Trash2, Upload, XCircle, ChevronDown, ChevronUp } from "lucide-react";
 import { toast } from "sonner";
 
 import { ApiError } from "@/lib/api";
@@ -44,12 +44,13 @@ import { ReadinessBar } from "@/components/app/readiness-bar";
 import { SensitivityReviewDialog } from "@/components/app/sensitivity-review-dialog";
 import { ReadinessReviewDialog } from "@/components/app/readiness-review-dialog";
 import { DatasetEditDialog } from "@/components/app/dataset-edit-dialog";
+import { DatasetDeleteDialog } from "@/components/app/dataset-delete-dialog";
 import { LineageGraph } from "@/components/app/lineage-graph";
-import { LineageImpactView } from "@/components/app/lineage-impact-view";
 import { LineageList } from "@/components/app/lineage-list";
 import { ApiAccessTab } from "@/components/app/api-access-tab";
 import { ReadinessV2Tab } from "@/components/app/readiness-v2-tab";
 import { EmptyState } from "@/components/app/empty-state";
+import { ConnectionStatusCard } from "@/components/app/connection-status-card";
 import { useAuth } from "@/lib/auth";
 import { flags } from "@/lib/feature-flags";
 
@@ -251,8 +252,9 @@ export default function DatasetDetailPage({
 
   const [reassessing, setReassessing] = useState(false);
   const [classifying, setClassifying] = useState(false);
-  const [lineageView, setLineageView] = useState<"graph" | "list" | "impact">("graph");
+  const [lineageView, setLineageView] = useState<"graph" | "list">("graph");
   const [activeTab, setActiveTab] = useState<string>("readiness");
+  const [showDelete, setShowDelete] = useState(false);
 
   const query = useQuery({
     queryKey: ["dataset", datasetId],
@@ -417,6 +419,15 @@ export default function DatasetDetailPage({
                 {t("detail.reassess")}
               </Button>
             )}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setShowDelete(true)}
+              className="text-red-600 hover:text-red-700 hover:bg-red-50 border-red-200"
+              title={t("dataset_delete.menu")}
+            >
+              <Trash2 className="size-3.5" />
+            </Button>
           </div>
         )}
       </div>
@@ -430,6 +441,15 @@ export default function DatasetDetailPage({
           existingRequest={myRequestForDataset}
           onRequestSubmitted={() => myRequestsQuery.refetch()}
           t={t}
+        />
+      )}
+
+      {canWrite && (
+        <DatasetDeleteDialog
+          datasetId={ds.id}
+          datasetName={ds.name}
+          open={showDelete}
+          onOpenChange={setShowDelete}
         />
       )}
 
@@ -461,7 +481,8 @@ export default function DatasetDetailPage({
           )}
         </TabsList>
 
-        <TabsContent value="schema" className="pt-4">
+        <TabsContent value="schema" className="pt-4 space-y-4">
+          <ConnectionStatusCard datasetId={ds.id} />
           {isViewer && ds.access_denied ? (
             <LockedTabContent message={t("detail.locked.schema")} />
           ) : ds.columns.length === 0 ? (
@@ -803,14 +824,6 @@ export default function DatasetDetailPage({
                   </Button>
                   <Button
                     size="sm"
-                    variant={lineageView === "impact" ? "default" : "ghost"}
-                    className="h-7 px-3 text-xs"
-                    onClick={() => setLineageView("impact")}
-                  >
-                    Impact
-                  </Button>
-                  <Button
-                    size="sm"
                     variant={lineageView === "list" ? "default" : "ghost"}
                     className="h-7 px-3 text-xs"
                     onClick={() => setLineageView("list")}
@@ -821,14 +834,6 @@ export default function DatasetDetailPage({
               </div>
               {lineageView === "graph" && (
                 <LineageGraph
-                  datasetId={ds.id}
-                  datasetName={ds.name}
-                  incoming={ds.lineage_incoming}
-                  outgoing={ds.lineage_outgoing}
-                />
-              )}
-              {lineageView === "impact" && (
-                <LineageImpactView
                   datasetId={ds.id}
                   datasetName={ds.name}
                   rootSystem={ds.source_system}

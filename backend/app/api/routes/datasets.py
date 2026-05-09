@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File, status
+from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
 from app.api.deps import check_dataset_access, get_current_user, get_current_user_any_auth, get_db, require_role
@@ -8,6 +9,7 @@ from app.repositories import dataset_repo
 from app.schemas.common import PaginatedResponse
 from app.schemas.dataset import (
     ColumnSchema,
+    DatasetDeleteResponse,
     DatasetDetail,
     DatasetSummary,
     DatasetUpdateRequest,
@@ -17,7 +19,7 @@ from app.schemas.import_job import ImportJobResult
 from app.schemas.lineage import LineageEdge as LineageEdgeSchema, LineageGraphResponse
 from app.schemas.readiness import ReadinessDimensionScore, ReadinessResult
 from app.schemas.sensitivity import SensitivityResult
-from app.services import catalog_service, lineage_service
+from app.services import catalog_service, dataset_service, lineage_service
 from app.api.routes.lineage import build_graph_response
 
 MAX_LINEAGE_DEPTH = 10
@@ -174,6 +176,59 @@ def list_datasets(
     )
 
 
+# ---- Phase 7 — bulk-edit + export round-trip ----------------------------
+# Defined BEFORE /{dataset_id} so they win route matching: GET /datasets/export.csv
+# would otherwise be parsed as `dataset_id="export.csv"` and fail int validation
+# (FastAPI returns 422 instead of falling through, since both routes are GET).
+
+
+@router.post("/bulk-edit", response_model=ImportJobResult)
+def bulk_edit_datasets(
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("admin", "data_steward")),
+):
+    """Update business metadata on existing datasets from one CSV.
+
+    Update-only — datasets that don't exist are reported as errors, not
+    created. Recognised columns: dataset_name (required), description,
+    business_description, owner_team, tags, source_system. Schema columns are
+    NEVER touched here — use the connector flow for schema changes.
+    """
+    if not file.filename or not file.filename.lower().endswith(".csv"):
+        raise HTTPException(status_code=400, detail="Only .csv files are accepted")
+    try:
+        content = file.file.read().decode("utf-8")
+    except UnicodeDecodeError:
+        raise HTTPException(status_code=400, detail="CSV file must be UTF-8 encoded")
+
+    job = catalog_service.bulk_edit_from_csv(
+        db,
+        content,
+        actor_id=current_user.id,
+        filename=file.filename,
+    )
+    return ImportJobResult.model_validate(job)
+
+
+@router.get("/export.csv")
+def export_datasets(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("admin", "data_steward")),
+):
+    """Stream the catalog as CSV for round-trip edit.
+
+    Header matches `bulk-edit`: open in Excel, edit business fields, re-upload.
+    Tags use `|` as separator inside the cell to avoid quoting headaches.
+    """
+    payload = catalog_service.export_datasets_csv(db)
+    return Response(
+        content=payload,
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="datasets.csv"'},
+    )
+
+
 @router.get("/{dataset_id}", response_model=DatasetDetail)
 def get_dataset(
     dataset_id: int,
@@ -191,6 +246,41 @@ def get_dataset(
             return _build_partial_detail(ds)
         raise
 
+
+
+@router.delete("/{dataset_id}", response_model=DatasetDeleteResponse)
+def delete_dataset_endpoint(
+    dataset_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("admin", "data_steward")),
+):
+    """Hard-delete a dataset and every dependent row.
+
+    Removes the source connection (and its CSV file if applicable), all
+    columns, lineage edges, readiness assessments, sensitivity
+    classifications, policy violations, and audit job rows. Action is
+    audit-logged with full impact counts before the delete commits.
+
+    This is destructive and irreversible — FE must confirm with the user.
+    """
+    # Snapshot the name for the response before the row vanishes.
+    ds = db.get(Dataset, dataset_id)
+    if ds is None:
+        raise HTTPException(status_code=404, detail="Dataset not found")
+    name = ds.name
+
+    impact = dataset_service.delete_dataset(
+        db, dataset_id=dataset_id, actor_id=current_user.id
+    )
+    if impact is None:
+        # Race: row vanished between get + delete. Treat as 404.
+        raise HTTPException(status_code=404, detail="Dataset not found")
+
+    return DatasetDeleteResponse(
+        dataset_id=dataset_id,
+        dataset_name=name,
+        **impact,
+    )
 
 
 @router.get("/{dataset_id}/lineage/upstream", response_model=LineageGraphResponse)

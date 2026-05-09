@@ -33,9 +33,14 @@ export default function ViolationsPage() {
   });
 
   return (
-    <div className="p-6 space-y-5 max-w-6xl">
-      <div>
-        <h1 className="text-xl font-semibold">{t("violations.title")}</h1>
+    <div className="p-6 space-y-5 max-w-5xl mx-auto w-full">
+      <div className="space-y-1">
+        <h1 className="font-heading text-2xl font-semibold tracking-tight flex items-center gap-2">
+          <span className="inline-flex size-8 items-center justify-center rounded-lg bg-gradient-to-br from-red-500/20 to-red-500/5 ring-1 ring-red-500/20 text-red-600 dark:text-red-400">
+            <ShieldCheck className="size-4" />
+          </span>
+          {t("violations.title")}
+        </h1>
         <p className="text-sm text-muted-foreground">
           {t("violations.subtitle")}
         </p>
@@ -69,51 +74,69 @@ export default function ViolationsPage() {
         </div>
       ) : data && data.items.length > 0 ? (
         <div className="space-y-3">
-          {data.items.map((v) => (
-            <Card key={v.id} interactive>
-              <CardContent className="pt-5">
-                <div className="flex items-start gap-3">
-                  <Badge
-                    variant="outline"
-                    className={cn(
-                      "font-normal shrink-0",
-                      SEVERITY_COLOR[v.severity] ?? "border-border",
-                    )}
-                  >
-                    {v.severity}
-                  </Badge>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <Link
-                        href={`/catalog/${v.dataset_id}`}
-                        className="font-semibold hover:text-primary hover:underline transition-colors"
-                      >
-                        {v.dataset_name}
-                      </Link>
-                      <Badge variant="secondary" className="text-[10px]">
-                        {v.violation_type}
-                      </Badge>
-                      <Badge
-                        variant="outline"
-                        className={cn(
-                          "text-[10px] font-normal",
-                          VIOLATION_STATUS_COLOR[v.status] ?? "",
-                        )}
-                      >
-                        {v.status}
-                      </Badge>
-                    </div>
-                    <p className="text-sm text-foreground/80 mt-1">
-                      {v.message}
-                    </p>
-                    <div className="text-xs text-muted-foreground mt-2">
-                      {formatDate(v.created_at, locale)}
+          {data.items.map((v) => {
+            const accent =
+              v.severity === "critical"
+                ? "before:bg-red-600"
+                : v.severity === "high"
+                  ? "before:bg-red-500"
+                  : v.severity === "medium"
+                    ? "before:bg-amber-500"
+                    : "before:bg-slate-400";
+            return (
+              <Card
+                key={v.id}
+                interactive
+                className={cn(
+                  "relative pl-4 transition-all duration-200 hover:shadow-md hover:-translate-y-0.5",
+                  "before:absolute before:left-0 before:top-3 before:bottom-3 before:w-1 before:rounded-r-full",
+                  accent,
+                )}
+              >
+                <CardContent className="pt-4">
+                  <div className="flex items-start gap-3">
+                    <Badge
+                      variant="outline"
+                      className={cn(
+                        "font-medium shrink-0 uppercase tracking-wide text-[10px]",
+                        SEVERITY_COLOR[v.severity] ?? "border-border",
+                      )}
+                    >
+                      {v.severity}
+                    </Badge>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <Link
+                          href={`/catalog/${v.dataset_id}`}
+                          className="font-semibold hover:text-primary hover:underline transition-colors"
+                        >
+                          {v.dataset_name}
+                        </Link>
+                        <Badge variant="secondary" className="text-[10px]">
+                          {v.violation_type}
+                        </Badge>
+                        <Badge
+                          variant="outline"
+                          className={cn(
+                            "text-[10px] font-normal",
+                            VIOLATION_STATUS_COLOR[v.status] ?? "",
+                          )}
+                        >
+                          {v.status}
+                        </Badge>
+                      </div>
+                      <p className="text-sm text-foreground/80 mt-1.5 leading-relaxed">
+                        {v.message}
+                      </p>
+                      <div className="text-xs text-muted-foreground mt-2">
+                        {formatDate(v.created_at, locale)}
+                      </div>
                     </div>
                   </div>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
+                </CardContent>
+              </Card>
+            );
+          })}
         </div>
       ) : (
         <Card>

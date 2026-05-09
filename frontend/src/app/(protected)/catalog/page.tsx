@@ -9,10 +9,15 @@ import {
   X,
   SlidersHorizontal,
   Inbox,
+  Plug,
   Rows3,
   Rows4,
+  Upload,
+  Database,
 } from "lucide-react";
 import { endpoints, type DatasetListParams } from "@/lib/endpoints";
+import { useAuth } from "@/lib/auth";
+import { buttonVariants } from "@/components/ui/button";
 import { getSensitivityLabel, getReadinessLabel } from "@/lib/format";
 import { useTranslations } from "@/lib/i18n";
 import { useAuth } from "@/lib/auth";
@@ -55,6 +60,9 @@ export default function CatalogPage() {
   const t = useTranslations();
   const router = useRouter();
   const userRoles = useAuth((s) => s.user?.roles ?? []);
+  const canIngest = userRoles.some((r) =>
+    ["admin", "data_steward"].includes(r),
+  );
 
   useEffect(() => {
     const GOVERNANCE_ROLES = ["admin", "data_steward", "dqo", "auditor"];
@@ -62,7 +70,6 @@ export default function CatalogPage() {
       router.replace("/search");
     }
   }, [userRoles, router]);
-
   const [page, setPage] = useState(1);
   const [searchInput, setSearchInput] = useState("");
   const [activeSearch, setActiveSearch] = useState<string | null>(null);
@@ -159,8 +166,13 @@ export default function CatalogPage() {
 
       <div className="flex-1 min-w-0 p-6 space-y-4">
         <div className="flex items-center justify-between gap-4 flex-wrap">
-          <div>
-            <h1 className="text-xl font-semibold">{t("catalog.title")}</h1>
+          <div className="space-y-1">
+            <h1 className="font-heading text-2xl font-semibold tracking-tight flex items-center gap-2">
+              <span className="inline-flex size-8 items-center justify-center rounded-lg bg-gradient-to-br from-primary/20 to-primary/5 ring-1 ring-primary/20 text-primary">
+                <Database className="size-4" />
+              </span>
+              {t("catalog.title")}
+            </h1>
             <p className="text-sm text-muted-foreground">
               {datasetsQuery.isLoading
                 ? t("catalog.loading")
@@ -275,6 +287,26 @@ export default function CatalogPage() {
                             >
                               {t("catalog.empty.clear")}
                             </Button>
+                          ) : canIngest ? (
+                            <div className="flex gap-2 flex-wrap justify-center">
+                              <Link
+                                href="/import"
+                                className={buttonVariants({ size: "sm" })}
+                              >
+                                <Upload className="size-3.5 mr-1.5" />
+                                {t("catalog.empty.cta.upload")}
+                              </Link>
+                              <Link
+                                href="/connections"
+                                className={buttonVariants({
+                                  size: "sm",
+                                  variant: "outline",
+                                })}
+                              >
+                                <Plug className="size-3.5 mr-1.5" />
+                                {t("catalog.empty.cta.connect")}
+                              </Link>
+                            </div>
                           ) : undefined
                         }
                       />

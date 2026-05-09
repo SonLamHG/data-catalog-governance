@@ -22,7 +22,8 @@ import {
 } from "@/lib/endpoints";
 import { useAuth } from "@/lib/auth";
 import { relativeTime } from "@/lib/format";
-import { useI18n } from "@/lib/i18n";
+import { useI18n, useTranslations } from "@/lib/i18n";
+import { useAsyncAssess } from "@/lib/hooks/use-async-assess";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -141,19 +142,40 @@ export function ReadinessV2Tab({
     enabled: !!profileCode,
   });
 
-  const assessMutation = useMutation({
-    mutationFn: () =>
-      endpoints.readinessV2.assess(datasetId, profileCode ?? undefined),
-    onSuccess: (data) => {
-      toast.success(`Đã chấm — ${tierLabel(data.tier)} (${data.score.toFixed(1)})`);
-      qc.invalidateQueries({ queryKey: ["readiness-v2"] });
+  const t = useTranslations();
+
+  // Phase 3 — async assess. Polls /scan-jobs/{id} until terminal. In dev
+  // (eager Celery), the task runs inline so the first poll already returns
+  // 'completed'; in prod the user sees a "Worker running..." button label
+  // until the job finishes.
+  const asyncAssess = useAsyncAssess(datasetId, {
+    onCompleted: (job) => {
+      const tier = job.tier ?? 0;
+      const score = job.score ?? 0;
+      toast.success(
+        t("assess.async.completed", { tier, score: score.toFixed(1) }),
+      );
     },
-    onError: (err: unknown) => {
-      toast.error("Chấm thất bại", {
-        description: err instanceof Error ? err.message : "Lỗi không xác định",
+    onFailed: (job) => {
+      toast.error(t("assess.async.failed"), {
+        description: job.error ?? job.error_type ?? undefined,
       });
     },
   });
+
+  // Compatibility shim — existing call sites use `assessMutation.mutate()` and
+  // `assessMutation.isPending`. Map to the async hook so we don't have to
+  // refactor every JSX site below.
+  const assessMutation = {
+    mutate: () => asyncAssess.trigger(profileCode ?? undefined),
+    isPending: asyncAssess.isPending,
+  };
+
+  function assessButtonLabel(): string {
+    if (asyncAssess.phase === "pending") return t("assess.async.queued");
+    if (asyncAssess.phase === "running") return t("assess.async.running");
+    return a ? t("assess.button.recompute") : t("assess.button.first");
+  }
 
   const transitionMutation = useMutation({
     mutationFn: ({
@@ -250,11 +272,7 @@ export function ReadinessV2Tab({
                 ) : (
                   <Sparkles />
                 )}
-                {assessMutation.isPending
-                  ? "Đang chấm..."
-                  : a
-                    ? "Chấm lại"
-                    : "Chấm tự động"}
+                {assessButtonLabel()}
               </Button>
             )}
           </div>
@@ -313,7 +331,7 @@ export function ReadinessV2Tab({
                       {assessMutation.isPending && (
                         <Loader2 className="size-4 mr-2 animate-spin" />
                       )}
-                      Chấm tự động
+                      {assessButtonLabel()}
                     </Button>
                   ) : undefined
                 }

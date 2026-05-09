@@ -72,3 +72,22 @@ class DatasetUpdateRequest(BaseModel):
     owner_id: int | None = None
     tags: list[str] | None = None
     status: DatasetStatus | None = None
+
+
+class DatasetDeleteResponse(BaseModel):
+    """Counts of rows removed by the cascade delete + CSV file outcome.
+
+    Used by FE to render a confirmation summary ("Removed 12 columns, 1
+    connection, 4 lineage edges, 6 audit job rows ...").
+    """
+    dataset_id: int
+    dataset_name: str
+    columns: int
+    source_connection_removed: bool
+    lineage_edges: int
+    column_lineage_edges: int
+    readiness_assessments: int
+    sensitivity_classifications: int
+    policy_violations: int
+    ai_job_runs: int
+    csv_file_unlinked: bool

@@ -28,7 +28,9 @@ from app.schemas.readiness_v2 import (
     PillarScore,
     ProfileResponse,
 )
+from app.schemas.scan_job import ScanJobAccepted
 from app.services.readiness.assess_service import assess as run_assess
+from app.workers.tasks import enqueue_assess
 
 log = logging.getLogger(__name__)
 
@@ -75,11 +77,10 @@ def assess_dataset(
     current_user: Annotated[User, Depends(require_role("admin", "data_steward"))],
     body: AssessmentRequest = Body(default_factory=AssessmentRequest),
 ):
-    """Run a v2 readiness assessment on the given dataset.
+    """Run a v2 readiness assessment on the given dataset (synchronous).
 
-    Returns the full assessment with all measure results. Synchronous in
-    Phase 1; for very large datasets (rows >> 100k) this should move to a
-    background job in Phase 4.
+    Returns the full assessment with all measure results. For large datasets
+    where the 30s API budget is tight, prefer the async variant below.
     """
     try:
         assessment = run_assess(
@@ -97,6 +98,37 @@ def assess_dataset(
         raise HTTPException(status_code=500, detail=f"Assessment failed: {exc}")
 
     return _to_response(db, assessment)
+
+
+@router.post(
+    "/datasets/{dataset_id}/assess/async",
+    response_model=ScanJobAccepted,
+    status_code=202,
+)
+def assess_dataset_async(
+    dataset_id: int,
+    db: Annotated[Session, Depends(get_db)],
+    current_user: Annotated[User, Depends(require_role("admin", "data_steward"))],
+    body: AssessmentRequest = Body(default_factory=AssessmentRequest),
+):
+    """Enqueue a readiness assessment, return 202 + job_id for polling.
+
+    In dev/test (`CELERY_TASK_ALWAYS_EAGER=True`), the task runs inline before
+    this returns — the returned `status` may already be `completed`. Either
+    way, the FE polls `status_url` to fetch the final result.
+    """
+    job = enqueue_assess(
+        db,
+        dataset_id=dataset_id,
+        profile_code=body.profile_code,
+        computed_by=f"user:{current_user.id}",
+    )
+    return ScanJobAccepted(
+        job_id=job.id,
+        dataset_id=dataset_id,
+        status=job.status,
+        status_url=f"/api/v1/scan-jobs/{job.id}",
+    )
 
 
 # --- History --------------------------------------------------------------
