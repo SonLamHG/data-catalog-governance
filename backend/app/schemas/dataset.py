@@ -4,6 +4,7 @@ from pydantic import BaseModel
 
 from app.schemas.common import OwnerTeam
 from app.schemas.enums import DatasetStatus, ReadinessLevel, SensitivityLabel
+from app.schemas.enrichment import DatasetEnrichmentResult
 from app.schemas.lineage import LineageEdge
 from app.schemas.readiness import ReadinessResult
 from app.schemas.sensitivity import SensitivityResult
@@ -51,6 +52,7 @@ class DatasetDetail(BaseModel):
     columns: list[ColumnSchema]
     sensitivity: SensitivityResult | None = None
     readiness: ReadinessResult | None = None
+    enrichment: DatasetEnrichmentResult | None = None
     lineage_incoming: list[LineageEdge]
     lineage_outgoing: list[LineageEdge]
     last_scanned_at: datetime | None = None
@@ -62,6 +64,7 @@ class DatasetDetail(BaseModel):
 
 
 class DatasetUpdateRequest(BaseModel):
+    name: str | None = None
     description: str | None = None
     owner_id: int | None = None
     tags: list[str] | None = None

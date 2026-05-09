@@ -15,6 +15,9 @@ class Settings(BaseSettings):
 
     # OpenAI
     OPENAI_API_KEY: str = ""
+    # Optional OpenAI-compatible API base URL (e.g. for proxy, enterprise or local LLM)
+    # Example: https://api.openai.com/v1 or a vendor-compatible endpoint
+    OPENAI_API_BASE_URL: str = ""
 
     # App
     API_PREFIX: str = "/api/v1"

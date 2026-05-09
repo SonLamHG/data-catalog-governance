@@ -41,11 +41,11 @@ import { TierBadge, tierLabel } from "@/components/app/tier-badge";
 import { ReadinessBar } from "@/components/app/readiness-bar";
 import { SensitivityReviewDialog } from "@/components/app/sensitivity-review-dialog";
 import { ReadinessReviewDialog } from "@/components/app/readiness-review-dialog";
-import { DatasetEditDialog } from "@/components/app/dataset-edit-dialog";
 import { DatasetDeleteDialog } from "@/components/app/dataset-delete-dialog";
 import { LineageGraph } from "@/components/app/lineage-graph";
 import { LineageList } from "@/components/app/lineage-list";
 import { ReadinessV2Tab } from "@/components/app/readiness-v2-tab";
+import { MetadataTab } from "@/components/app/metadata-tab";
 import { EmptyState } from "@/components/app/empty-state";
 import { ConnectionStatusCard } from "@/components/app/connection-status-card";
 import { useAuth } from "@/lib/auth";
@@ -278,16 +278,6 @@ export default function DatasetDetailPage({
 
         {canWrite && (
           <div className="flex gap-2 shrink-0">
-            <DatasetEditDialog
-              dataset={ds}
-              trigger={
-                <Button variant="outline" size="sm">
-                  <Pencil className="size-3.5 mr-1" />
-                  {t("detail.edit")}
-                </Button>
-              }
-              onSaved={() => query.refetch()}
-            />
             {/* v1 reassess: hidden when v2 is on to avoid confusion with the
                 in-tab "Chấm lại" button (v2 assess via profile). */}
             {!flags.READINESS_V2 && (
@@ -349,6 +339,7 @@ export default function DatasetDetailPage({
           <TabsTrigger value="schema">{t("detail.tab.schema")}</TabsTrigger>
           <TabsTrigger value="sensitivity">{t("detail.tab.sensitivity")}</TabsTrigger>
           <TabsTrigger value="lineage">{t("detail.tab.lineage")}</TabsTrigger>
+          <TabsTrigger value="metadata">{t("detail.tab.metadata")}</TabsTrigger>
         </TabsList>
 
         <TabsContent value="schema" className="pt-4 space-y-4">
@@ -691,6 +682,10 @@ export default function DatasetDetailPage({
               outgoing={ds.lineage_outgoing}
             />
           )}
+        </TabsContent>
+
+        <TabsContent value="metadata" className="pt-4">
+          <MetadataTab dataset={ds} onRefetch={() => query.refetch()} />
         </TabsContent>
       </Tabs>
     </div>

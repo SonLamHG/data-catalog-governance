@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File, status
 from fastapi.responses import Response
+import json
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, get_db, require_role
@@ -19,8 +20,11 @@ from app.schemas.import_job import ImportJobResult
 from app.schemas.lineage import LineageEdge as LineageEdgeSchema, LineageGraphResponse
 from app.schemas.readiness import ReadinessDimensionScore, ReadinessResult
 from app.schemas.sensitivity import SensitivityResult
-from app.services import catalog_service, dataset_service, lineage_service
+from app.schemas.enrichment import DatasetEnrichmentResult
+from app.services import catalog_service, dataset_service, lineage_service, metadata_service
 from app.api.routes.lineage import build_graph_response
+from app.models.enrichment import DatasetEnrichment
+from datetime import datetime, timezone
 
 MAX_LINEAGE_DEPTH = 10
 
@@ -94,6 +98,20 @@ def _build_detail(ds: Dataset, db: Session) -> DatasetDetail:
             assessed_at=latest_read_model.assessed_at,
         )
 
+    enrichment = None
+    if ds.enrichment:
+        enrichment = DatasetEnrichmentResult(
+            id=ds.enrichment.id,
+            business_description=ds.enrichment.business_description,
+            tags=ds.enrichment.tags_json,
+            suggested_owner_team=ds.enrichment.suggested_owner_team,
+            use_case_summary=ds.enrichment.use_case_summary,
+            full_metadata=ds.enrichment.full_metadata_json,
+            model_version=ds.enrichment.model_version,
+            prompt_version=ds.enrichment.prompt_version,
+            enriched_at=ds.enrichment.enriched_at,
+        )
+
     return DatasetDetail(
         id=ds.id,
         name=ds.name,
@@ -107,6 +125,7 @@ def _build_detail(ds: Dataset, db: Session) -> DatasetDetail:
         columns=[ColumnSchema.model_validate(c) for c in ds.columns],
         sensitivity=latest_sens,
         readiness=latest_read,
+        enrichment=enrichment,
         lineage_incoming=[_build_lineage_edge(e, "incoming") for e in ds.lineage_as_target],
         lineage_outgoing=[_build_lineage_edge(e, "outgoing") for e in ds.lineage_as_source],
         last_scanned_at=ds.last_scanned_at,
@@ -292,6 +311,8 @@ def update_dataset(
     if not ds:
         raise HTTPException(status_code=404, detail="Dataset not found")
 
+    if body.name is not None:
+        ds.name = body.name
     if body.description is not None:
         ds.description = body.description
     if body.owner_id is not None:
@@ -338,3 +359,103 @@ def get_import_job(import_id: int, db: Session = Depends(get_db)):
     if not job:
         raise HTTPException(status_code=404, detail="Import job not found")
     return ImportJobResult.model_validate(job)
+
+
+@router.get("/{dataset_id}/metadata.json")
+def download_dataset_metadata(dataset_id: int, db: Session = Depends(get_db)):
+    """Download complete metadata (including enrichment) as JSON file."""
+    ds = dataset_repo.get_dataset_detail(db, dataset_id)
+    if not ds:
+        raise HTTPException(status_code=404, detail="Dataset not found")
+    
+    detail = _build_detail(ds, db)
+    
+    # Build metadata JSON with all available data
+    metadata = {
+        "dataset": {
+            "id": detail.id,
+            "name": detail.name,
+            "slug": detail.slug,
+            "description": detail.description,
+            "business_description": detail.business_description,
+            "source_system": detail.source_system,
+            "owner": detail.owner.name if detail.owner else None,
+            "tags": detail.tags,
+            "status": detail.status,
+            "created_at": detail.created_at.isoformat(),
+            "updated_at": detail.updated_at.isoformat(),
+            "last_scanned_at": detail.last_scanned_at.isoformat() if detail.last_scanned_at else None,
+            "last_reviewed_at": detail.last_reviewed_at.isoformat() if detail.last_reviewed_at else None,
+        },
+        "schema": {
+            "columns": [
+                {
+                    "name": c.column_name,
+                    "data_type": c.data_type,
+                    "nullable": c.nullable,
+                    "description": c.description,
+                }
+                for c in detail.columns
+            ]
+        },
+        "readiness": detail.readiness.model_dump() if detail.readiness else None,
+        "sensitivity": detail.sensitivity.model_dump() if detail.sensitivity else None,
+        "enrichment": detail.enrichment.model_dump() if detail.enrichment else None,
+    }
+    
+    # Return as JSON file download
+    filename = f"{detail.slug}-metadata.json"
+    return Response(
+        content=json.dumps(metadata, indent=2, default=str),
+        media_type="application/json",
+        headers={"Content-Disposition": f"attachment; filename={filename}"},
+    )
+
+
+@router.post("/{dataset_id}/enrich", response_model=DatasetDetail)
+def enrich_dataset_metadata(
+    dataset_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("admin", "data_steward")),
+):
+    """Enrich dataset metadata using LLM metadata service."""
+    ds = dataset_repo.get_dataset_detail(db, dataset_id)
+    if not ds:
+        raise HTTPException(status_code=404, detail="Dataset not found")
+    
+    try:
+        # Generate full metadata bundle with LLM enrichment
+        enrichment_result = metadata_service.generate_full_metadata(ds, ds.columns)
+        
+        # Upsert enrichment record
+        existing_enrichment = db.query(DatasetEnrichment).filter(
+            DatasetEnrichment.dataset_id == ds.id
+        ).first()
+        
+        if existing_enrichment:
+            existing_enrichment.business_description = enrichment_result.get("enrichment", {}).get("business_description")
+            existing_enrichment.tags_json = enrichment_result.get("enrichment", {}).get("tags")
+            existing_enrichment.suggested_owner_team = enrichment_result.get("enrichment", {}).get("suggested_owner_team")
+            existing_enrichment.use_case_summary = enrichment_result.get("enrichment", {}).get("use_case_summary")
+            existing_enrichment.full_metadata_json = enrichment_result
+            existing_enrichment.enriched_at = datetime.now(timezone.utc)
+        else:
+            enrichment = DatasetEnrichment(
+                dataset_id=ds.id,
+                business_description=enrichment_result.get("enrichment", {}).get("business_description"),
+                tags_json=enrichment_result.get("enrichment", {}).get("tags"),
+                suggested_owner_team=enrichment_result.get("enrichment", {}).get("suggested_owner_team"),
+                use_case_summary=enrichment_result.get("enrichment", {}).get("use_case_summary"),
+                full_metadata_json=enrichment_result,
+            )
+            db.add(enrichment)
+        
+        db.commit()
+        
+        # Refetch to get updated data
+        ds_fresh = dataset_repo.get_dataset_detail(db, ds.id)
+        return _build_detail(ds_fresh, db)
+        
+    except Exception as e:
+        db.rollback()
+        raise HTTPException(status_code=500, detail=f"Enrichment failed: {str(e)}")
