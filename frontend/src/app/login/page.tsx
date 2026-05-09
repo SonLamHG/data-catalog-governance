@@ -27,17 +27,23 @@ import { useTranslations } from "@/lib/i18n";
 
 type FormValues = { email: string; password: string };
 
+const GOVERNANCE_ROLES = ["admin", "data_steward", "dqo", "auditor"];
+function getRedirectPath(roles: string[] = []) {
+  const isViewerOnly = roles.includes("viewer") && !roles.some((r) => GOVERNANCE_ROLES.includes(r));
+  return isViewerOnly ? "/search" : "/dashboard";
+}
+
 export default function LoginPage() {
   const router = useRouter();
-  const { setAuth, token } = useAuth();
+  const { setAuth, token, user } = useAuth();
   const t = useTranslations();
   const [hydrated, setHydrated] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => { setHydrated(true); }, []);
   useEffect(() => {
-    if (hydrated && token) router.replace("/dashboard");
-  }, [hydrated, token, router]);
+    if (hydrated && token) router.replace(getRedirectPath(user?.roles));
+  }, [hydrated, token, user, router]);
 
   const schema = z.object({
     email: z.string().email(t("login.error.email")),
@@ -59,7 +65,7 @@ export default function LoginPage() {
       const res = await endpoints.auth.googleLogin(resp.credential);
       setAuth(res.access_token, res.user);
       toast.success(t("login.toast.success", { name: res.user.full_name }));
-      router.replace("/dashboard");
+      router.replace(getRedirectPath(res.user.roles));
     } catch {
       toast.error(t("login.google.deactivated"));
     } finally {
@@ -73,7 +79,7 @@ export default function LoginPage() {
       const res = await endpoints.auth.login(values.email, values.password);
       setAuth(res.access_token, res.user);
       toast.success(t("login.toast.success", { name: res.user.full_name }));
-      router.replace("/dashboard");
+      router.replace(getRedirectPath(res.user.roles));
     } catch (err) {
       const msg =
         err instanceof ApiError ? String(err.message) : t("login.toast.error.connection");
