@@ -15,5 +15,7 @@ from app.models.readiness_v2 import (  # noqa: F401
     ReadinessMeasureResult,
     ReadinessProfile,
 )
+from app.models.access_request import AccessRequest  # noqa: F401
+from app.models.api_key import ApiKey  # noqa: F401
 from app.models.sensitivity import SensitivityClassification  # noqa: F401
 from app.models.user import Role, User  # noqa: F401

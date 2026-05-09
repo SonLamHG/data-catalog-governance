@@ -1,7 +1,10 @@
 "use client";
 
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
+import { useAuth } from "@/lib/auth";
 import {
   Database,
   FileText,
@@ -45,6 +48,16 @@ import { cn } from "@/lib/utils";
 
 export default function DashboardPage() {
   const t = useTranslations();
+  const router = useRouter();
+  const userRoles = useAuth((s) => s.user?.roles ?? []);
+
+  useEffect(() => {
+    const GOVERNANCE_ROLES = ["admin", "data_steward", "dqo", "auditor"];
+    if (userRoles.length > 0 && !userRoles.some((r) => GOVERNANCE_ROLES.includes(r))) {
+      router.replace("/search");
+    }
+  }, [userRoles, router]);
+
   const { data, isLoading } = useQuery({
     queryKey: ["dashboard"],
     queryFn: () => endpoints.dashboard.get(),

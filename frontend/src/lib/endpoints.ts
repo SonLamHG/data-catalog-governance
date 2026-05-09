@@ -328,6 +328,38 @@ export const endpoints = {
     entityTypes: () => api<string[]>("/audit/entity-types"),
   },
 
+  // Access Requests
+  accessRequests: {
+    create: (datasetId: number, body: AccessRequestCreate) =>
+      api<AccessRequestResponse>(`/datasets/${datasetId}/access-requests`, {
+        method: "POST",
+        body,
+      }),
+    listByDataset: (datasetId: number) =>
+      api<AccessRequestResponse[]>(`/datasets/${datasetId}/access-requests`),
+    listAll: (params: {
+      status?: string;
+      page?: number;
+      page_size?: number;
+    } = {}) =>
+      api<PaginatedAccessRequests>("/access-requests", {
+        query: params as Record<string, string | number | undefined>,
+      }),
+    my: () => api<AccessRequestResponse[]>("/access-requests/my"),
+    resolve: (requestId: number, body: { status: "approved" | "rejected"; note?: string }) =>
+      api<AccessRequestResponse>(`/access-requests/${requestId}`, {
+        method: "PATCH",
+        body,
+      }),
+  },
+
+  apiKeys: {
+    create: (body: { name: string; description?: string | null; expires_in_days?: number | null }) =>
+      api<ApiKeyCreated>("/api-keys", { method: "POST", body }),
+    list: () => api<ApiKeyItem[]>("/api-keys"),
+    revoke: (id: number) => api<void>(`/api-keys/${id}`, { method: "DELETE" }),
+  },
+
   // Phase 3 — DPIA workflow
   dpia: {
     list: (datasetId: number) => api<DPIAItem[]>(`/datasets/${datasetId}/dpia`),
@@ -581,4 +613,58 @@ export type ReadinessV2Assessment = {
   computed_by: string | null;
   measure_results: ReadinessV2MeasureResult[];
   has_veto: boolean;
+};
+
+// API Keys
+export type ApiKeyCreated = {
+  id: number;
+  name: string;
+  prefix: string;
+  key: string;
+  expires_at: string | null;
+};
+
+export type ApiKeyItem = {
+  id: number;
+  name: string;
+  description: string | null;
+  prefix: string;
+  is_active: boolean;
+  created_at: string;
+  last_used_at: string | null;
+  expires_at: string | null;
+};
+
+// Access Requests
+export type AccessRequestStatus = "pending" | "approved" | "rejected";
+export type AccessRequestUrgency = "low" | "medium" | "high";
+
+export type AccessRequestResponse = {
+  id: number;
+  dataset_id: number;
+  dataset_name: string | null;
+  requester_id: number;
+  requester_email: string | null;
+  requester_name: string | null;
+  reason: string;
+  intended_use: string;
+  urgency: AccessRequestUrgency;
+  status: AccessRequestStatus;
+  note: string | null;
+  created_at: string;
+  resolved_at: string | null;
+  resolved_by: number | null;
+};
+
+export type AccessRequestCreate = {
+  reason: string;
+  intended_use: string;
+  urgency: AccessRequestUrgency;
+};
+
+export type PaginatedAccessRequests = {
+  items: AccessRequestResponse[];
+  total: number;
+  page: number;
+  page_size: number;
 };

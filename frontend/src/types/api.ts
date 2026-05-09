@@ -623,6 +623,12 @@ export interface components {
             /** Tags */
             tags: string[];
             status: components["schemas"]["DatasetStatus"];
+            /** Sensitivity Level */
+            sensitivity_level?: components["schemas"]["SensitivityLabel"] | null;
+            /** Readiness Level */
+            readiness_level?: components["schemas"]["ReadinessLevel"] | null;
+            /** Readiness Score */
+            readiness_score?: number | null;
             /** Columns */
             columns: components["schemas"]["ColumnSchema"][];
             sensitivity?: components["schemas"]["SensitivityResult"] | null;
@@ -645,6 +651,8 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            /** Access Denied */
+            access_denied?: boolean;
         };
         /**
          * DatasetStatus

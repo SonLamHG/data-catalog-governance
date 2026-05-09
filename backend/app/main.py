@@ -2,8 +2,10 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routes import (
+    access_requests,
     admin_users,
     ai,
+    api_keys,
     audit,
     auth,
     dashboard,
@@ -39,6 +41,8 @@ app.add_middleware(
 
 prefix = settings.API_PREFIX
 app.include_router(auth.router, prefix=prefix)
+app.include_router(access_requests.router, prefix=prefix)
+app.include_router(api_keys.router, prefix=prefix)
 app.include_router(datasets.router, prefix=prefix)
 app.include_router(search.router, prefix=prefix)
 app.include_router(ai.router, prefix=prefix)

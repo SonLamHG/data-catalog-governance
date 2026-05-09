@@ -1,13 +1,15 @@
 "use client";
 
-import { use, useState } from "react";
+import { use, useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, ArrowLeft, Database, Sparkles, Loader2, Pencil, ShieldCheck, Upload, ChevronDown, ChevronUp } from "lucide-react";
+import { AlertTriangle, ArrowLeft, CheckCircle, Clock, Database, Lock, Sparkles, Loader2, Pencil, ShieldCheck, Upload, XCircle, ChevronDown, ChevronUp } from "lucide-react";
 import { toast } from "sonner";
 
 import { ApiError } from "@/lib/api";
 import { endpoints } from "@/lib/endpoints";
+import { AccessRequestDialog } from "@/components/app/access-request-dialog";
 import {
   getDimensionLabel,
   getReadinessLabel,
@@ -45,6 +47,7 @@ import { DatasetEditDialog } from "@/components/app/dataset-edit-dialog";
 import { LineageGraph } from "@/components/app/lineage-graph";
 import { LineageImpactView } from "@/components/app/lineage-impact-view";
 import { LineageList } from "@/components/app/lineage-list";
+import { ApiAccessTab } from "@/components/app/api-access-tab";
 import { ReadinessV2Tab } from "@/components/app/readiness-v2-tab";
 import { EmptyState } from "@/components/app/empty-state";
 import { useAuth } from "@/lib/auth";
@@ -133,6 +136,98 @@ function SensitivityComplianceSection({
   );
 }
 
+const RESTRICTED_LEVELS = ["confidential", "restricted"];
+
+function ViewerActionPanel({
+  datasetId,
+  datasetName,
+  sensitivityLevel,
+  existingRequest,
+  onRequestSubmitted,
+  t,
+}: {
+  datasetId: number;
+  datasetName: string;
+  sensitivityLevel: string | null | undefined;
+  existingRequest: import("@/lib/endpoints").AccessRequestResponse | undefined;
+  onRequestSubmitted: () => void;
+  t: ReturnType<typeof useTranslations>;
+}) {
+  const needsRequest = RESTRICTED_LEVELS.includes(sensitivityLevel ?? "");
+
+  function renderAccessStatus() {
+    if (!needsRequest) {
+      return (
+        <span className="inline-flex items-center gap-1.5 text-sm text-emerald-600 dark:text-emerald-400 font-medium">
+          <CheckCircle className="h-4 w-4" />
+          {t("dataset.access.free")}
+        </span>
+      );
+    }
+    if (!existingRequest) {
+      return (
+        <AccessRequestDialog
+          datasetId={datasetId}
+          datasetName={datasetName}
+          trigger={
+            <Button size="sm" className="gap-1.5">
+              {t("dataset.actions.requestAccess")}
+            </Button>
+          }
+          onSubmitted={onRequestSubmitted}
+        />
+      );
+    }
+    if (existingRequest.status === "pending") {
+      return (
+        <span className="inline-flex items-center gap-1.5 text-sm text-amber-600 dark:text-amber-400">
+          <Clock className="h-4 w-4" />
+          {t("dataset.actions.pending")}
+        </span>
+      );
+    }
+    if (existingRequest.status === "approved") {
+      return (
+        <span className="inline-flex items-center gap-1.5 text-sm text-emerald-600 dark:text-emerald-400 font-medium">
+          <CheckCircle className="h-4 w-4" />
+          {t("dataset.actions.approved")}
+        </span>
+      );
+    }
+    return (
+      <div className="flex flex-col gap-1.5">
+        <div className="flex items-center gap-3 flex-wrap">
+          <span className="inline-flex items-center gap-1.5 text-sm text-red-600 dark:text-red-400">
+            <XCircle className="h-4 w-4" />
+            {t("dataset.actions.rejected")}
+          </span>
+          <AccessRequestDialog
+            datasetId={datasetId}
+            datasetName={datasetName}
+            trigger={
+              <Button size="sm" variant="outline" className="h-7 text-xs gap-1.5">
+                {t("accessRequest.requestAgain")}
+              </Button>
+            }
+            onSubmitted={onRequestSubmitted}
+          />
+        </div>
+        {existingRequest.note && (
+          <p className="text-xs text-muted-foreground italic">
+            {t("accessRequest.rejected.note")} {existingRequest.note}
+          </p>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card/60 px-4 py-3">
+      {renderAccessStatus()}
+    </div>
+  );
+}
+
 export default function DatasetDetailPage({
   params,
 }: {
@@ -141,9 +236,19 @@ export default function DatasetDetailPage({
   const { id } = use(params);
   const datasetId = Number(id);
   const { hasRole } = useAuth();
+  const token = useAuth((s) => s.token);
   const t = useTranslations();
   const locale = useI18n((s) => s.locale);
+  const router = useRouter();
   const canWrite = hasRole("admin", "data_steward");
+  const GOVERNANCE_ROLES = ["admin", "data_steward", "dqo", "auditor"] as const;
+  const isViewer = !hasRole(...GOVERNANCE_ROLES);
+
+  const handleBack = () => {
+    if (window.history.length > 1) router.back();
+    else router.replace(isViewer ? "/search" : "/catalog");
+  };
+
   const [reassessing, setReassessing] = useState(false);
   const [classifying, setClassifying] = useState(false);
   const [lineageView, setLineageView] = useState<"graph" | "list" | "impact">("graph");
@@ -153,6 +258,16 @@ export default function DatasetDetailPage({
     queryKey: ["dataset", datasetId],
     queryFn: () => endpoints.datasets.detail(datasetId),
   });
+
+  const myRequestsQuery = useQuery({
+    queryKey: ["my-access-requests"],
+    queryFn: () => endpoints.accessRequests.my(),
+    enabled: !!token && isViewer,
+  });
+
+  const myRequestForDataset = myRequestsQuery.data?.find(
+    (r) => r.dataset_id === datasetId,
+  );
 
   // When READINESS_V2 is on, overview KPI reads from the default v2 profile so
   // it shows the same scoring system as the Readiness tab. Off → v1 fallback.
@@ -211,9 +326,9 @@ export default function DatasetDetailPage({
   if (query.isError || !query.data) {
     return (
       <div className="p-6">
-        <Link href="/catalog" className="text-sm text-foreground/80 hover:underline">
+        <button onClick={handleBack} className="text-sm text-foreground/80 hover:underline">
           {t("detail.back.link")}
-        </Link>
+        </button>
         <div className="mt-6 text-foreground/80">{t("detail.notfound")}</div>
       </div>
     );
@@ -224,13 +339,13 @@ export default function DatasetDetailPage({
   return (
     <div className="p-6 space-y-5 max-w-[1600px]">
       <div>
-        <Link
-          href="/catalog"
+        <button
+          onClick={handleBack}
           className="text-sm text-foreground/80 hover:underline inline-flex items-center gap-1"
         >
           <ArrowLeft className="size-3.5" />
-          Catalog
-        </Link>
+          {isViewer ? t("detail.back.search") : t("detail.back.catalog")}
+        </button>
       </div>
 
       <div className="flex items-start justify-between gap-4 flex-wrap">
@@ -306,6 +421,18 @@ export default function DatasetDetailPage({
         )}
       </div>
 
+      {/* Viewer action panel */}
+      {isViewer && (
+        <ViewerActionPanel
+          datasetId={datasetId}
+          datasetName={ds.name}
+          sensitivityLevel={ds.sensitivity_level ?? null}
+          existingRequest={myRequestForDataset}
+          onRequestSubmitted={() => myRequestsQuery.refetch()}
+          t={t}
+        />
+      )}
+
       {/* Status strip: always-visible KPIs, click jumps to corresponding tab */}
       <StatusStrip
         ds={ds}
@@ -329,10 +456,15 @@ export default function DatasetDetailPage({
           <TabsTrigger value="schema">{t("detail.tab.schema")}</TabsTrigger>
           <TabsTrigger value="sensitivity">{t("detail.tab.sensitivity")}</TabsTrigger>
           <TabsTrigger value="lineage">{t("detail.tab.lineage")}</TabsTrigger>
+          {isViewer && !ds.access_denied && (
+            <TabsTrigger value="api">{t("detail.tab.api")}</TabsTrigger>
+          )}
         </TabsList>
 
         <TabsContent value="schema" className="pt-4">
-          {ds.columns.length === 0 ? (
+          {isViewer && ds.access_denied ? (
+            <LockedTabContent message={t("detail.locked.schema")} />
+          ) : ds.columns.length === 0 ? (
             <Card>
               <CardContent>
                 <EmptyState
@@ -397,7 +529,16 @@ export default function DatasetDetailPage({
         </TabsContent>
 
         <TabsContent value="readiness" className="pt-4 space-y-4">
-          {flags.READINESS_V2 ? (
+          {isViewer && ds.access_denied ? (
+            <>
+              <Card>
+                <CardContent className="py-6">
+                  <ReadinessBar score={ds.readiness_score ?? null} level={ds.readiness_level ?? null} />
+                </CardContent>
+              </Card>
+              <LockedTabContent message={t("detail.locked.readiness")} />
+            </>
+          ) : flags.READINESS_V2 ? (
             <ReadinessV2Tab datasetId={datasetId} canWrite={canWrite} />
           ) : !ds.readiness ? (
             <Card>
@@ -509,7 +650,16 @@ export default function DatasetDetailPage({
         </TabsContent>
 
         <TabsContent value="sensitivity" className="pt-4">
-          {!ds.sensitivity ? (
+          {isViewer && ds.access_denied ? (
+            <>
+              {ds.sensitivity_level && (
+                <div className="flex items-center gap-2 mb-4">
+                  <SensitivityBadge value={ds.sensitivity_level} />
+                </div>
+              )}
+              <LockedTabContent message={t("detail.locked.sensitivity")} />
+            </>
+          ) : !ds.sensitivity ? (
             <Card>
               <CardContent className="py-10 text-center space-y-4">
                 <p className="text-muted-foreground">{t("detail.sensitivity.empty")}</p>
@@ -634,60 +784,81 @@ export default function DatasetDetailPage({
         </TabsContent>
 
         <TabsContent value="lineage" className="pt-4">
-          <div className="mb-3 flex items-center justify-between">
-            <div className="text-xs text-muted-foreground">
-              {t("detail.lineage.incoming", { count: ds.lineage_incoming.length })} · {t("detail.lineage.outgoing", { count: ds.lineage_outgoing.length })}
-            </div>
-            <div className="inline-flex rounded-md border border-border p-0.5">
-              <Button
-                size="sm"
-                variant={lineageView === "graph" ? "default" : "ghost"}
-                className="h-7 px-3 text-xs"
-                onClick={() => setLineageView("graph")}
-              >
-                Graph
-              </Button>
-              <Button
-                size="sm"
-                variant={lineageView === "impact" ? "default" : "ghost"}
-                className="h-7 px-3 text-xs"
-                onClick={() => setLineageView("impact")}
-              >
-                Impact
-              </Button>
-              <Button
-                size="sm"
-                variant={lineageView === "list" ? "default" : "ghost"}
-                className="h-7 px-3 text-xs"
-                onClick={() => setLineageView("list")}
-              >
-                List
-              </Button>
-            </div>
-          </div>
-          {lineageView === "graph" && (
-            <LineageGraph
-              datasetId={ds.id}
-              datasetName={ds.name}
-              incoming={ds.lineage_incoming}
-              outgoing={ds.lineage_outgoing}
-            />
-          )}
-          {lineageView === "impact" && (
-            <LineageImpactView
-              datasetId={ds.id}
-              datasetName={ds.name}
-              rootSystem={ds.source_system}
-            />
-          )}
-          {lineageView === "list" && (
-            <LineageList
-              incoming={ds.lineage_incoming}
-              outgoing={ds.lineage_outgoing}
-            />
+          {isViewer && ds.access_denied ? (
+            <LockedTabContent message={t("detail.locked.lineage")} />
+          ) : (
+            <>
+              <div className="mb-3 flex items-center justify-between">
+                <div className="text-xs text-muted-foreground">
+                  {t("detail.lineage.incoming", { count: ds.lineage_incoming.length })} · {t("detail.lineage.outgoing", { count: ds.lineage_outgoing.length })}
+                </div>
+                <div className="inline-flex rounded-md border border-border p-0.5">
+                  <Button
+                    size="sm"
+                    variant={lineageView === "graph" ? "default" : "ghost"}
+                    className="h-7 px-3 text-xs"
+                    onClick={() => setLineageView("graph")}
+                  >
+                    Graph
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant={lineageView === "impact" ? "default" : "ghost"}
+                    className="h-7 px-3 text-xs"
+                    onClick={() => setLineageView("impact")}
+                  >
+                    Impact
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant={lineageView === "list" ? "default" : "ghost"}
+                    className="h-7 px-3 text-xs"
+                    onClick={() => setLineageView("list")}
+                  >
+                    List
+                  </Button>
+                </div>
+              </div>
+              {lineageView === "graph" && (
+                <LineageGraph
+                  datasetId={ds.id}
+                  datasetName={ds.name}
+                  incoming={ds.lineage_incoming}
+                  outgoing={ds.lineage_outgoing}
+                />
+              )}
+              {lineageView === "impact" && (
+                <LineageImpactView
+                  datasetId={ds.id}
+                  datasetName={ds.name}
+                  rootSystem={ds.source_system}
+                />
+              )}
+              {lineageView === "list" && (
+                <LineageList
+                  incoming={ds.lineage_incoming}
+                  outgoing={ds.lineage_outgoing}
+                />
+              )}
+            </>
           )}
         </TabsContent>
+
+        {isViewer && !ds.access_denied && (
+          <TabsContent value="api" className="pt-4">
+            <ApiAccessTab datasetId={datasetId} />
+          </TabsContent>
+        )}
       </Tabs>
+    </div>
+  );
+}
+
+function LockedTabContent({ message }: { message: string }) {
+  return (
+    <div className="flex flex-col items-center justify-center py-20 gap-3 text-muted-foreground">
+      <Lock className="size-8 opacity-30" />
+      <p className="text-sm">{message}</p>
     </div>
   );
 }
@@ -715,6 +886,7 @@ function StatusStrip({
   activeTab: string;
   onJumpTo: (tab: string) => void;
 }) {
+  const accessDenied = ds.access_denied ?? false;
   const lineageCount = ds.lineage_incoming.length + ds.lineage_outgoing.length;
   const colCount = ds.columns.length;
   const colsEmpty = colCount === 0;
@@ -743,6 +915,14 @@ function StatusStrip({
       />
     );
     scoreCaption = getReadinessLabel(ds.readiness.current_level, t);
+  } else if (ds.readiness_score != null) {
+    scoreValue = (
+      <KpiValue
+        text={ds.readiness_score.toFixed(1)}
+        colorCls={readinessColor(ds.readiness_score)}
+      />
+    );
+    scoreCaption = ds.readiness_level ? getReadinessLabel(ds.readiness_level, t) : "";
   } else {
     scoreValue = (
       <KpiValue text="—" colorCls="text-muted-foreground" />
@@ -750,7 +930,7 @@ function StatusStrip({
     scoreCaption = t("detail.overview.not_assessed");
   }
 
-  const sensitivityLabel = ds.sensitivity?.label ?? null;
+  const sensitivityLabel = ds.sensitivity?.label ?? ds.sensitivity_level ?? null;
   const sensitivityValue = (
     <KpiValue
       text={
@@ -769,7 +949,9 @@ function StatusStrip({
     ? `${(ds.sensitivity.confidence * 100).toFixed(0)}% · ${getReviewStatusLabel(ds.sensitivity.review_status, t)}`
     : t("detail.sensitivity.empty");
 
-  const schemaValue = (
+  const schemaValue = accessDenied ? (
+    <KpiValue text="—" colorCls="text-muted-foreground" adornment={<Lock className="size-3 opacity-50" />} />
+  ) : (
     <KpiValue
       text={String(colCount)}
       colorCls={
@@ -790,15 +972,20 @@ function StatusStrip({
       }
     />
   );
-  const schemaCaption = colsEmpty
-    ? t("detail.sensitivity.empty") /* reused — generic empty hint */
-    : t("detail.overview.columns");
+  const schemaCaption = accessDenied
+    ? ""
+    : colsEmpty
+      ? t("detail.sensitivity.empty")
+      : t("detail.overview.columns");
 
-  const lineageValue = (
+  const lineageValue = accessDenied ? (
+    <KpiValue text="—" colorCls="text-muted-foreground" adornment={<Lock className="size-3 opacity-50" />} />
+  ) : (
     <KpiValue text={String(lineageCount)} colorCls="text-foreground" />
   );
-  const lineageCaption =
-    lineageCount === 0
+  const lineageCaption = accessDenied
+    ? ""
+    : lineageCount === 0
       ? "—"
       : `${ds.lineage_incoming.length} in · ${ds.lineage_outgoing.length} out`;
 
