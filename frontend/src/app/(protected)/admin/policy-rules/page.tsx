@@ -2,15 +2,18 @@
 
 import { useState, useEffect } from "react";
 import { endpoints } from "@/lib/endpoints";
+import type { PolicyRule, DatasetSummary } from "@/lib/endpoints";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CheckCircle, Loader, Trash2, Plus, AlertCircle } from "lucide-react";
 import { useTranslations } from "@/lib/i18n";
 
+type DatasetWithLLMEval = DatasetSummary & { last_llm_evaluated_at?: string | null };
+
 export default function PolicyRulesPage() {
   const t = useTranslations();
-  const [rules, setRules] = useState<any[]>([]);
-  const [datasets, setDatasets] = useState<any[]>([]);
+  const [rules, setRules] = useState<PolicyRule[]>([]);
+  const [datasets, setDatasets] = useState<DatasetWithLLMEval[]>([]);
   const [loading, setLoading] = useState(true);
   const [llmLoading, setLlmLoading] = useState<{ [key: number]: boolean }>({});
   const [llmResults, setLlmResults] = useState<{ [key: number]: string }>({});
@@ -69,16 +72,19 @@ export default function PolicyRulesPage() {
       const result = await endpoints.violations.evaluateLLM(datasetId, window);
       setLlmResults({
         ...llmResults,
-        [datasetId]: `✓ ${t("policy_rules.llm.result.success", { count: result?.length || 0 })}`,
+        [datasetId]: `✓ ${t("policy_rules.llm.result.success", { count: result?.created || 0 })}`,
       });
-      // update dataset last evaluated timestamp if provided
-      if (result && (result as any).last_evaluated_at) {
-        setDatasets((prev) => prev.map((d) => (d.id === datasetId ? { ...d, last_llm_evaluated_at: (result as any).last_evaluated_at } : d)));
+      if (result?.last_evaluated_at) {
+        setDatasets((prev) =>
+          prev.map((d) =>
+            d.id === datasetId ? { ...d, last_llm_evaluated_at: result.last_evaluated_at } : d
+          )
+        );
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       setLlmResults({
         ...llmResults,
-        [datasetId]: `✗ ${t("policy_rules.llm.result.error", { message: err?.message || "LLM evaluation failed" })}`,
+        [datasetId]: `✗ ${t("policy_rules.llm.result.error", { message: err instanceof Error ? err.message : "LLM evaluation failed" })}`,
       });
     } finally {
       setLlmLoading({ ...llmLoading, [datasetId]: false });
@@ -103,8 +109,8 @@ export default function PolicyRulesPage() {
       setNewRuleLabel("");
       setNewRuleSeverity("medium");
       await load();
-    } catch (err: any) {
-      setError(err?.message || t("policy_rules.error.create_failed"));
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : t("policy_rules.error.create_failed"));
     } finally {
       setCreatingRule(false);
     }
@@ -117,8 +123,8 @@ export default function PolicyRulesPage() {
     try {
       await endpoints.admin.policyRules.delete(name);
       await load();
-    } catch (err: any) {
-      setError(err?.message || t("policy_rules.error.delete_failed"));
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : t("policy_rules.error.delete_failed"));
     } finally {
       setDeletingRule(null);
     }
@@ -130,11 +136,11 @@ export default function PolicyRulesPage() {
     <div className="p-6 max-w-6xl mx-auto space-y-8">
       <div className="space-y-4">
         <h1 className="text-2xl font-semibold">{t("policy_rules.title")}</h1>
-                {error && (
-                  <div className="bg-destructive/10 border border-destructive/30 rounded-lg p-3 text-sm text-destructive">
-                    {error}
-                  </div>
-                )}
+        {error && (
+          <div className="bg-destructive/10 border border-destructive/30 rounded-lg p-3 text-sm text-destructive">
+            {error}
+          </div>
+        )}
         <div className="space-y-3 bg-card p-4 rounded-lg border">
           <p className="text-sm text-muted-foreground font-medium">{t("policy_rules.section.configured")}</p>
           {rules.map((r) => (
@@ -146,7 +152,7 @@ export default function PolicyRulesPage() {
               <div className="flex items-center gap-2">
                 <Input
                   value={r.severity || ""}
-                  onChange={(e: any) => setSeverity(r.name, e.target.value)}
+                  onChange={(e) => setSeverity(r.name, e.target.value)}
                   placeholder={t("policy_rules.placeholder.severity")}
                   className="w-28"
                 />
@@ -157,54 +163,54 @@ export default function PolicyRulesPage() {
                 >
                   {r.enabled ? t("policy_rules.button.disable") : t("policy_rules.button.enable")}
                 </Button>
-                              <Button
-                                size="sm"
-                                variant="destructive"
-                                onClick={() => deleteRule(r.name)}
-                                disabled={deletingRule === r.name}
-                              >
-                                <Trash2 className="w-4 h-4" />
-                              </Button>
+                <Button
+                  size="sm"
+                  variant="destructive"
+                  onClick={() => deleteRule(r.name)}
+                  disabled={deletingRule === r.name}
+                >
+                  <Trash2 className="w-4 h-4" />
+                </Button>
               </div>
             </div>
           ))}
-                  <div className="pt-3 border-t mt-3">
-                    <div className="space-y-3">
-                      <p className="text-sm font-medium">Add New Rule</p>
-                      <div className="flex flex-col gap-2">
-                        <Input
-                          placeholder={t("policy_rules.placeholder.rule_name")}
-                          value={newRuleName}
-                          onChange={(e) => setNewRuleName(e.target.value)}
-                          className="text-sm"
-                        />
-                        <Input
-                          placeholder={t("policy_rules.placeholder.display_label")}
-                          value={newRuleLabel}
-                          onChange={(e) => setNewRuleLabel(e.target.value)}
-                          className="text-sm"
-                        />
-                        <select
-                          value={newRuleSeverity}
-                          onChange={(e) => setNewRuleSeverity(e.target.value)}
-                          className="border rounded px-2 py-1 text-sm bg-background"
-                        >
-                          <option value="low">{t("policy_rules.severity.low")}</option>
-                          <option value="medium">{t("policy_rules.severity.medium")}</option>
-                          <option value="high">{t("policy_rules.severity.high")}</option>
-                          <option value="critical">{t("policy_rules.severity.critical")}</option>
-                        </select>
-                        <Button
-                          onClick={createNewRule}
-                          disabled={creatingRule || !newRuleName.trim()}
-                          className="w-full"
-                        >
-                          <Plus className="w-4 h-4 mr-2" />
-                          {creatingRule ? t("policy_rules.button.adding_rule") : t("policy_rules.button.add_rule")}
-                        </Button>
-                      </div>
-                    </div>
-                  </div>
+          <div className="pt-3 border-t mt-3">
+            <div className="space-y-3">
+              <p className="text-sm font-medium">Add New Rule</p>
+              <div className="flex flex-col gap-2">
+                <Input
+                  placeholder={t("policy_rules.placeholder.rule_name")}
+                  value={newRuleName}
+                  onChange={(e) => setNewRuleName(e.target.value)}
+                  className="text-sm"
+                />
+                <Input
+                  placeholder={t("policy_rules.placeholder.display_label")}
+                  value={newRuleLabel}
+                  onChange={(e) => setNewRuleLabel(e.target.value)}
+                  className="text-sm"
+                />
+                <select
+                  value={newRuleSeverity}
+                  onChange={(e) => setNewRuleSeverity(e.target.value)}
+                  className="border rounded px-2 py-1 text-sm bg-background"
+                >
+                  <option value="low">{t("policy_rules.severity.low")}</option>
+                  <option value="medium">{t("policy_rules.severity.medium")}</option>
+                  <option value="high">{t("policy_rules.severity.high")}</option>
+                  <option value="critical">{t("policy_rules.severity.critical")}</option>
+                </select>
+                <Button
+                  onClick={createNewRule}
+                  disabled={creatingRule || !newRuleName.trim()}
+                  className="w-full"
+                >
+                  <Plus className="w-4 h-4 mr-2" />
+                  {creatingRule ? t("policy_rules.button.adding_rule") : t("policy_rules.button.add_rule")}
+                </Button>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 

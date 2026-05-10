@@ -1013,7 +1013,7 @@ type EvaluateLLMResult = {
   last_evaluated_at: string;
 };
 
-type PolicyRule = {
+export type PolicyRule = {
   name: string;
   label: string | null;
   enabled: boolean;
