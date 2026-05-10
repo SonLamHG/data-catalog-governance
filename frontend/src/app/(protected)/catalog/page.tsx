@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import {
   Search,
@@ -56,10 +57,18 @@ type Density = "comfortable" | "compact";
 
 export default function CatalogPage() {
   const t = useTranslations();
+  const router = useRouter();
   const userRoles = useAuth((s) => s.user?.roles ?? []);
   const canIngest = userRoles.some((r) =>
     ["admin", "data_steward"].includes(r),
   );
+
+  useEffect(() => {
+    const GOVERNANCE_ROLES = ["admin", "data_steward", "dqo", "auditor"];
+    if (userRoles.length > 0 && !userRoles.some((r) => GOVERNANCE_ROLES.includes(r))) {
+      router.replace("/search");
+    }
+  }, [userRoles, router]);
   const [page, setPage] = useState(1);
   const [searchInput, setSearchInput] = useState("");
   const [activeSearch, setActiveSearch] = useState<string | null>(null);

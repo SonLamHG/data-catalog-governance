@@ -4,6 +4,7 @@ import { UserMenu } from "@/components/app/user-menu";
 import { ThemeToggle } from "@/components/app/theme-toggle";
 import { LanguageToggle } from "@/components/app/language-toggle";
 import { AuthGuard } from "@/components/app/auth-guard";
+import { NotificationBell } from "@/components/app/notification-bell";
 
 export default function ProtectedLayout({ children }: { children: ReactNode }) {
   return (
@@ -18,6 +19,7 @@ export default function ProtectedLayout({ children }: { children: ReactNode }) {
             <div className="flex items-center gap-2">
               <LanguageToggle />
               <ThemeToggle />
+              <NotificationBell />
               <UserMenu />
             </div>
           </header>

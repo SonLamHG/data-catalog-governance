@@ -3,7 +3,7 @@ from fastapi.responses import Response
 import json
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user, get_db, require_role
+from app.api.deps import check_dataset_access, get_current_user, get_current_user_any_auth, get_db, require_role
 from app.models.dataset import Dataset, DatasetColumn, DatasetTag
 from app.models.user import User
 from app.repositories import dataset_repo
@@ -122,6 +122,9 @@ def _build_detail(ds: Dataset, db: Session) -> DatasetDetail:
         owner=ds.owner,
         tags=[t.tag for t in ds.tags],
         status=ds.status,
+        sensitivity_level=ds.sensitivity_level,
+        readiness_level=ds.readiness_level,
+        readiness_score=ds.readiness_score,
         columns=[ColumnSchema.model_validate(c) for c in ds.columns],
         sensitivity=latest_sens,
         readiness=latest_read,
@@ -132,6 +135,32 @@ def _build_detail(ds: Dataset, db: Session) -> DatasetDetail:
         last_reviewed_at=ds.last_reviewed_at,
         created_at=ds.created_at,
         updated_at=ds.updated_at,
+    )
+
+
+def _build_partial_detail(ds: Dataset) -> DatasetDetail:
+    """Return metadata-only detail when viewer has no approved access."""
+    return DatasetDetail(
+        id=ds.id,
+        name=ds.name,
+        slug=ds.slug,
+        description=ds.description,
+        business_description=ds.business_description,
+        source_system=ds.source_system,
+        owner=ds.owner,
+        tags=[t.tag for t in ds.tags],
+        status=ds.status,
+        sensitivity_level=ds.sensitivity_level,
+        readiness_level=ds.readiness_level,
+        readiness_score=ds.readiness_score,
+        columns=[],
+        sensitivity=None,
+        readiness=None,
+        lineage_incoming=[],
+        lineage_outgoing=[],
+        created_at=ds.created_at,
+        updated_at=ds.updated_at,
+        access_denied=True,
     )
 
 
@@ -220,11 +249,22 @@ def export_datasets(
 
 
 @router.get("/{dataset_id}", response_model=DatasetDetail)
-def get_dataset(dataset_id: int, db: Session = Depends(get_db)):
+def get_dataset(
+    dataset_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user_any_auth),
+):
     ds = dataset_repo.get_dataset_detail(db, dataset_id)
     if not ds:
         raise HTTPException(status_code=404, detail="Dataset not found")
-    return _build_detail(ds, db)
+    try:
+        check_dataset_access(dataset_id, current_user, db)
+        return _build_detail(ds, db)
+    except HTTPException as exc:
+        if exc.status_code == status.HTTP_403_FORBIDDEN:
+            return _build_partial_detail(ds)
+        raise
+
 
 
 @router.delete("/{dataset_id}", response_model=DatasetDeleteResponse)

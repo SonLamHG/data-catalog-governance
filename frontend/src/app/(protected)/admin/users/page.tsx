@@ -168,8 +168,6 @@ export default function AdminUsersPage() {
               <SelectItem value="all">{t("admin.users.filter.role.all")}</SelectItem>
               <SelectItem value="admin">{t("role.admin")}</SelectItem>
               <SelectItem value="data_steward">{t("role.data_steward")}</SelectItem>
-              <SelectItem value="dqo">{t("role.dqo")}</SelectItem>
-              <SelectItem value="auditor">{t("role.auditor")}</SelectItem>
               <SelectItem value="viewer">{t("role.viewer")}</SelectItem>
             </SelectContent>
           </Select>

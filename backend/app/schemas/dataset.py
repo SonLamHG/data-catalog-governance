@@ -49,6 +49,11 @@ class DatasetDetail(BaseModel):
     owner: OwnerTeam | None = None
     tags: list[str]
     status: DatasetStatus
+    # Summary-level fields — always present, safe to show without full access
+    sensitivity_level: SensitivityLabel | None = None
+    readiness_level: ReadinessLevel | None = None
+    readiness_score: float | None = None
+    # Detailed fields — redacted when access_denied=True
     columns: list[ColumnSchema]
     sensitivity: SensitivityResult | None = None
     readiness: ReadinessResult | None = None
@@ -59,6 +64,7 @@ class DatasetDetail(BaseModel):
     last_reviewed_at: datetime | None = None
     created_at: datetime
     updated_at: datetime
+    access_denied: bool = False
 
     model_config = {"from_attributes": True}
 
