@@ -29,6 +29,7 @@ export const en: Record<TranslationKey, string> = {
   "nav.catalog": "Catalog",
   "nav.violations": "Violations",
   "nav.import": "Import",
+  "nav.policy_rules": "Policy Rules",
 
   // User menu
   "user.profile": "Profile",
@@ -191,6 +192,35 @@ export const en: Record<TranslationKey, string> = {
   "violations.empty.desc": "All datasets are policy compliant.",
   "violations.empty.desc.filtered": 'No violations at "{severity}" severity.',
   "violations.show_all": "Show all severities",
+
+  // Policy rules management
+  "policy_rules.title": "Policy Rules Management",
+  "policy_rules.loading": "Loading...",
+  "policy_rules.error.rule_name_required": "Rule name is required",
+  "policy_rules.error.create_failed": "Failed to create rule",
+  "policy_rules.error.delete_failed": "Failed to delete rule",
+  "policy_rules.section.configured": "Configured Rules",
+  "policy_rules.section.add_new": "Add New Rule",
+  "policy_rules.section.llm": "LLM Policy Evaluation",
+  "policy_rules.llm.description": "Run AI-powered policy evaluation on datasets to detect additional governance issues.",
+  "policy_rules.no_datasets": "No datasets available",
+  "policy_rules.placeholder.severity": "severity",
+  "policy_rules.placeholder.rule_name": "Rule name (e.g., missing_tags)",
+  "policy_rules.placeholder.display_label": "Display label (optional)",
+  "policy_rules.button.add_rule": "Add Rule",
+  "policy_rules.button.adding_rule": "Adding...",
+  "policy_rules.button.enable": "Enable",
+  "policy_rules.button.disable": "Disable",
+  "policy_rules.button.delete_confirm": "Are you sure you want to delete rule \"{name}\"?",
+  "policy_rules.button.evaluate": "Evaluate",
+  "policy_rules.llm.running": "Running...",
+  "policy_rules.llm.result.success": "Evaluated - Found {count} violations",
+  "policy_rules.llm.result.error": "Error: {message}",
+  "policy_rules.dataset_id": "Dataset ID: {id}",
+  "policy_rules.severity.low": "Low",
+  "policy_rules.severity.medium": "Medium",
+  "policy_rules.severity.high": "High",
+  "policy_rules.severity.critical": "Critical",
 
   // Import
   "import.title": "Datasets — import / upload / bulk edit",

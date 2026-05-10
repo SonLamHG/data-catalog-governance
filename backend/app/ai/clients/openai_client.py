@@ -17,18 +17,21 @@ _client: Optional[OpenAI] = None
 OPENAI_TIMEOUT = 30.0
 
 
-def get_client() -> OpenAI:
+def get_client(*, api_key: str | None = None, base_url: str | None = None) -> OpenAI:
     global _client
     if _client is None:
-        if not settings.OPENAI_API_KEY:
+        resolved_api_key = (api_key if api_key is not None else settings.OPENAI_API_KEY).strip()
+        resolved_base_url = (base_url if base_url is not None else settings.OPENAI_API_BASE_URL).strip()
+
+        if not resolved_api_key:
             raise RuntimeError("OPENAI_API_KEY not configured")
         # If a custom API base URL is configured, pass it to the client so
         # calls go to the configured base (useful for proxies, vendor APIs,
         # or local OpenAI-compatible endpoints). Do not pass an empty string.
-        if settings.OPENAI_API_BASE_URL:
-            _client = OpenAI(api_key=settings.OPENAI_API_KEY, base_url=settings.OPENAI_API_BASE_URL, timeout=OPENAI_TIMEOUT)
+        if resolved_base_url:
+            _client = OpenAI(api_key=resolved_api_key, base_url=resolved_base_url, timeout=OPENAI_TIMEOUT)
         else:
-            _client = OpenAI(api_key=settings.OPENAI_API_KEY, timeout=OPENAI_TIMEOUT)
+            _client = OpenAI(api_key=resolved_api_key, timeout=OPENAI_TIMEOUT)
     return _client
 
 
@@ -45,6 +48,9 @@ def call_structured(
     json_schema: dict,
     model: str = "gpt-4o",
     temperature: float = 0.3,
+    api_key: str | None = None,
+    base_url: str | None = None,
+    schema_name: str = "structured_response",
 ) -> dict:
     """Call OpenAI with structured output (JSON schema enforcement).
 
@@ -52,7 +58,7 @@ def call_structured(
     Returns parsed dict from model response.
     Raises ValueError if response cannot be parsed.
     """
-    client = get_client()
+    client = get_client(api_key=api_key, base_url=base_url)
 
     response = client.chat.completions.create(
         model=model,
@@ -63,7 +69,11 @@ def call_structured(
         ],
         response_format={
             "type": "json_schema",
-            "json_schema": json_schema,
+            "json_schema": {
+                "name": schema_name,
+                "strict": True,
+                "schema": json_schema,
+            },
         },
     )
 

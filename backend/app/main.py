@@ -22,6 +22,7 @@ from app.api.routes import (
     search,
     violations,
 )
+from app.api.routes.admin import policy_rules as admin_policy_rules
 from app.core.config import settings
 
 app = FastAPI(
@@ -58,6 +59,7 @@ app.include_router(readiness_v2_ml.router, prefix=prefix)
 app.include_router(dpia.router, prefix=prefix)
 app.include_router(dashboard.router, prefix=prefix)
 app.include_router(violations.router, prefix=prefix)
+app.include_router(admin_policy_rules.router, prefix=prefix)
 app.include_router(lineage.router, prefix=prefix)
 app.include_router(audit.router, prefix=prefix)
 app.include_router(admin_users.router, prefix=prefix)

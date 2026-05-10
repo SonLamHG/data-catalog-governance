@@ -22,11 +22,12 @@ export const vi = {
 
   // Sidebar navigation
   "nav.section.explore": "Khám phá",
-  "nav.section.governance": "Governance",
+  "nav.section.governance": "Quản trị",
   "nav.dashboard": "Dashboard",
   "nav.catalog": "Catalog",
   "nav.violations": "Vi phạm",
   "nav.import": "Import",
+  "nav.policy_rules": "Quản lý quy tắc",
 
   // User menu
   "user.profile": "Hồ sơ",
@@ -72,7 +73,7 @@ export const vi = {
   "dashboard.violations.title": "Vi phạm gần đây",
   "dashboard.violations.viewall": "Xem tất cả →",
   "dashboard.violations.empty.title": "Sạch sẽ",
-  "dashboard.violations.empty.desc": "Không có vi phạm chính sách nào.",
+  "dashboard.violations.empty.desc": "Không có vi phạm quy tắc nào.",
 
   // Catalog list
   "catalog.title": "Catalog",
@@ -180,13 +181,42 @@ export const vi = {
   "detail.lineage.nodes_edges": "{edges} cạnh · {nodes} nút",
 
   // Violations
-  "violations.title": "Vi phạm chính sách",
+  "violations.title": "Vi phạm quy tắc",
   "violations.subtitle": "Các vi phạm policy phát hiện trên dataset",
   "violations.filter.all": "Tất cả",
   "violations.empty.title": "Không có vi phạm",
-  "violations.empty.desc": "Toàn bộ catalog đang tuân thủ chính sách.",
+  "violations.empty.desc": "Toàn bộ catalog đang tuân thủ quy tắc.",
   "violations.empty.desc.filtered": 'Không có vi phạm nào ở mức "{severity}".',
   "violations.show_all": "Xem tất cả mức độ",
+
+  // Policy rules management
+  "policy_rules.title": "Quản lý quy tắc",
+  "policy_rules.loading": "Đang tải...",
+  "policy_rules.error.rule_name_required": "Tên quy tắc là bắt buộc",
+  "policy_rules.error.create_failed": "Không thể tạo quy tắc",
+  "policy_rules.error.delete_failed": "Không thể xoá quy tắc",
+  "policy_rules.section.configured": "Các quy tắc đã cấu hình",
+  "policy_rules.section.add_new": "Thêm quy tắc mới",
+  "policy_rules.section.llm": "Đánh giá quy tắc bằng LLM",
+  "policy_rules.llm.description": "Chạy đánh giá quy tắc bằng AI trên dataset để phát hiện thêm vấn đề quản trị.",
+  "policy_rules.no_datasets": "Chưa có dataset",
+  "policy_rules.placeholder.severity": "mức độ",
+  "policy_rules.placeholder.rule_name": "Tên quy tắc (vd: missing_tags)",
+  "policy_rules.placeholder.display_label": "Nhãn hiển thị (tuỳ chọn)",
+  "policy_rules.button.add_rule": "Thêm quy tắc",
+  "policy_rules.button.adding_rule": "Đang thêm...",
+  "policy_rules.button.enable": "Bật",
+  "policy_rules.button.disable": "Tắt",
+  "policy_rules.button.delete_confirm": "Bạn có chắc muốn xoá quy tắc \"{name}\" không?",
+  "policy_rules.button.evaluate": "Đánh giá",
+  "policy_rules.llm.running": "Đang chạy...",
+  "policy_rules.llm.result.success": "Đã đánh giá - tìm thấy {count} vi phạm",
+  "policy_rules.llm.result.error": "Lỗi: {message}",
+  "policy_rules.dataset_id": "Mã dataset: {id}",
+  "policy_rules.severity.low": "Thấp",
+  "policy_rules.severity.medium": "Trung bình",
+  "policy_rules.severity.high": "Cao",
+  "policy_rules.severity.critical": "Khẩn cấp",
 
   // Import
   "import.title": "Datasets — import / upload / bulk edit",

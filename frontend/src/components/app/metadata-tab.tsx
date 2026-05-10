@@ -7,8 +7,6 @@ import { toast } from "sonner";
 import {
   Card,
   CardContent,
-  CardHeader,
-  CardTitle,
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -47,7 +45,7 @@ interface MetadataTabProps {
 
 interface MetadataField {
   key: string;
-  value: any;
+  value: string | number | boolean | null | undefined;
   isLLMGenerated: boolean;
   section: string;
 }
@@ -69,8 +67,8 @@ export function MetadataTab({ dataset, onRefetch }: MetadataTabProps) {
   const [editTags, setEditTags] = useState(dataset.tags.join(", "));
 
   // Get LLM-generated fields list
-  const llmGeneratedFields = new Set(
-    (dataset.enrichment?.full_metadata?.llm_generated?.fields || []) as string[]
+  const llmGeneratedFields = new Set<string>(
+    (dataset.enrichment?.full_metadata?.["llm_generated"] as { fields?: string[] } | undefined)?.fields ?? []
   );
 
   // Check if a field is LLM-generated
@@ -175,7 +173,7 @@ export function MetadataTab({ dataset, onRefetch }: MetadataTabProps) {
     // ISO 11179 metadata
     const iso11179 = dataset.enrichment?.full_metadata?.iso_11179_elements;
     if (iso11179 && Array.isArray(iso11179)) {
-      iso11179.forEach((element: any, idx: number) => {
+      iso11179.forEach((element: Record<string, string | undefined>, idx: number) => {
         const fieldPath = `iso_11179_elements.${idx}`;
         fields.push({
           key: element.name || `Element ${idx + 1}`,
