@@ -75,7 +75,7 @@ export type AdminUserListResponse = {
   total_pages: number;
 };
 
-export const ROLE_OPTIONS = ["admin", "data_steward", "dqo", "auditor", "viewer"] as const;
+export const ROLE_OPTIONS = ["admin", "data_steward", "viewer"] as const;
 export type RoleOption = (typeof ROLE_OPTIONS)[number];
 
 export const endpoints = {
@@ -102,6 +102,7 @@ export const endpoints = {
     update: (
       id: number,
       body: {
+        name?: string | null;
         description?: string | null;
         owner_id?: number | null;
         status?: string | null;
@@ -111,6 +112,10 @@ export const endpoints = {
       api<DatasetDetail>(`/datasets/${id}`, {
         method: "PATCH",
         body,
+      }),
+    enrich: (id: number) =>
+      api<DatasetDetail>(`/datasets/${id}/enrich`, {
+        method: "POST",
       }),
     delete: (id: number) =>
       api<DatasetDeleteResponse>(`/datasets/${id}`, { method: "DELETE" }),
@@ -274,6 +279,11 @@ export const endpoints = {
       api<ViolationsList>("/violations", {
         query: { severity, page, page_size },
       }),
+    evaluateLLM: (datasetId: number, window?: string) =>
+      api<EvaluateLLMResult>(`/violations/evaluate-llm/${datasetId}`, {
+        method: "POST",
+        query: window ? { window } : undefined,
+      }),
   },
 
   lineage: {
@@ -405,6 +415,12 @@ export const endpoints = {
       }),
     updateUser: (id: number, body: { role?: string; is_active?: boolean }) =>
       api<AdminUserItem>(`/admin/users/${id}`, { method: "PATCH", body }),
+    policyRules: {
+      list: () => api<PolicyRule[]>("/admin/policy-rules"),
+      create: (body: PolicyRuleCreate) => api<PolicyRule>("/admin/policy-rules", { method: "POST", body }),
+      update: (name: string, body: PolicyRuleUpdate) => api<PolicyRule>(`/admin/policy-rules/${name}`, { method: "PATCH", body }),
+      delete: (name: string) => api<{ message: string }>(`/admin/policy-rules/${name}`, { method: "DELETE" }),
+    },
   },
 
   // Phase 3 (Connector roadmap) — background job status polling
@@ -420,6 +436,38 @@ export const endpoints = {
       }),
     actions: () => api<string[]>("/audit/actions"),
     entityTypes: () => api<string[]>("/audit/entity-types"),
+  },
+
+  // Access Requests
+  accessRequests: {
+    create: (datasetId: number, body: AccessRequestCreate) =>
+      api<AccessRequestResponse>(`/datasets/${datasetId}/access-requests`, {
+        method: "POST",
+        body,
+      }),
+    listByDataset: (datasetId: number) =>
+      api<AccessRequestResponse[]>(`/datasets/${datasetId}/access-requests`),
+    listAll: (params: {
+      status?: string;
+      page?: number;
+      page_size?: number;
+    } = {}) =>
+      api<PaginatedAccessRequests>("/access-requests", {
+        query: params as Record<string, string | number | undefined>,
+      }),
+    my: () => api<AccessRequestResponse[]>("/access-requests/my"),
+    resolve: (requestId: number, body: { status: "approved" | "rejected"; note?: string }) =>
+      api<AccessRequestResponse>(`/access-requests/${requestId}`, {
+        method: "PATCH",
+        body,
+      }),
+  },
+
+  apiKeys: {
+    create: (body: { name: string; description?: string | null; expires_in_days?: number | null }) =>
+      api<ApiKeyCreated>("/api-keys", { method: "POST", body }),
+    list: () => api<ApiKeyItem[]>("/api-keys"),
+    revoke: (id: number) => api<void>(`/api-keys/${id}`, { method: "DELETE" }),
   },
 
   // Phase 3 — DPIA workflow
@@ -903,4 +951,89 @@ export type ReadinessV2Assessment = {
   computed_by: string | null;
   measure_results: ReadinessV2MeasureResult[];
   has_veto: boolean;
+};
+
+// API Keys
+export type ApiKeyCreated = {
+  id: number;
+  name: string;
+  prefix: string;
+  key: string;
+  expires_at: string | null;
+};
+
+export type ApiKeyItem = {
+  id: number;
+  name: string;
+  description: string | null;
+  prefix: string;
+  is_active: boolean;
+  created_at: string;
+  last_used_at: string | null;
+  expires_at: string | null;
+};
+
+// Access Requests
+export type AccessRequestStatus = "pending" | "approved" | "rejected";
+export type AccessRequestUrgency = "low" | "medium" | "high";
+
+export type AccessRequestResponse = {
+  id: number;
+  dataset_id: number;
+  dataset_name: string | null;
+  requester_id: number;
+  requester_email: string | null;
+  requester_name: string | null;
+  reason: string;
+  intended_use: string;
+  urgency: AccessRequestUrgency;
+  status: AccessRequestStatus;
+  note: string | null;
+  created_at: string;
+  resolved_at: string | null;
+  resolved_by: number | null;
+};
+
+export type AccessRequestCreate = {
+  reason: string;
+  intended_use: string;
+  urgency: AccessRequestUrgency;
+};
+
+export type PaginatedAccessRequests = {
+  items: AccessRequestResponse[];
+  total: number;
+  page: number;
+  page_size: number;
+};
+
+type EvaluateLLMResult = {
+  dataset_id: number;
+  created: number;
+  last_evaluated_at: string;
+};
+
+export type PolicyRule = {
+  name: string;
+  label: string | null;
+  enabled: boolean;
+  severity: string;
+  params: Record<string, unknown> | null;
+  updated_by: number | null;
+  updated_at: string | null;
+};
+
+type PolicyRuleCreate = {
+  name: string;
+  label?: string | null;
+  enabled?: boolean;
+  severity?: string;
+  params?: Record<string, unknown> | null;
+};
+
+type PolicyRuleUpdate = {
+  enabled?: boolean | null;
+  severity?: string | null;
+  params?: Record<string, unknown> | null;
+  label?: string | null;
 };

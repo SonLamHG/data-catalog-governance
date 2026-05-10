@@ -14,6 +14,7 @@ from app.core.security import hash_password
 from app.models.dataset import Dataset, DatasetColumn, DatasetTag
 from app.models.governance import PolicyViolation
 from app.models.owner import Owner
+from app.models.policy_rule import PolicyRule
 from app.models.sensitivity import SensitivityClassification
 from app.models.user import Role, User, user_roles
 from app.services import lineage_service, readiness_service
@@ -376,6 +377,20 @@ def main():
             f"profiles inserted={v2_counts['profiles_inserted']} "
             f"updated={v2_counts['profiles_updated']}"
         )
+        
+        # Seed policy rules
+        policy_rules = [
+            ("missing_owner_for_sensitive", "Missing Owner for Sensitive Data", "high"),
+            ("unclassified_sensitivity", "Unclassified Active Dataset", "medium"),
+            ("restricted_pending_review", "Restricted Dataset Pending Review", "high"),
+            ("stale_metadata", "Stale Metadata (90+ days)", "low"),
+            ("missing_lineage_high_readiness", "Missing Lineage for High Readiness", "medium"),
+            ("missing_description_for_sensitive", "Missing Description for Sensitive Data", "low"),
+        ]
+        for name, label, severity in policy_rules:
+            if not db.query(PolicyRule).filter_by(name=name).first():
+                db.add(PolicyRule(name=name, label=label, enabled=True, severity=severity))
+        print(f"  Policy rules: {len(policy_rules)} rules ensured")
 
         db.commit()
         print("Done!")

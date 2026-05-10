@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, LogOut, User as UserIcon } from "lucide-react";
+import { ChevronDown, KeyRound, LogOut } from "lucide-react";
 import { useRouter } from "next/navigation";
 import {
   DropdownMenu,
@@ -60,9 +60,9 @@ export function UserMenu() {
           </DropdownMenuLabel>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
-        <DropdownMenuItem disabled>
-          <UserIcon className="size-4 mr-2" />
-          {t("user.profile")}
+        <DropdownMenuItem onClick={() => router.push("/api-keys")}>
+          <KeyRound className="size-4 mr-2" />
+          {t("user.apiKeys")}
         </DropdownMenuItem>
         <DropdownMenuItem
           variant="destructive"

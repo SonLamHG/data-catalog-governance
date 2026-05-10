@@ -2,8 +2,10 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routes import (
+    access_requests,
     admin_users,
     ai,
+    api_keys,
     audit,
     auth,
     connections,
@@ -20,6 +22,7 @@ from app.api.routes import (
     search,
     violations,
 )
+from app.api.routes.admin import policy_rules as admin_policy_rules
 from app.core.config import settings
 
 app = FastAPI(
@@ -41,6 +44,8 @@ app.add_middleware(
 
 prefix = settings.API_PREFIX
 app.include_router(auth.router, prefix=prefix)
+app.include_router(access_requests.router, prefix=prefix)
+app.include_router(api_keys.router, prefix=prefix)
 app.include_router(datasets.router, prefix=prefix)
 app.include_router(connections.router, prefix=prefix)
 app.include_router(connections.dataset_router, prefix=prefix)
@@ -54,6 +59,7 @@ app.include_router(readiness_v2_ml.router, prefix=prefix)
 app.include_router(dpia.router, prefix=prefix)
 app.include_router(dashboard.router, prefix=prefix)
 app.include_router(violations.router, prefix=prefix)
+app.include_router(admin_policy_rules.router, prefix=prefix)
 app.include_router(lineage.router, prefix=prefix)
 app.include_router(audit.router, prefix=prefix)
 app.include_router(admin_users.router, prefix=prefix)

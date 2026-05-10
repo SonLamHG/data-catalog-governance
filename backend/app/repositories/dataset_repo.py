@@ -92,6 +92,7 @@ def get_dataset_detail(db: Session, dataset_id: int) -> Dataset | None:
             joinedload(Dataset.readiness_assessments).joinedload(
                 ReadinessAssessment.dimension_scores
             ),
+            joinedload(Dataset.enrichment),
             joinedload(Dataset.lineage_as_target).joinedload(LineageEdge.source_dataset),
             joinedload(Dataset.lineage_as_target).joinedload(LineageEdge.created_by),
             joinedload(Dataset.lineage_as_source).joinedload(LineageEdge.target_dataset),

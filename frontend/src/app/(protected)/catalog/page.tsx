@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import {
   Search,
@@ -56,10 +57,18 @@ type Density = "comfortable" | "compact";
 
 export default function CatalogPage() {
   const t = useTranslations();
+  const router = useRouter();
   const userRoles = useAuth((s) => s.user?.roles ?? []);
   const canIngest = userRoles.some((r) =>
     ["admin", "data_steward"].includes(r),
   );
+
+  useEffect(() => {
+    const GOVERNANCE_ROLES = ["admin", "data_steward", "dqo", "auditor"];
+    if (userRoles.length > 0 && !userRoles.some((r) => GOVERNANCE_ROLES.includes(r))) {
+      router.replace("/search");
+    }
+  }, [userRoles, router]);
   const [page, setPage] = useState(1);
   const [searchInput, setSearchInput] = useState("");
   const [activeSearch, setActiveSearch] = useState<string | null>(null);
@@ -304,66 +313,71 @@ export default function CatalogPage() {
                   </TableRow>
                 ) : (
                   items.map((ds) => (
-                    <TableRow key={ds.id}>
-                      <TableCell>
-                        <Link
-                          href={`/catalog/${ds.id}`}
-                          className="font-medium text-foreground hover:text-primary hover:underline transition-colors"
-                        >
-                          {ds.name}
-                        </Link>
-                        {ds.business_description ? (
-                          <div className="text-xs text-muted-foreground line-clamp-1 max-w-md">
-                            {ds.business_description}
+                    <Link
+                      key={ds.id}
+                      href={`/catalog/${ds.id}`}
+                      className="contents"
+                    >
+                      <TableRow className="cursor-pointer hover:bg-muted/50 transition-colors">
+                        <TableCell>
+                          <span
+                            className="font-medium text-foreground hover:text-primary transition-colors"
+                          >
+                            {ds.name}
+                          </span>
+                          {ds.business_description ? (
+                            <div className="text-xs text-muted-foreground line-clamp-1 max-w-md">
+                              {ds.business_description}
+                            </div>
+                          ) : ds.description ? (
+                            <div className="text-xs text-muted-foreground/70 line-clamp-1 max-w-md">
+                              {ds.description}
+                            </div>
+                          ) : null}
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant="outline" className="font-normal">
+                            {ds.source_system}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-sm text-muted-foreground">
+                          {ds.owner?.name ?? "—"}
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-1.5">
+                            <SensitivityBadge value={ds.sensitivity_level} />
+                            {!ds.sensitivity_level && (
+                              <span className="size-1.5 rounded-full bg-amber-400 shrink-0" title="Unclassified" />
+                            )}
                           </div>
-                        ) : ds.description ? (
-                          <div className="text-xs text-muted-foreground/70 line-clamp-1 max-w-md">
-                            {ds.description}
+                        </TableCell>
+                        <TableCell>
+                          <ReadinessBar
+                            score={ds.readiness_score}
+                            level={ds.readiness_level}
+                            compact={density === "compact"}
+                          />
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex flex-wrap gap-1 max-w-[160px]">
+                            {ds.tags.slice(0, 3).map((t) => (
+                              <Badge
+                                key={t}
+                                variant="secondary"
+                                className="text-[10px] font-normal"
+                              >
+                                {t}
+                              </Badge>
+                            ))}
+                            {ds.tags.length > 3 && (
+                              <span className="text-[10px] text-muted-foreground">
+                                +{ds.tags.length - 3}
+                              </span>
+                            )}
                           </div>
-                        ) : null}
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant="outline" className="font-normal">
-                          {ds.source_system}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="text-sm text-muted-foreground">
-                        {ds.owner?.name ?? "—"}
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-1.5">
-                          <SensitivityBadge value={ds.sensitivity_level} />
-                          {!ds.sensitivity_level && (
-                            <span className="size-1.5 rounded-full bg-amber-400 shrink-0" title="Unclassified" />
-                          )}
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <ReadinessBar
-                          score={ds.readiness_score}
-                          level={ds.readiness_level}
-                          compact={density === "compact"}
-                        />
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex flex-wrap gap-1 max-w-[160px]">
-                          {ds.tags.slice(0, 3).map((t) => (
-                            <Badge
-                              key={t}
-                              variant="secondary"
-                              className="text-[10px] font-normal"
-                            >
-                              {t}
-                            </Badge>
-                          ))}
-                          {ds.tags.length > 3 && (
-                            <span className="text-[10px] text-muted-foreground">
-                              +{ds.tags.length - 3}
-                            </span>
-                          )}
-                        </div>
-                      </TableCell>
-                    </TableRow>
+                        </TableCell>
+                      </TableRow>
+                    </Link>
                   ))
                 )}
               </TableBody>

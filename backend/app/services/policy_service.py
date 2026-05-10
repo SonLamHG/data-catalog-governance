@@ -19,6 +19,7 @@ from app.models.governance import PolicyViolation
 from app.models.lineage import LineageEdge
 from app.models.readiness import ReadinessAssessment
 from app.models.sensitivity import SensitivityClassification
+from app.models.policy_rule import PolicyRule
 
 STALE_THRESHOLD_DAYS = 90
 SENSITIVE_LABELS: tuple[str, ...] = ("confidential", "restricted")
@@ -263,11 +264,28 @@ def detect_violations(db: Session, dataset_id: int) -> dict:
 
     ctx = _build_context(db, dataset)
 
+    # Load rule config from DB (optional). If table empty or missing, fall back to defaults.
+    rule_configs: dict[str, PolicyRule] = {}
+    try:
+        rows = db.query(PolicyRule).all()
+        rule_configs = {r.name: r for r in rows}
+    except Exception:
+        # If policy_rules table doesn't exist yet, ignore and proceed with built-in rules.
+        rule_configs = {}
+
     fired_by_type: dict[str, _ViolationSpec] = {}
     for rule in VIOLATION_RULES:
         spec = rule(ctx)
-        if spec is not None:
-            fired_by_type[spec.violation_type] = spec
+        if spec is None:
+            continue
+        cfg = rule_configs.get(spec.violation_type)
+        if cfg and not cfg.enabled:
+            # rule disabled by admin
+            continue
+        # allow severity override from config
+        if cfg and cfg.severity:
+            spec.severity = cfg.severity
+        fired_by_type[spec.violation_type] = spec
 
     existing_open = (
         db.query(PolicyViolation)
