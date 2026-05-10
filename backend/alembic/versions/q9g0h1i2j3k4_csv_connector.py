@@ -15,7 +15,7 @@ from typing import Sequence, Union
 from alembic import op
 
 revision: str = "q9g0h1i2j3k4"
-down_revision: Union[str, Sequence[str], None] = "p8f9g0h1i2j3"
+down_revision: Union[str, Sequence[str], None] = "r0s1t2u3v4w5"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

@@ -1,6 +1,6 @@
 """Phase 4 Connector — secret store ref column on dataset_source_connections
 
-Revision ID: p8f9g0h1i2j3
+Revision ID: r0s1t2u3v4w5
 Revises: o7e8f9g0h1i2
 Create Date: 2026-05-07 14:00:00.000000
 
@@ -18,7 +18,7 @@ from typing import Sequence, Union
 from alembic import op
 import sqlalchemy as sa
 
-revision: str = "p8f9g0h1i2j3"
+revision: str = "r0s1t2u3v4w5"
 down_revision: Union[str, Sequence[str], None] = "o7e8f9g0h1i2"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
