@@ -30,6 +30,7 @@ class Dataset(Base):
     tags = relationship("DatasetTag", back_populates="dataset", cascade="all, delete-orphan")
     sensitivity_classifications = relationship("SensitivityClassification", back_populates="dataset")
     readiness_assessments = relationship("ReadinessAssessment", back_populates="dataset")
+    enrichment = relationship("DatasetEnrichment", back_populates="dataset", cascade="all, delete-orphan", uselist=False)
     lineage_as_target = relationship("LineageEdge", foreign_keys="LineageEdge.target_dataset_id", back_populates="target_dataset")
     lineage_as_source = relationship("LineageEdge", foreign_keys="LineageEdge.source_dataset_id", back_populates="source_dataset")
     policy_violations = relationship("PolicyViolation", back_populates="dataset")

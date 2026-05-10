@@ -1,5 +1,6 @@
 # Import all models so Alembic can detect them
 from app.models.dataset import Dataset, DatasetColumn, DatasetTag  # noqa: F401
+from app.models.enrichment import DatasetEnrichment  # noqa: F401
 from app.models.governance import AuditLog, PolicyViolation  # noqa: F401
 from app.models.lineage import ColumnLineageEdge, LineageEdge  # noqa: F401
 from app.models.operations import AIJobRun, ImportJob  # noqa: F401

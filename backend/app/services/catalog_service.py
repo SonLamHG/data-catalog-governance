@@ -8,9 +8,10 @@ from datetime import datetime, timezone
 from sqlalchemy.orm import Session
 
 from app.models.dataset import Dataset, DatasetColumn, DatasetTag
+from app.models.enrichment import DatasetEnrichment
 from app.models.operations import ImportJob
 from app.models.owner import Owner
-from app.services import classification_service, lineage_service, policy_service
+from app.services import classification_service, lineage_service, metadata_service, policy_service
 from app.workers.tasks import enqueue_assess
 
 log = logging.getLogger(__name__)
@@ -359,6 +360,29 @@ def import_from_csv(
             classification_service.classify_sensitivity(db, dataset.id)
         except Exception as e:
             log.warning(f"Auto-classification failed for {name}: {e}")
+        try:
+            # Generate full metadata bundle with LLM enrichment
+            enrichment_result = metadata_service.generate_full_metadata(dataset, dataset.columns)
+            existing_enrichment = db.query(DatasetEnrichment).filter(DatasetEnrichment.dataset_id == dataset.id).first()
+            if existing_enrichment:
+                existing_enrichment.business_description = enrichment_result.get("enrichment", {}).get("business_description")
+                existing_enrichment.tags_json = enrichment_result.get("enrichment", {}).get("tags")
+                existing_enrichment.suggested_owner_team = enrichment_result.get("enrichment", {}).get("suggested_owner_team")
+                existing_enrichment.use_case_summary = enrichment_result.get("enrichment", {}).get("use_case_summary")
+                existing_enrichment.full_metadata_json = enrichment_result
+                existing_enrichment.enriched_at = datetime.now(timezone.utc)
+            else:
+                enrichment = DatasetEnrichment(
+                    dataset_id=dataset.id,
+                    business_description=enrichment_result.get("enrichment", {}).get("business_description"),
+                    tags_json=enrichment_result.get("enrichment", {}).get("tags"),
+                    suggested_owner_team=enrichment_result.get("enrichment", {}).get("suggested_owner_team"),
+                    use_case_summary=enrichment_result.get("enrichment", {}).get("use_case_summary"),
+                    full_metadata_json=enrichment_result,
+                )
+                db.add(enrichment)
+        except Exception as e:
+            log.warning(f"Enrichment generation failed for {name}: {e}")
         try:
             enqueue_assess(
                 db,

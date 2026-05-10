@@ -1,10 +1,10 @@
 "use client";
 
-import { use, useEffect, useState } from "react";
+import { use, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, ArrowLeft, CheckCircle, Clock, Database, Lock, Sparkles, Loader2, Pencil, ShieldCheck, Trash2, Upload, XCircle, ChevronDown, ChevronUp } from "lucide-react";
+import { AlertTriangle, ArrowLeft, CheckCircle, Clock, Database, Lock, Sparkles, Loader2, ShieldCheck, Trash2, Upload, XCircle, ChevronDown, ChevronUp } from "lucide-react";
 import { toast } from "sonner";
 
 import { ApiError } from "@/lib/api";
@@ -43,12 +43,12 @@ import { TierBadge, tierLabel } from "@/components/app/tier-badge";
 import { ReadinessBar } from "@/components/app/readiness-bar";
 import { SensitivityReviewDialog } from "@/components/app/sensitivity-review-dialog";
 import { ReadinessReviewDialog } from "@/components/app/readiness-review-dialog";
-import { DatasetEditDialog } from "@/components/app/dataset-edit-dialog";
 import { DatasetDeleteDialog } from "@/components/app/dataset-delete-dialog";
 import { LineageGraph } from "@/components/app/lineage-graph";
 import { LineageList } from "@/components/app/lineage-list";
 import { ApiAccessTab } from "@/components/app/api-access-tab";
 import { ReadinessV2Tab } from "@/components/app/readiness-v2-tab";
+import { MetadataTab } from "@/components/app/metadata-tab";
 import { EmptyState } from "@/components/app/empty-state";
 import { ConnectionStatusCard } from "@/components/app/connection-status-card";
 import { useAuth } from "@/lib/auth";
@@ -293,7 +293,10 @@ export default function DatasetDetailPage({
       await query.refetch();
     } catch (err) {
       toast.error(t("detail.reassess.error"), {
-        description: err instanceof Error ? err.message : t("detail.reassess.error.unknown"),
+        description:
+          err instanceof Error
+            ? err.message
+            : t("detail.reassess.error.unknown"),
       });
     } finally {
       setReassessing(false);
@@ -328,7 +331,10 @@ export default function DatasetDetailPage({
   if (query.isError || !query.data) {
     return (
       <div className="p-6">
-        <button onClick={handleBack} className="text-sm text-foreground/80 hover:underline">
+        <button
+          onClick={handleBack}
+          className="text-sm text-foreground/80 hover:underline"
+        >
           {t("detail.back.link")}
         </button>
         <div className="mt-6 text-foreground/80">{t("detail.notfound")}</div>
@@ -374,7 +380,9 @@ export default function DatasetDetailPage({
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
             <span>
               {t("detail.owner")}{" "}
-              <span className="text-foreground/80">{ds.owner?.name ?? "—"}</span>
+              <span className="text-foreground/80">
+                {ds.owner?.name ?? "—"}
+              </span>
             </span>
             <span aria-hidden="true">·</span>
             <span title={formatDate(ds.updated_at, locale)}>
@@ -393,16 +401,6 @@ export default function DatasetDetailPage({
 
         {canWrite && (
           <div className="flex gap-2 shrink-0">
-            <DatasetEditDialog
-              dataset={ds}
-              trigger={
-                <Button variant="outline" size="sm">
-                  <Pencil className="size-3.5 mr-1" />
-                  {t("detail.edit")}
-                </Button>
-              }
-              onSaved={() => query.refetch()}
-            />
             {/* v1 reassess: hidden when v2 is on to avoid confusion with the
                 in-tab "Chấm lại" button (v2 assess via profile). */}
             {!flags.READINESS_V2 && (
@@ -472,10 +470,15 @@ export default function DatasetDetailPage({
 
       <Tabs value={activeTab} onValueChange={setActiveTab}>
         <TabsList>
-          <TabsTrigger value="readiness">{t("detail.tab.readiness")}</TabsTrigger>
+          <TabsTrigger value="readiness">
+            {t("detail.tab.readiness")}
+          </TabsTrigger>
           <TabsTrigger value="schema">{t("detail.tab.schema")}</TabsTrigger>
-          <TabsTrigger value="sensitivity">{t("detail.tab.sensitivity")}</TabsTrigger>
+          <TabsTrigger value="sensitivity">
+            {t("detail.tab.sensitivity")}
+          </TabsTrigger>
           <TabsTrigger value="lineage">{t("detail.tab.lineage")}</TabsTrigger>
+          <TabsTrigger value="metadata">{t("detail.tab.metadata")}</TabsTrigger>
           {isViewer && !ds.access_denied && (
             <TabsTrigger value="api">{t("detail.tab.api")}</TabsTrigger>
           )}
@@ -554,7 +557,10 @@ export default function DatasetDetailPage({
             <>
               <Card>
                 <CardContent className="py-6">
-                  <ReadinessBar score={ds.readiness_score ?? null} level={ds.readiness_level ?? null} />
+                  <ReadinessBar
+                    score={ds.readiness_score ?? null}
+                    level={ds.readiness_level ?? null}
+                  />
                 </CardContent>
               </Card>
               <LockedTabContent message={t("detail.locked.readiness")} />
@@ -576,7 +582,10 @@ export default function DatasetDetailPage({
                       <CardTitle className="text-sm">
                         {t("detail.readiness.dimensions")}
                       </CardTitle>
-                      <Badge variant="outline" className="font-mono text-[10px]">
+                      <Badge
+                        variant="outline"
+                        className="font-mono text-[10px]"
+                      >
                         {ds.readiness.model_version}
                       </Badge>
                     </div>
@@ -588,7 +597,9 @@ export default function DatasetDetailPage({
                           <span className="font-medium">
                             {getDimensionLabel(d.dimension_name, t)}
                           </span>
-                          <span className={`font-mono ${readinessColor(d.score)}`}>
+                          <span
+                            className={`font-mono ${readinessColor(d.score)}`}
+                          >
                             {d.score.toFixed(0)}
                           </span>
                         </div>
@@ -606,7 +617,9 @@ export default function DatasetDetailPage({
                 <div className="space-y-4">
                   <Card>
                     <CardHeader className="pb-2">
-                      <CardTitle className="text-sm">{t("detail.readiness.gaps")}</CardTitle>
+                      <CardTitle className="text-sm">
+                        {t("detail.readiness.gaps")}
+                      </CardTitle>
                     </CardHeader>
                     <CardContent>
                       {ds.readiness.blocking_gaps.length === 0 ? (
@@ -654,7 +667,9 @@ export default function DatasetDetailPage({
 
               <div className="flex items-center justify-between text-xs text-muted-foreground pt-2">
                 <span>
-                  {t("detail.readiness.assessed_at")} {formatDate(ds.readiness.assessed_at, locale)} · {t("detail.readiness.review")}{" "}
+                  {t("detail.readiness.assessed_at")}{" "}
+                  {formatDate(ds.readiness.assessed_at, locale)} ·{" "}
+                  {t("detail.readiness.review")}{" "}
                   {getReviewStatusLabel(ds.readiness.review_status, t)}
                 </span>
                 {canWrite && (
@@ -683,7 +698,9 @@ export default function DatasetDetailPage({
           ) : !ds.sensitivity ? (
             <Card>
               <CardContent className="py-10 text-center space-y-4">
-                <p className="text-muted-foreground">{t("detail.sensitivity.empty")}</p>
+                <p className="text-muted-foreground">
+                  {t("detail.sensitivity.empty")}
+                </p>
                 {canWrite && (
                   <Button onClick={triggerClassify} disabled={classifying}>
                     {classifying ? (
@@ -691,7 +708,9 @@ export default function DatasetDetailPage({
                     ) : (
                       <ShieldCheck className="size-3.5 mr-1.5" />
                     )}
-                    {classifying ? t("detail.sensitivity.classifying") : t("detail.sensitivity.classify")}
+                    {classifying
+                      ? t("detail.sensitivity.classifying")
+                      : t("detail.sensitivity.classify")}
                   </Button>
                 )}
               </CardContent>
@@ -721,7 +740,9 @@ export default function DatasetDetailPage({
                       ) : (
                         <Sparkles className="size-3 mr-1" />
                       )}
-                      {classifying ? t("detail.sensitivity.classifying") : t("detail.sensitivity.reclassify")}
+                      {classifying
+                        ? t("detail.sensitivity.classifying")
+                        : t("detail.sensitivity.reclassify")}
                     </Button>
                   )}
                 </div>
@@ -730,13 +751,15 @@ export default function DatasetDetailPage({
                 <div>
                   <div className="flex items-center justify-between text-xs text-muted-foreground mb-1">
                     <span>{t("detail.overview.confidence")}</span>
-                    <span className={`font-mono font-medium ${
-                      ds.sensitivity.confidence >= 0.8
-                        ? "text-emerald-600 dark:text-emerald-400"
-                        : ds.sensitivity.confidence >= 0.7
-                          ? "text-amber-600 dark:text-amber-400"
-                          : "text-red-600 dark:text-red-400"
-                    }`}>
+                    <span
+                      className={`font-mono font-medium ${
+                        ds.sensitivity.confidence >= 0.8
+                          ? "text-emerald-600 dark:text-emerald-400"
+                          : ds.sensitivity.confidence >= 0.7
+                            ? "text-amber-600 dark:text-amber-400"
+                            : "text-red-600 dark:text-red-400"
+                      }`}
+                    >
                       {(ds.sensitivity.confidence * 100).toFixed(0)}%
                     </span>
                   </div>
@@ -749,7 +772,9 @@ export default function DatasetDetailPage({
                             ? "bg-amber-500"
                             : "bg-red-500"
                       }`}
-                      style={{ width: `${(ds.sensitivity.confidence * 100).toFixed(0)}%` }}
+                      style={{
+                        width: `${(ds.sensitivity.confidence * 100).toFixed(0)}%`,
+                      }}
                     />
                   </div>
                 </div>
@@ -771,7 +796,9 @@ export default function DatasetDetailPage({
                     <ul className="text-sm space-y-1">
                       {ds.sensitivity.evidence.map((e, i) => (
                         <li key={i} className="flex gap-2">
-                          <span className="text-muted-foreground/70 shrink-0">•</span>
+                          <span className="text-muted-foreground/70 shrink-0">
+                            •
+                          </span>
                           <span>{e}</span>
                         </li>
                       ))}
@@ -781,15 +808,23 @@ export default function DatasetDetailPage({
 
                 {/* ISO / Regulatory Compliance */}
                 {(ds.sensitivity.personal_data_category ||
-                  (ds.sensitivity.applicable_regulations && ds.sensitivity.applicable_regulations.length > 0) ||
-                  (ds.sensitivity.iso_controls && ds.sensitivity.iso_controls.length > 0) ||
+                  (ds.sensitivity.applicable_regulations &&
+                    ds.sensitivity.applicable_regulations.length > 0) ||
+                  (ds.sensitivity.iso_controls &&
+                    ds.sensitivity.iso_controls.length > 0) ||
                   ds.sensitivity.handling_instructions) && (
-                  <SensitivityComplianceSection sensitivity={ds.sensitivity} t={t} />
+                  <SensitivityComplianceSection
+                    sensitivity={ds.sensitivity}
+                    t={t}
+                  />
                 )}
 
                 {/* Footer: classified_at + review button */}
                 <div className="flex items-center justify-between pt-3 border-t text-xs text-muted-foreground">
-                  <span>{t("detail.sensitivity.classified_at")} {formatDate(ds.sensitivity.classified_at, locale)}</span>
+                  <span>
+                    {t("detail.sensitivity.classified_at")}{" "}
+                    {formatDate(ds.sensitivity.classified_at, locale)}
+                  </span>
                   {canWrite && (
                     <SensitivityReviewDialog
                       datasetId={datasetId}
@@ -811,7 +846,13 @@ export default function DatasetDetailPage({
             <>
               <div className="mb-3 flex items-center justify-between">
                 <div className="text-xs text-muted-foreground">
-                  {t("detail.lineage.incoming", { count: ds.lineage_incoming.length })} · {t("detail.lineage.outgoing", { count: ds.lineage_outgoing.length })}
+                  {t("detail.lineage.incoming", {
+                    count: ds.lineage_incoming.length,
+                  })}{" "}
+                  ·{" "}
+                  {t("detail.lineage.outgoing", {
+                    count: ds.lineage_outgoing.length,
+                  })}
                 </div>
                 <div className="inline-flex rounded-md border border-border p-0.5">
                   <Button
@@ -849,6 +890,10 @@ export default function DatasetDetailPage({
           )}
         </TabsContent>
 
+        <TabsContent value="metadata" className="pt-4">
+          <MetadataTab dataset={ds} onRefetch={async () => { await query.refetch(); }} />
+        </TabsContent>
+        
         {isViewer && !ds.access_denied && (
           <TabsContent value="api" className="pt-4">
             <ApiAccessTab datasetId={datasetId} />

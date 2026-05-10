@@ -313,6 +313,27 @@ def generate_enrichment(dataset: Any, columns: list[Any]) -> dict[str, Any]:
     )
 
 
+def generate_full_metadata(dataset: Any, columns: list[Any]) -> dict[str, Any]:
+    """Generate full metadata bundle with LLM enrichment indicators."""
+    # Build DataSource from dataset + columns
+    source = build_source_from_dataset(
+        dataset,
+        columns,
+        source_type="catalog",
+        uri=None,
+        owner=getattr(dataset.owner, "name", None) if getattr(dataset, "owner", None) else None,
+    )
+    
+    # Generate full metadata using MetadataGenerationService
+    service = MetadataGenerationService(enable_llm_enrichment=bool(settings.OPENAI_API_KEY))
+    bundle = service.generate(
+        dataset_name=getattr(dataset, "name", "dataset"),
+        sources=[source],
+    )
+    
+    return bundle.to_dict()
+
+
 @dataclass
 class DataSource:
     """Normalized source payload for metadata generation."""

@@ -102,6 +102,7 @@ export const endpoints = {
     update: (
       id: number,
       body: {
+        name?: string | null;
         description?: string | null;
         owner_id?: number | null;
         status?: string | null;
@@ -111,6 +112,10 @@ export const endpoints = {
       api<DatasetDetail>(`/datasets/${id}`, {
         method: "PATCH",
         body,
+      }),
+    enrich: (id: number) =>
+      api<DatasetDetail>(`/datasets/${id}/enrich`, {
+        method: "POST",
       }),
     delete: (id: number) =>
       api<DatasetDeleteResponse>(`/datasets/${id}`, { method: "DELETE" }),

@@ -4,13 +4,14 @@ import json
 import logging
 
 from openai import OpenAI, APITimeoutError, APIConnectionError
+from typing import Optional
 from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception_type
 
 from app.core.config import settings
 
 log = logging.getLogger(__name__)
 
-_client: OpenAI | None = None
+_client: Optional[OpenAI] = None
 
 # Timeout in seconds for a single OpenAI API call
 OPENAI_TIMEOUT = 30.0
@@ -21,7 +22,13 @@ def get_client() -> OpenAI:
     if _client is None:
         if not settings.OPENAI_API_KEY:
             raise RuntimeError("OPENAI_API_KEY not configured")
-        _client = OpenAI(api_key=settings.OPENAI_API_KEY, timeout=OPENAI_TIMEOUT)
+        # If a custom API base URL is configured, pass it to the client so
+        # calls go to the configured base (useful for proxies, vendor APIs,
+        # or local OpenAI-compatible endpoints). Do not pass an empty string.
+        if settings.OPENAI_API_BASE_URL:
+            _client = OpenAI(api_key=settings.OPENAI_API_KEY, base_url=settings.OPENAI_API_BASE_URL, timeout=OPENAI_TIMEOUT)
+        else:
+            _client = OpenAI(api_key=settings.OPENAI_API_KEY, timeout=OPENAI_TIMEOUT)
     return _client
 
 
