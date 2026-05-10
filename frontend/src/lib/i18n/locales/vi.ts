@@ -137,6 +137,7 @@ export const vi = {
   "detail.locked.sensitivity": "Chi tiết sensitivity bị hạn chế",
   "detail.locked.lineage": "Yêu cầu quyền truy cập để xem lineage",
   "detail.locked.readiness": "Chi tiết readiness yêu cầu quyền truy cập",
+  "detail.locked.metadata": "Yêu cầu quyền truy cập để xem chi tiết metadata",
   "detail.tab.metadata": "Metadata",
   "metadata.enrich.success": "Đã làm giàu metadata bằng AI",
   "metadata.enrich.error": "Làm giàu metadata thất bại",

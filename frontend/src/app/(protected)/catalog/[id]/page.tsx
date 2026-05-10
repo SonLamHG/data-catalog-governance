@@ -891,7 +891,12 @@ export default function DatasetDetailPage({
         </TabsContent>
 
         <TabsContent value="metadata" className="pt-4">
-          <MetadataTab dataset={ds} onRefetch={async () => { await query.refetch(); }} />
+          <MetadataTab
+            dataset={ds}
+            onRefetch={async () => { await query.refetch(); }}
+            canWrite={canWrite}
+            accessDenied={isViewer && !!ds.access_denied}
+          />
         </TabsContent>
         
         {isViewer && !ds.access_denied && (
