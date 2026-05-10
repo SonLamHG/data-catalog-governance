@@ -19,7 +19,7 @@ log = logging.getLogger(__name__)
 
 def slugify(name: str) -> str:
     return name.lower().replace(" ", "-").replace("_", "-")
-
+    
 
 # ---- Phase 7 — bulk edit + export round-trip ---------------------------
 
