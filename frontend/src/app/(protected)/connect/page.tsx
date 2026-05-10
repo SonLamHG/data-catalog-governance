@@ -6,10 +6,14 @@ import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
   AlertCircle,
+  Check,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
+  Info,
+  Lock,
   Plug,
+  ShieldAlert,
 } from "lucide-react";
 import { AutoScoreProgress } from "@/components/app/auto-score-progress";
 import {
@@ -223,7 +227,7 @@ export default function ConnectPage() {
 
   if (!canUse) {
     return (
-      <div className="p-6 max-w-2xl">
+      <div className="p-6 max-w-2xl mx-auto w-full">
         <Card>
           <CardContent className="p-6 text-sm text-foreground/80">
             {t("connect.no_permission")}
@@ -236,9 +240,14 @@ export default function ConnectPage() {
   // ---- Step 3 — result --------------------------------------------------
   if (registerResult) {
     return (
-      <div className="p-6 space-y-5 max-w-3xl">
-        <div>
-          <h1 className="text-xl font-semibold">{t("connect.title")}</h1>
+      <div className="p-6 space-y-5 max-w-3xl mx-auto w-full">
+        <div className="space-y-1">
+          <h1 className="font-heading text-2xl font-semibold tracking-tight flex items-center gap-2">
+            <span className="inline-flex size-8 items-center justify-center rounded-lg bg-gradient-to-br from-primary/20 to-primary/5 ring-1 ring-primary/20 text-primary">
+              <Plug className="size-4" />
+            </span>
+            {t("connect.title")}
+          </h1>
         </div>
         <Card>
           <CardHeader className="flex-row items-center justify-between gap-3 space-y-0">
@@ -285,25 +294,32 @@ export default function ConnectPage() {
     );
   }
 
+  const step1Complete = !!testResult?.ok;
+
   return (
-    <div className="p-6 space-y-5 max-w-4xl">
-      <div>
-        <h1 className="text-xl font-semibold flex items-center gap-2">
-          <Plug className="size-5 text-primary" />
+    <div className="p-6 space-y-5 max-w-6xl mx-auto w-full">
+      <div className="space-y-1">
+        <h1 className="font-heading text-2xl font-semibold tracking-tight flex items-center gap-2">
+          <span className="inline-flex size-8 items-center justify-center rounded-lg bg-gradient-to-br from-primary/20 to-primary/5 ring-1 ring-primary/20 text-primary">
+            <Plug className="size-4" />
+          </span>
           {t("connect.title")}
         </h1>
-        <p className="text-sm text-muted-foreground mt-1">
+        <p className="text-sm text-muted-foreground">
           {t("connect.subtitle")}
         </p>
       </div>
 
-      {/* ---- Step 1 — Connection ----------------------------------------- */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">
-            {t("connect.step.connection")}
-          </CardTitle>
-        </CardHeader>
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
+        <div className="lg:col-span-2 space-y-5">
+          {/* ---- Step 1 — Connection ----------------------------------------- */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base flex items-center gap-2.5">
+                <StepBadge n={1} state={step1Complete ? "done" : "active"} />
+                {t("connect.step.connection")}
+              </CardTitle>
+            </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             <div className="space-y-1.5">
@@ -487,7 +503,11 @@ export default function ConnectPage() {
       {/* ---- Step 2 — Business metadata --------------------------------- */}
       <Card className={cn(!step2Open && "opacity-60 pointer-events-none")}>
         <CardHeader>
-          <CardTitle className="text-base">
+          <CardTitle className="text-base flex items-center gap-2.5">
+            <StepBadge
+              n={2}
+              state={step2Open ? "active" : "locked"}
+            />
             {t("connect.step.preview")}
           </CardTitle>
           <CardDescription>{t("connect.metadata.hint")}</CardDescription>
@@ -664,7 +684,103 @@ export default function ConnectPage() {
           </div>
         </CardContent>
       </Card>
+        </div>
+        <ConnectHelpAside t={t} />
+      </div>
     </div>
+  );
+}
+
+function StepBadge({
+  n,
+  state,
+}: {
+  n: number;
+  state: "active" | "done" | "locked";
+}) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "size-6 rounded-full flex items-center justify-center text-[11px] font-semibold ring-1 shrink-0 transition-colors",
+        state === "done"
+          ? "bg-emerald-500/15 text-emerald-600 ring-emerald-500/30 dark:text-emerald-400"
+          : state === "active"
+            ? "bg-primary/15 text-primary ring-primary/30"
+            : "bg-muted text-muted-foreground ring-border",
+      )}
+    >
+      {state === "done" ? (
+        <Check className="size-3.5" />
+      ) : state === "locked" ? (
+        <Lock className="size-3" />
+      ) : (
+        n
+      )}
+    </span>
+  );
+}
+
+function ConnectHelpAside({ t }: { t: ReturnType<typeof useTranslations> }) {
+  return (
+    <aside className="lg:col-span-1 space-y-4 lg:sticky lg:top-20 lg:self-start">
+      <Card size="sm">
+        <CardHeader>
+          <CardTitle className="text-sm flex items-center gap-2">
+            <Info className="size-4 text-primary" />
+            {t("connect.help.title")}
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <ol className="text-sm space-y-2.5 text-foreground/80">
+            {[1, 2, 3, 4].map((n) => (
+              <li key={n} className="flex gap-2.5">
+                <span className="shrink-0 size-5 rounded-full bg-primary/10 text-primary text-[11px] font-semibold flex items-center justify-center mt-0.5">
+                  {n}
+                </span>
+                <span className="leading-relaxed">
+                  {t(`connect.help.step${n}` as "connect.help.step1")}
+                </span>
+              </li>
+            ))}
+          </ol>
+        </CardContent>
+      </Card>
+      <Card size="sm">
+        <CardHeader>
+          <CardTitle className="text-sm flex items-center gap-2">
+            <ShieldAlert className="size-4 text-amber-600" />
+            {t("connect.help.security.title")}
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <ul className="text-sm space-y-1.5 text-foreground/80">
+            <li className="flex gap-2">
+              <span className="text-amber-600 shrink-0 mt-0.5">·</span>
+              <span>{t("connect.help.security.note1")}</span>
+            </li>
+            <li className="flex gap-2">
+              <span className="text-amber-600 shrink-0 mt-0.5">·</span>
+              <span>{t("connect.help.security.note2")}</span>
+            </li>
+          </ul>
+        </CardContent>
+      </Card>
+      <Card size="sm">
+        <CardHeader>
+          <CardTitle className="text-sm">
+            {t("connect.help.dsn.title")}
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <pre className="text-[11px] font-mono leading-relaxed bg-muted/50 ring-1 ring-border rounded-md p-2.5 overflow-x-auto text-foreground/85 whitespace-pre">
+{`postgres://user:pass@host:5432/db
+snowflake://user:pass@account/db
+bigquery://project/dataset`}
+          </pre>
+        </CardContent>
+      </Card>
+    </aside>
   );
 }
 

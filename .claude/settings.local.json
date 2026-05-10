@@ -4,5 +4,6 @@
       "Bash(py -m pip install -r requirements.txt -q)",
       "Bash(py:*)"
     ]
-  }
+  },
+  "enabledPlugins": {}
 }
