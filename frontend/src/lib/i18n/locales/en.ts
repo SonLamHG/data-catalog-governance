@@ -139,6 +139,7 @@ export const en: Record<TranslationKey, string> = {
   "detail.locked.sensitivity": "Sensitivity details are restricted",
   "detail.locked.lineage": "Request access to view data lineage",
   "detail.locked.readiness": "Full breakdown requires access",
+  "detail.locked.metadata": "Request access to view metadata details",
   "detail.tab.metadata": "Metadata",
   "metadata.enrich.success": "Metadata enriched with AI",
   "metadata.enrich.error": "Metadata enrichment failed",
