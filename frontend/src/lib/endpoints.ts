@@ -280,7 +280,7 @@ export const endpoints = {
         query: { severity, page, page_size },
       }),
     evaluateLLM: (datasetId: number, window?: string) =>
-      api<any[]>(`/violations/evaluate-llm/${datasetId}`, {
+      api<EvaluateLLMResult>(`/violations/evaluate-llm/${datasetId}`, {
         method: "POST",
         query: window ? { window } : undefined,
       }),
@@ -416,10 +416,10 @@ export const endpoints = {
     updateUser: (id: number, body: { role?: string; is_active?: boolean }) =>
       api<AdminUserItem>(`/admin/users/${id}`, { method: "PATCH", body }),
     policyRules: {
-      list: () => api<any[]>("/admin/policy-rules"),
-      create: (body: any) => api<any>("/admin/policy-rules", { method: "POST", body }),
-      update: (name: string, body: any) => api<any>(`/admin/policy-rules/${name}`, { method: "PATCH", body }),
-      delete: (name: string) => api<any>(`/admin/policy-rules/${name}`, { method: "DELETE" }),
+      list: () => api<PolicyRule[]>("/admin/policy-rules"),
+      create: (body: PolicyRuleCreate) => api<PolicyRule>("/admin/policy-rules", { method: "POST", body }),
+      update: (name: string, body: PolicyRuleUpdate) => api<PolicyRule>(`/admin/policy-rules/${name}`, { method: "PATCH", body }),
+      delete: (name: string) => api<{ message: string }>(`/admin/policy-rules/${name}`, { method: "DELETE" }),
     },
   },
 
@@ -1005,4 +1005,35 @@ export type PaginatedAccessRequests = {
   total: number;
   page: number;
   page_size: number;
+};
+
+type EvaluateLLMResult = {
+  dataset_id: number;
+  created: number;
+  last_evaluated_at: string;
+};
+
+type PolicyRule = {
+  name: string;
+  label: string | null;
+  enabled: boolean;
+  severity: string;
+  params: Record<string, unknown> | null;
+  updated_by: number | null;
+  updated_at: string | null;
+};
+
+type PolicyRuleCreate = {
+  name: string;
+  label?: string | null;
+  enabled?: boolean;
+  severity?: string;
+  params?: Record<string, unknown> | null;
+};
+
+type PolicyRuleUpdate = {
+  enabled?: boolean | null;
+  severity?: string | null;
+  params?: Record<string, unknown> | null;
+  label?: string | null;
 };
