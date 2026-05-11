@@ -313,12 +313,19 @@ export default function CatalogPage() {
                   </TableRow>
                 ) : (
                   items.map((ds) => (
-                    <Link
+                    <TableRow
                       key={ds.id}
-                      href={`/catalog/${ds.id}`}
-                      className="contents"
+                      role="link"
+                      tabIndex={0}
+                      onClick={() => router.push(`/catalog/${ds.id}`)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          router.push(`/catalog/${ds.id}`);
+                        }
+                      }}
+                      className="cursor-pointer hover:bg-muted/50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
-                      <TableRow className="cursor-pointer hover:bg-muted/50 transition-colors">
                         <TableCell>
                           <span
                             className="font-medium text-foreground hover:text-primary transition-colors"
@@ -376,8 +383,7 @@ export default function CatalogPage() {
                             )}
                           </div>
                         </TableCell>
-                      </TableRow>
-                    </Link>
+                    </TableRow>
                   ))
                 )}
               </TableBody>

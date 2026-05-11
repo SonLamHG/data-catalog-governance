@@ -12,6 +12,41 @@ export class ApiError extends Error {
   }
 }
 
+function extractErrorMessage(body: unknown): string | null {
+  if (body == null) return null;
+  if (typeof body === "string") return body;
+  if (typeof body !== "object") return String(body);
+
+  const root = body as Record<string, unknown>;
+  const detail = "detail" in root ? root.detail : root;
+
+  if (typeof detail === "string") return detail;
+  if (Array.isArray(detail)) {
+    // FastAPI/Pydantic 422 — array of { loc, msg, type, ... }
+    const parts = detail.map((e) => {
+      if (typeof e === "string") return e;
+      if (e && typeof e === "object") {
+        const item = e as Record<string, unknown>;
+        const loc = Array.isArray(item.loc)
+          ? item.loc.filter((x) => x !== "body").join(".")
+          : "";
+        const msg = typeof item.msg === "string" ? item.msg : JSON.stringify(item);
+        return loc ? `${loc}: ${msg}` : msg;
+      }
+      return String(e);
+    });
+    return parts.join("; ");
+  }
+  if (detail && typeof detail === "object") {
+    try {
+      return JSON.stringify(detail);
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
 type QueryValue = string | number | boolean | string[] | undefined | null;
 
 type RequestOptions = {
@@ -89,10 +124,7 @@ export async function api<T = unknown>(
     } catch {
       detail = await res.text();
     }
-    const msg =
-      typeof detail === "object" && detail && "detail" in detail
-        ? String((detail as { detail: unknown }).detail)
-        : res.statusText;
+    const msg = extractErrorMessage(detail) ?? res.statusText;
     throw new ApiError(res.status, detail, msg);
   }
 
