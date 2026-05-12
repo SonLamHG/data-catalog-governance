@@ -1,8 +1,6 @@
-import hashlib
 from collections.abc import Callable
-from datetime import datetime, timezone
 
-from fastapi import Depends, HTTPException, Request, status
+from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
@@ -29,42 +27,6 @@ def get_current_user(
     if user is None or not user.is_active:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")
     return user
-
-
-def get_current_user_any_auth(
-    request: Request,
-    db: Session = Depends(get_db),
-) -> User:
-    """Accepts X-API-Key header or Authorization: Bearer JWT."""
-    api_key_header = request.headers.get("X-API-Key")
-    if api_key_header:
-        from app.models.api_key import ApiKey  # deferred to avoid circular import at module load
-
-        key_hash = hashlib.sha256(api_key_header.encode()).hexdigest()
-        ak = db.query(ApiKey).filter_by(key_hash=key_hash, is_active=True).first()
-        if not ak:
-            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid API key")
-        if ak.expires_at and ak.expires_at < datetime.now(timezone.utc).replace(tzinfo=None):
-            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="API key expired")
-        ak.last_used_at = datetime.utcnow()
-        db.commit()
-        user = db.get(User, ak.user_id)
-        if not user or not user.is_active:
-            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")
-        return user
-
-    auth = request.headers.get("Authorization", "")
-    if auth.startswith("Bearer "):
-        token = auth[7:]
-        user_id = decode_access_token(token)
-        if user_id is None:
-            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token")
-        user = db.get(User, user_id)
-        if not user or not user.is_active:
-            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")
-        return user
-
-    raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required")
 
 
 def check_dataset_access(dataset_id: int, current_user: User, db: Session) -> None:

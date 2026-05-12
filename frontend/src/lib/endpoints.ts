@@ -119,6 +119,39 @@ export const endpoints = {
       }),
     delete: (id: number) =>
       api<DatasetDeleteResponse>(`/datasets/${id}`, { method: "DELETE" }),
+    /**
+     * Stream a single dataset's full rows as CSV. Server gates on
+     * `check_dataset_access` — restricted datasets need an approved
+     * AccessRequest. Fetch + Blob URL since browsers won't attach Bearer
+     * tokens to plain anchor downloads.
+     */
+    dataDownload: async (
+      datasetId: number,
+      slug: string,
+    ): Promise<{ blobUrl: string; filename: string }> => {
+      const { API_BASE_URL, API_PREFIX } = await import("./config");
+      const { getStoredToken } = await import("./auth");
+      const token = getStoredToken();
+      const res = await fetch(
+        `${API_BASE_URL}${API_PREFIX}/datasets/${datasetId}/data`,
+        {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        },
+      );
+      if (!res.ok) {
+        let detail = res.statusText;
+        try {
+          const body = await res.json();
+          if (body?.detail) detail = body.detail;
+        } catch {}
+        throw new Error(detail);
+      }
+      const blob = await res.blob();
+      return {
+        blobUrl: URL.createObjectURL(blob),
+        filename: `${slug}.csv`,
+      };
+    },
   },
 
   imports: {
@@ -461,13 +494,6 @@ export const endpoints = {
         method: "PATCH",
         body,
       }),
-  },
-
-  apiKeys: {
-    create: (body: { name: string; description?: string | null; expires_in_days?: number | null }) =>
-      api<ApiKeyCreated>("/api-keys", { method: "POST", body }),
-    list: () => api<ApiKeyItem[]>("/api-keys"),
-    revoke: (id: number) => api<void>(`/api-keys/${id}`, { method: "DELETE" }),
   },
 
   // Phase 3 — DPIA workflow
@@ -950,26 +976,6 @@ export type ReadinessV2Assessment = {
   computed_by_name: string | null;
   measure_results: ReadinessV2MeasureResult[];
   has_veto: boolean;
-};
-
-// API Keys
-export type ApiKeyCreated = {
-  id: number;
-  name: string;
-  prefix: string;
-  key: string;
-  expires_at: string | null;
-};
-
-export type ApiKeyItem = {
-  id: number;
-  name: string;
-  description: string | null;
-  prefix: string;
-  is_active: boolean;
-  created_at: string;
-  last_used_at: string | null;
-  expires_at: string | null;
 };
 
 // Access Requests

@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any, Protocol
+from typing import Any, Iterator, Protocol
 
 
 class ConnectorError(RuntimeError):
@@ -98,6 +98,15 @@ class Connector(Protocol):
     def sample(self, table: str, size: int, *, order_by: str | None = None) -> SampleResult:
         """Sample at most `size` rows. If `order_by` is given, stratify by it
         (e.g. equal-spaced over `created_at` to cover time range)."""
+        ...
+
+    def iter_rows(self, table: str) -> Iterator[dict[str, Any]]:
+        """Stream every row of `table` as {column: value} dicts.
+
+        Used by the viewer data-download endpoint — must avoid loading the
+        whole table into memory. Postgres uses a server-side cursor; CSV
+        streams the file row by row.
+        """
         ...
 
     def column_stats(self, table: str, columns: list[str]) -> dict[str, ColumnStats]:

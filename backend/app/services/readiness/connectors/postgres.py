@@ -15,7 +15,7 @@ trust ever erodes.
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any
+from typing import Any, Iterator
 
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import Engine
@@ -148,6 +148,20 @@ class PostgresConnector:
         sql = f"SELECT COUNT(*) AS n FROM {_quote_qualified(table)}"
         with self._engine.connect() as conn:
             return int(conn.execute(text(sql)).scalar_one())
+
+    def iter_rows(self, table: str) -> Iterator[dict[str, Any]]:
+        """Stream all rows with a server-side cursor.
+
+        `stream_results=True` + yield_per keeps memory bounded regardless of
+        table size. Connection stays open for the lifetime of the generator —
+        caller must drain or close.
+        """
+        sql = f"SELECT * FROM {_quote_qualified(table)}"
+        with self._engine.connect().execution_options(stream_results=True) as conn:
+            result = conn.execute(text(sql)).yield_per(1000)
+            cols = list(result.keys())
+            for row in result:
+                yield dict(zip(cols, row))
 
     def sample(
         self,
