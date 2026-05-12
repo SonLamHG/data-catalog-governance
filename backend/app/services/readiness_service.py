@@ -322,20 +322,16 @@ Quy tắc:
 - Đề xuất hành động cụ thể, khả thi"""
 
 READINESS_JSON_SCHEMA = {
-    "name": "readiness_assessment_result",
-    "strict": True,
-    "schema": {
-        "type": "object",
-        "properties": {
-            "understandable_assessment": {"type": "string"},
-            "safe_assessment": {"type": "string"},
-            "additional_gaps": {"type": "array", "items": {"type": "string"}},
-            "additional_actions": {"type": "array", "items": {"type": "string"}},
-            "overall_comment": {"type": "string"},
-        },
-        "required": ["understandable_assessment", "safe_assessment", "additional_gaps", "additional_actions", "overall_comment"],
-        "additionalProperties": False,
+    "type": "object",
+    "properties": {
+        "understandable_assessment": {"type": "string"},
+        "safe_assessment": {"type": "string"},
+        "additional_gaps": {"type": "array", "items": {"type": "string"}},
+        "additional_actions": {"type": "array", "items": {"type": "string"}},
+        "overall_comment": {"type": "string"},
     },
+    "required": ["understandable_assessment", "safe_assessment", "additional_gaps", "additional_actions", "overall_comment"],
+    "additionalProperties": False,
 }
 
 
@@ -374,6 +370,7 @@ Trả về kết quả theo đúng JSON schema đã định nghĩa."""
         system_prompt=READINESS_SYSTEM_PROMPT,
         user_prompt=user_prompt,
         json_schema=READINESS_JSON_SCHEMA,
+        schema_name="readiness_assessment_result",
         model="gpt-4o-mini",  # cheaper model sufficient for readiness enhancement
         temperature=0.3,
     )

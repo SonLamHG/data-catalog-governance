@@ -38,72 +38,64 @@ def _load_enrichment_system_prompt() -> str:
     return prompt_file.read_text(encoding="utf-8")
 
 ENRICHMENT_JSON_SCHEMA = {
-    "name": "enrichment_result",
-    "strict": True,
-    "schema": {
-        "type": "object",
-        "properties": {
-            "business_description": {
-                "type": "string",
-                "description": "Mo ta business bang tieng Viet, 2-3 cau",
-            },
-            "tags": {
-                "type": "array",
-                "items": {"type": "string"},
-                "description": "3-5 domain tags bang tieng Anh, lowercase",
-            },
-            "suggested_owner_team": {
-                "type": "string",
-                "description": "Ten team phu hop nhat de quan ly dataset nay",
-            },
-            "use_case_summary": {
-                "type": "string",
-                "description": "Tom tat use-case chinh bang tieng Viet, 1-2 cau",
-            },
+    "type": "object",
+    "properties": {
+        "business_description": {
+            "type": "string",
+            "description": "Mo ta business bang tieng Viet, 2-3 cau",
         },
-        "required": [
-            "business_description",
-            "tags",
-            "suggested_owner_team",
-            "use_case_summary",
-        ],
-        "additionalProperties": False,
+        "tags": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "3-5 domain tags bang tieng Anh, lowercase",
+        },
+        "suggested_owner_team": {
+            "type": "string",
+            "description": "Ten team phu hop nhat de quan ly dataset nay",
+        },
+        "use_case_summary": {
+            "type": "string",
+            "description": "Tom tat use-case chinh bang tieng Viet, 1-2 cau",
+        },
     },
+    "required": [
+        "business_description",
+        "tags",
+        "suggested_owner_team",
+        "use_case_summary",
+    ],
+    "additionalProperties": False,
 }
 
 METADATA_ENRICH_JSON_SCHEMA = {
-    "name": "metadata_enrichment",
-    "strict": True,
-    "schema": {
-        "type": "object",
-        "properties": {
-            "description": {
-                "type": "string",
-                "description": "Improved dataset description",
-            },
-            "subject": {
-                "type": "array",
-                "items": {"type": "string"},
-                "description": "Keyword list",
-            },
-            "coverage": {
-                "type": "string",
-                "description": "Spatial/temporal coverage",
-            },
-            "relation": {
-                "type": "array",
-                "items": {"type": "string"},
-                "description": "Related datasets or references",
-            },
-            "quality_notes": {
-                "type": "array",
-                "items": {"type": "string"},
-                "description": "Quality observations",
-            },
+    "type": "object",
+    "properties": {
+        "description": {
+            "type": "string",
+            "description": "Improved dataset description",
         },
-        "required": ["description", "subject", "coverage", "relation", "quality_notes"],
-        "additionalProperties": False,
+        "subject": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "Keyword list",
+        },
+        "coverage": {
+            "type": "string",
+            "description": "Spatial/temporal coverage",
+        },
+        "relation": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "Related datasets or references",
+        },
+        "quality_notes": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "Quality observations",
+        },
     },
+    "required": ["description", "subject", "coverage", "relation", "quality_notes"],
+    "additionalProperties": False,
 }
 
 
@@ -308,6 +300,7 @@ def generate_enrichment(dataset: Any, columns: list[Any]) -> dict[str, Any]:
         system_prompt=_load_enrichment_system_prompt(),
         user_prompt=_build_enrichment_user_prompt(dataset, columns),
         json_schema=ENRICHMENT_JSON_SCHEMA,
+        schema_name="enrichment_result",
         model=ENRICHMENT_MODEL,
         temperature=0.3,
     )
@@ -1100,6 +1093,7 @@ class LLMMetadataEnricher(MetadataEnricher):
                 system_prompt="You output strict JSON only.",
                 user_prompt=prompt,
                 json_schema=METADATA_ENRICH_JSON_SCHEMA,
+                schema_name="metadata_enrichment",
                 model=self.model,
                 temperature=0.2,
             )

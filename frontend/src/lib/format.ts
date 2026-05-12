@@ -53,10 +53,10 @@ export const SENSITIVITY_COLOR: Record<string, string> = {
 };
 
 export const SENSITIVITY_LABEL_VI: Record<string, string> = {
-  public: "Công khai",
-  internal: "Nội bộ",
-  confidential: "Tối mật",
-  restricted: "Hạn chế",
+  public: "Public",
+  internal: "Internal",
+  confidential: "Confidential",
+  restricted: "Restricted",
 };
 
 export const READINESS_LABEL_VI: Record<string, string> = {

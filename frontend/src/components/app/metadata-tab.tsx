@@ -380,9 +380,9 @@ export function MetadataTab({ dataset, onRefetch, canWrite = false, accessDenied
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="draft">draft</SelectItem>
-                  <SelectItem value="active">active</SelectItem>
-                  <SelectItem value="archived">archived</SelectItem>
+                  <SelectItem value="draft">{t("status.draft")}</SelectItem>
+                  <SelectItem value="active">{t("status.active")}</SelectItem>
+                  <SelectItem value="archived">{t("status.archived")}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
