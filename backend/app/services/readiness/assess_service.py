@@ -31,6 +31,19 @@ from app.services.readiness.measures.common import MeasureContext
 log = logging.getLogger(__name__)
 
 
+# Maps V2 tier (0-5) to V1 readiness level enum used by the dataset list view.
+# The list endpoint reads `dataset.readiness_level` directly; this keeps the
+# UI in sync with the V2 assessment without requiring a schema migration.
+_TIER_TO_LEVEL = {
+    0: "not_assessed",
+    1: "findable",
+    2: "understandable",
+    3: "accessible",
+    4: "trustworthy",
+    5: "safe",
+}
+
+
 def assess(
     db: Session,
     dataset_id: int,
@@ -69,12 +82,18 @@ def assess(
     connector = None
     if source is not None:
         try:
+            # Lazy imports avoid pulling the connector layer at module import.
+            from app.services.connection_service import resolve_connection_dsn
             from app.services.readiness.connectors import get_connector
+            from app.services.readiness.connectors import csv_file  # noqa: F401 — register
             from app.services.readiness.connectors import postgres  # noqa: F401 — register
 
-            connector = get_connector(source.connector_type, source.dsn)
+            connector = get_connector(source.connector_type, resolve_connection_dsn(source))
         except ConnectorError as exc:
             log.warning("Connector unavailable for dataset %d: %s", dataset_id, exc)
+            connector = None
+        except Exception as exc:  # noqa: BLE001 — DSN resolution can fail too
+            log.warning("DSN resolution failed for dataset %d: %s", dataset_id, exc)
             connector = None
 
     ctx = MeasureContext(dataset=dataset, source=source, connector=connector)
@@ -119,6 +138,10 @@ def assess(
     agg = aggregate(rows, profile, dataset)
 
     # ---- Persist ---------------------------------------------------------
+    # `reviewing` is the initial state: an assessment that just computed
+    # immediately opens the review gate (Steward/DQO sees Approve/Reject).
+    # `computed` remains in the lifecycle enum as a recovery state for
+    # interrupted assess runs but is not used as the default entry point.
     assessment = ReadinessAssessmentV2(
         dataset_id=dataset_id,
         profile_id=profile.id,
@@ -126,7 +149,7 @@ def assess(
         score=round(agg.score, 2),
         veto_failed=agg.veto_failed or None,
         pillar_scores={k: v.as_dict() for k, v in agg.pillar_scores.items()},
-        state="computed",
+        state="reviewing",
         computed_at=datetime.now(timezone.utc),
         computed_by=computed_by,
     )
@@ -145,6 +168,11 @@ def assess(
                 method_used=result.method_used,
             )
         )
+
+    # Backfill denormalized readiness fields read by the dataset list view.
+    dataset.readiness_score = round(agg.score, 2)
+    dataset.readiness_level = _TIER_TO_LEVEL.get(agg.tier, "not_assessed")
+    db.flush()
 
     # ---- Snapshot capture (Phase 4) -------------------------------------
     # If we have a connector, take a sample and record per-column stats. This

@@ -1,17 +1,23 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import {
   Search,
   X,
   SlidersHorizontal,
   Inbox,
+  Plug,
   Rows3,
   Rows4,
+  Upload,
+  Database,
 } from "lucide-react";
 import { endpoints, type DatasetListParams } from "@/lib/endpoints";
+import { useAuth } from "@/lib/auth";
+import { buttonVariants } from "@/components/ui/button";
 import { getSensitivityLabel, getReadinessLabel } from "@/lib/format";
 import { useTranslations } from "@/lib/i18n";
 import {
@@ -51,6 +57,18 @@ type Density = "comfortable" | "compact";
 
 export default function CatalogPage() {
   const t = useTranslations();
+  const router = useRouter();
+  const userRoles = useAuth((s) => s.user?.roles ?? []);
+  const canIngest = userRoles.some((r) =>
+    ["admin", "data_steward"].includes(r),
+  );
+
+  useEffect(() => {
+    const GOVERNANCE_ROLES = ["admin", "data_steward", "dqo", "auditor"];
+    if (userRoles.length > 0 && !userRoles.some((r) => GOVERNANCE_ROLES.includes(r))) {
+      router.replace("/search");
+    }
+  }, [userRoles, router]);
   const [page, setPage] = useState(1);
   const [searchInput, setSearchInput] = useState("");
   const [activeSearch, setActiveSearch] = useState<string | null>(null);
@@ -147,8 +165,13 @@ export default function CatalogPage() {
 
       <div className="flex-1 min-w-0 p-6 space-y-4">
         <div className="flex items-center justify-between gap-4 flex-wrap">
-          <div>
-            <h1 className="text-xl font-semibold">{t("catalog.title")}</h1>
+          <div className="space-y-1">
+            <h1 className="font-heading text-2xl font-semibold tracking-tight flex items-center gap-2">
+              <span className="inline-flex size-8 items-center justify-center rounded-lg bg-gradient-to-br from-primary/20 to-primary/5 ring-1 ring-primary/20 text-primary">
+                <Database className="size-4" />
+              </span>
+              {t("catalog.title")}
+            </h1>
             <p className="text-sm text-muted-foreground">
               {datasetsQuery.isLoading
                 ? t("catalog.loading")
@@ -263,6 +286,26 @@ export default function CatalogPage() {
                             >
                               {t("catalog.empty.clear")}
                             </Button>
+                          ) : canIngest ? (
+                            <div className="flex gap-2 flex-wrap justify-center">
+                              <Link
+                                href="/import"
+                                className={buttonVariants({ size: "sm" })}
+                              >
+                                <Upload className="size-3.5 mr-1.5" />
+                                {t("catalog.empty.cta.upload")}
+                              </Link>
+                              <Link
+                                href="/connections"
+                                className={buttonVariants({
+                                  size: "sm",
+                                  variant: "outline",
+                                })}
+                              >
+                                <Plug className="size-3.5 mr-1.5" />
+                                {t("catalog.empty.cta.connect")}
+                              </Link>
+                            </div>
                           ) : undefined
                         }
                       />
@@ -270,65 +313,76 @@ export default function CatalogPage() {
                   </TableRow>
                 ) : (
                   items.map((ds) => (
-                    <TableRow key={ds.id}>
-                      <TableCell>
-                        <Link
-                          href={`/catalog/${ds.id}`}
-                          className="font-medium text-foreground hover:text-primary hover:underline transition-colors"
-                        >
-                          {ds.name}
-                        </Link>
-                        {ds.business_description ? (
-                          <div className="text-xs text-muted-foreground line-clamp-1 max-w-md">
-                            {ds.business_description}
+                    <TableRow
+                      key={ds.id}
+                      role="link"
+                      tabIndex={0}
+                      onClick={() => router.push(`/catalog/${ds.id}`)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          router.push(`/catalog/${ds.id}`);
+                        }
+                      }}
+                      className="cursor-pointer hover:bg-muted/50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                        <TableCell>
+                          <span
+                            className="font-medium text-foreground hover:text-primary transition-colors"
+                          >
+                            {ds.name}
+                          </span>
+                          {ds.business_description ? (
+                            <div className="text-xs text-muted-foreground line-clamp-1 max-w-md">
+                              {ds.business_description}
+                            </div>
+                          ) : ds.description ? (
+                            <div className="text-xs text-muted-foreground/70 line-clamp-1 max-w-md">
+                              {ds.description}
+                            </div>
+                          ) : null}
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant="outline" className="font-normal">
+                            {ds.source_system}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-sm text-muted-foreground">
+                          {ds.owner?.name ?? "—"}
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-1.5">
+                            <SensitivityBadge value={ds.sensitivity_level} />
+                            {!ds.sensitivity_level && (
+                              <span className="size-1.5 rounded-full bg-amber-400 shrink-0" title="Unclassified" />
+                            )}
                           </div>
-                        ) : ds.description ? (
-                          <div className="text-xs text-muted-foreground/70 line-clamp-1 max-w-md">
-                            {ds.description}
+                        </TableCell>
+                        <TableCell>
+                          <ReadinessBar
+                            score={ds.readiness_score}
+                            level={ds.readiness_level}
+                            compact={density === "compact"}
+                          />
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex flex-wrap gap-1 max-w-[160px]">
+                            {ds.tags.slice(0, 3).map((t) => (
+                              <Badge
+                                key={t}
+                                variant="secondary"
+                                className="text-[10px] font-normal"
+                              >
+                                {t}
+                              </Badge>
+                            ))}
+                            {ds.tags.length > 3 && (
+                              <span className="text-[10px] text-muted-foreground">
+                                +{ds.tags.length - 3}
+                              </span>
+                            )}
                           </div>
-                        ) : null}
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant="outline" className="font-normal">
-                          {ds.source_system}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="text-sm text-muted-foreground">
-                        {ds.owner?.name ?? "—"}
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-1.5">
-                          <SensitivityBadge value={ds.sensitivity_level} />
-                          {!ds.sensitivity_level && (
-                            <span className="size-1.5 rounded-full bg-amber-400 shrink-0" title="Unclassified" />
-                          )}
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <ReadinessBar
-                          score={ds.readiness_score}
-                          level={ds.readiness_level}
-                          compact={density === "compact"}
-                        />
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex flex-wrap gap-1 max-w-[160px]">
-                          {ds.tags.slice(0, 3).map((t) => (
-                            <Badge
-                              key={t}
-                              variant="secondary"
-                              className="text-[10px] font-normal"
-                            >
-                              {t}
-                            </Badge>
-                          ))}
-                          {ds.tags.length > 3 && (
-                            <span className="text-[10px] text-muted-foreground">
-                              +{ds.tags.length - 3}
-                            </span>
-                          )}
-                        </div>
-                      </TableCell>
+                        </TableCell>
                     </TableRow>
                   ))
                 )}

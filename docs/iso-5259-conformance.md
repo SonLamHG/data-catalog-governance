@@ -49,7 +49,7 @@ and records which measures are computed vs asserted.
 | §4.1 — Quality measure registry | `readiness_measures` table, 18 entries seeded | P0–P4 |
 | §4.3 — Per-use-case profile weighting | 4 profiles (`ml_training`, `ml_inference`, `analytics_bi`, `exploration`) | P0 |
 | §5.1 — Audit trail | `audit_logs` + Phase 5 query endpoint | P5 |
-| §5.2 — Lifecycle states | `draft → computed → reviewed → certified → in_use → expired` state machine | P2 |
+| §5.2 — Lifecycle states | `computed → reviewed → certified → expired` state machine | P2 |
 | §5.4 — Certification authority + signing | `cert_authority` rules + ReportLab PDF + tiered authority | P2 |
 
 ## Aggregation methodology (5259-2 §9)

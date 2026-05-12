@@ -33,14 +33,14 @@ class SlaRunResult:
 
 
 def run(db: Session) -> SlaRunResult:
-    """Scan certified-or-in_use assessments past their expires_at; transition them."""
+    """Scan certified assessments past their expires_at; transition them."""
     now = datetime.now(timezone.utc)
     candidates = (
         db.query(ReadinessAssessmentV2)
         .filter(
             ReadinessAssessmentV2.expires_at != None,  # noqa: E711
             ReadinessAssessmentV2.expires_at < now,
-            ReadinessAssessmentV2.state.in_(("certified", "in_use")),
+            ReadinessAssessmentV2.state == "certified",
         )
         .all()
     )

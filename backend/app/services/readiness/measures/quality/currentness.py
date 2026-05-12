@@ -48,10 +48,28 @@ def compute_freshness(ctx: MeasureContext) -> MeasureResult:
         )
 
     if not ctx.source.freshness_column:
+        # Static / reference table — fall back to catalog metadata.
+        last = ctx.dataset.last_scanned_at
+        if last is None:
+            return MeasureResult(
+                tier=0,
+                score=0.0,
+                raw_value=reason_evidence(
+                    "No freshness_column declared on source and no last_scanned_at metadata"
+                ),
+                method_used="computed",
+            )
+        days = _days_since(last)
+        score = days_to_score(days, DEFAULT_SLA_DAYS)
+        tier = days_to_tier(days, measure.tier_thresholds)
         return MeasureResult(
-            tier=0,
-            score=0.0,
-            raw_value=reason_evidence("No freshness_column declared on source"),
+            tier=tier,
+            score=round(score, 2),
+            raw_value={
+                "source": "catalog.last_scanned_at (no freshness_column on source)",
+                "days_since": round(days, 2),
+                "sla_days": DEFAULT_SLA_DAYS,
+            },
             method_used="computed",
         )
 

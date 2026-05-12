@@ -94,7 +94,7 @@ fi
 # ---------- [3/6] Wait for healthchecks (parallel) ----------
 echo "[3/6] Waiting for services to become healthy..."
 MAX_WAIT=120
-SERVICES=(db backend frontend)
+SERVICES=(db warehouse backend frontend)
 
 check_health() {
     local svc="$1"
@@ -154,6 +154,18 @@ else
         # measures since last deploy. Run idempotent v2-only seed.
         echo "[5/6] DB has $count datasets — running idempotent v2 catalog seed..."
         dc exec -T backend python scripts/seed_readiness_v2.py
+    fi
+
+    # Step 5c: Demo warehouse (Phase 6 connector showcase). Seed only when
+    # ecom.customers is empty/missing — synthesize 50k orders + register 9
+    # dataset_source_connections in catalog. Idempotent: re-running drops +
+    # recreates the schema cleanly.
+    wh_count=$(dc exec -T warehouse psql -U postgres -d warehouse -tAc "SELECT COUNT(*) FROM ecom.customers" 2>/dev/null | tr -d '[:space:]' || echo "0")
+    if [ -z "$wh_count" ] || [ "$wh_count" = "0" ]; then
+        echo "[5/6] Warehouse empty — seeding e-commerce demo data..."
+        dc exec -T backend python -m scripts.seed_warehouse --volume 50000
+    else
+        echo "[5/6] Warehouse has $wh_count customers — skipping warehouse seed"
     fi
 fi
 

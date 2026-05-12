@@ -4,7 +4,6 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
-  Activity,
   Award,
   CheckCircle2,
   Loader2,
@@ -22,7 +21,8 @@ import {
 } from "@/lib/endpoints";
 import { useAuth } from "@/lib/auth";
 import { relativeTime } from "@/lib/format";
-import { useI18n } from "@/lib/i18n";
+import { useI18n, useTranslations } from "@/lib/i18n";
+import { useAsyncAssess } from "@/lib/hooks/use-async-assess";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -52,25 +52,22 @@ const PILLARS: ReadinessV2Pillar[] = ["A", "B", "C", "D", "E"];
 
 const LIFECYCLE_STEPS: LifecycleStep[] = [
   { key: "computed", label: "Computed", icon: Sparkles },
-  { key: "reviewed", label: "Reviewed", icon: CheckCircle2 },
+  { key: "reviewing", label: "Reviewing", icon: CheckCircle2 },
   { key: "certified", label: "Certified", icon: Award },
-  { key: "in_use", label: "In Use", icon: Activity },
-  { key: "renewal", label: "Renewal", icon: RefreshCcw },
 ];
 
 function stateToIndex(state: ReadinessV2AssessmentState): number {
   switch (state) {
     case "computed":
       return 0;
-    case "reviewed":
+    case "reviewing":
       return 1;
     case "certified":
       return 2;
-    case "in_use":
-      return 3;
+    // `expired` reuses the Certified step (cert was earned, just lapsed).
+    // The state badge + Re-assess button surface the renewal action.
     case "expired":
-    case "re_certify_required":
-      return 4;
+      return 2;
     default:
       return -1;
   }
@@ -80,13 +77,10 @@ function nextActionIndex(state: ReadinessV2AssessmentState): number | null {
   switch (state) {
     case "computed":
       return 1;
-    case "reviewed":
+    case "reviewing":
       return 2;
-    case "certified":
-      return 3;
-    case "expired":
-    case "re_certify_required":
-      return 4;
+    // After cert (or expiry), no further stepper action — Re-assess button
+    // handles the renewal flow.
     default:
       return null;
   }
@@ -141,19 +135,40 @@ export function ReadinessV2Tab({
     enabled: !!profileCode,
   });
 
-  const assessMutation = useMutation({
-    mutationFn: () =>
-      endpoints.readinessV2.assess(datasetId, profileCode ?? undefined),
-    onSuccess: (data) => {
-      toast.success(`Đã chấm — ${tierLabel(data.tier)} (${data.score.toFixed(1)})`);
-      qc.invalidateQueries({ queryKey: ["readiness-v2"] });
+  const t = useTranslations();
+
+  // Phase 3 — async assess. Polls /scan-jobs/{id} until terminal. In dev
+  // (eager Celery), the task runs inline so the first poll already returns
+  // 'completed'; in prod the user sees a "Worker running..." button label
+  // until the job finishes.
+  const asyncAssess = useAsyncAssess(datasetId, {
+    onCompleted: (job) => {
+      const tier = job.tier ?? 0;
+      const score = job.score ?? 0;
+      toast.success(
+        t("assess.async.completed", { tier, score: score.toFixed(1) }),
+      );
     },
-    onError: (err: unknown) => {
-      toast.error("Chấm thất bại", {
-        description: err instanceof Error ? err.message : "Lỗi không xác định",
+    onFailed: (job) => {
+      toast.error(t("assess.async.failed"), {
+        description: job.error ?? job.error_type ?? undefined,
       });
     },
   });
+
+  // Compatibility shim — existing call sites use `assessMutation.mutate()` and
+  // `assessMutation.isPending`. Map to the async hook so we don't have to
+  // refactor every JSX site below.
+  const assessMutation = {
+    mutate: () => asyncAssess.trigger(profileCode ?? undefined),
+    isPending: asyncAssess.isPending,
+  };
+
+  function assessButtonLabel(): string {
+    if (asyncAssess.phase === "pending") return t("assess.async.queued");
+    if (asyncAssess.phase === "running") return t("assess.async.running");
+    return a ? t("assess.button.recompute") : t("assess.button.first");
+  }
 
   const transitionMutation = useMutation({
     mutationFn: ({
@@ -250,11 +265,7 @@ export function ReadinessV2Tab({
                 ) : (
                   <Sparkles />
                 )}
-                {assessMutation.isPending
-                  ? "Đang chấm..."
-                  : a
-                    ? "Chấm lại"
-                    : "Chấm tự động"}
+                {assessButtonLabel()}
               </Button>
             )}
           </div>
@@ -267,7 +278,7 @@ export function ReadinessV2Tab({
             canWrite={canWrite}
             canCertify={canCertify}
             onTransition={(to, reason) =>
-              transitionMutation.mutate({ assessmentId: a.id, to, reason })
+              transitionMutation.mutateAsync({ assessmentId: a.id, to, reason })
             }
             onOpenCertify={() => setShowCertify(true)}
             onAssess={() => assessMutation.mutate()}
@@ -313,7 +324,7 @@ export function ReadinessV2Tab({
                       {assessMutation.isPending && (
                         <Loader2 className="size-4 mr-2 animate-spin" />
                       )}
-                      Chấm tự động
+                      {assessButtonLabel()}
                     </Button>
                   ) : undefined
                 }
@@ -402,7 +413,10 @@ function LifecycleSection({
   assessment: ReadinessV2Assessment;
   canWrite: boolean;
   canCertify: boolean;
-  onTransition: (to: ReadinessV2AssessmentState, reason?: string) => void;
+  onTransition: (
+    to: ReadinessV2AssessmentState,
+    reason?: string,
+  ) => Promise<unknown>;
   onOpenCertify: () => void;
   onAssess: () => void;
   transitionPending: boolean;
@@ -454,15 +468,14 @@ function LifecycleSection({
   );
 
   const handleClick = (_step: LifecycleStep, idx: number) => {
-    if (idx === 1) onTransition("reviewed");
+    if (idx === 1) onTransition("reviewing");
     else if (idx === 2) onOpenCertify();
-    else if (idx === 3) onTransition("in_use");
-    else if (idx === 4) onAssess();
   };
 
   const showRejectBtn =
-    (state === "computed" || state === "reviewed") && canWrite;
-  const showDownload = state === "certified" || state === "in_use";
+    (state === "computed" || state === "reviewing") && canWrite;
+  const showApproveBtn = state === "reviewing" && canCertify;
+  const showDownload = state === "certified" || state === "expired";
 
   return (
     <Card>
@@ -481,12 +494,16 @@ function LifecycleSection({
           <AssessmentMetaPanel
             assessment={assessment}
             showRejectBtn={showRejectBtn}
+            showApproveBtn={showApproveBtn}
             showDownload={showDownload}
             slug={slug}
             pending={pending}
-            onReject={() =>
-              onTransition("rejected", `Manual reject from ${state} state`)
-            }
+            onReject={async () => {
+              // Reject = audit the rejection, then re-assess for a fresh score.
+              await onTransition("rejected", `Manual reject from ${state} state`);
+              onAssess();
+            }}
+            onApprove={onOpenCertify}
           />
         </div>
       </CardContent>
@@ -497,31 +514,42 @@ function LifecycleSection({
 function AssessmentMetaPanel({
   assessment: a,
   showRejectBtn,
+  showApproveBtn,
   showDownload,
   slug,
   pending,
   onReject,
+  onApprove,
 }: {
   assessment: ReadinessV2Assessment;
   showRejectBtn: boolean;
+  showApproveBtn: boolean;
   showDownload: boolean;
   slug: string;
   pending: boolean;
   onReject: () => void;
+  onApprove: () => void;
 }) {
   const locale = useI18n((s) => s.locale);
 
   const fmtDate = (iso: string | null) =>
     iso ? new Date(iso).toLocaleDateString("vi-VN") : "—";
 
-  const fmtBy = (by: string | null | undefined) => {
-    if (!by) return null;
-    if (by.startsWith("user:")) return `User #${by.slice(5)}`;
-    if (by === "system") return "System";
-    return by;
+  // Prefer the server-resolved display name; fall back to the raw tag only
+  // when the backend couldn't map it (e.g. unknown user id, future tag).
+  const fmtBy = (
+    name: string | null | undefined,
+    raw: string | null | undefined,
+  ) => {
+    if (name) return name;
+    if (!raw) return null;
+    if (raw === "system") return "Hệ thống";
+    if (raw.startsWith("user:")) return `User #${raw.slice(5)}`;
+    return raw;
   };
 
-  const computedBy = fmtBy(a.computed_by);
+  const computedBy = fmtBy(a.computed_by_name, a.computed_by);
+  const certifiedBy = a.certified_by_name ?? (a.certified_by ? `User #${a.certified_by}` : null);
 
   return (
     <div className="lg:border-l lg:pl-4 border-border space-y-3">
@@ -537,7 +565,7 @@ function AssessmentMetaPanel({
           {computedBy && (
             <>
               <span className="mx-1 opacity-40">·</span>
-              <span className="font-mono text-foreground/80">{computedBy}</span>
+              <span className="text-foreground/80">{computedBy}</span>
             </>
           )}
         </p>
@@ -545,6 +573,12 @@ function AssessmentMetaPanel({
           <p>
             <span>Certified </span>
             <span className="text-foreground/90">{fmtDate(a.certified_at)}</span>
+            {certifiedBy && (
+              <>
+                <span className="mx-1 opacity-40">·</span>
+                <span className="text-foreground/80">{certifiedBy}</span>
+              </>
+            )}
           </p>
         )}
         {a.expires_at && (
@@ -554,8 +588,18 @@ function AssessmentMetaPanel({
           </p>
         )}
       </div>
-      {(showRejectBtn || showDownload) && (
+      {(showRejectBtn || showApproveBtn || showDownload) && (
         <div className="pt-2 border-t border-border flex flex-wrap gap-2">
+          {showApproveBtn && (
+            <Button
+              size="sm"
+              disabled={pending}
+              onClick={onApprove}
+              className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white"
+            >
+              Approve
+            </Button>
+          )}
           {showRejectBtn && (
             <Button
               variant="destructive"

@@ -77,7 +77,7 @@ def transition_state(
     db: Annotated[Session, Depends(get_db)],
     current_user: Annotated[User, Depends(require_role("admin", "data_steward", "dqo"))],
 ):
-    """Apply a lifecycle transition (review/reject/in_use). Certification has its own endpoint."""
+    """Apply a lifecycle transition (review/reject/re-review). Certification has its own endpoint."""
     assessment = _load_assessment(db, assessment_id)
 
     if body.to_state.value == "certified":
@@ -113,7 +113,7 @@ def certify(
 
     Rules enforced:
     1. Cert authority matrix (Q5).
-    2. Assessment must be in `reviewed` state.
+    2. Assessment must be in `reviewing` state.
     3. Target tier must equal assessment.tier (cannot certify higher than computed).
     4. Steward must tick the confirm_checklist box.
     """
@@ -127,10 +127,10 @@ def certify(
             status_code=400, detail="confirm_checklist must be true (steward must acknowledge)"
         )
 
-    if assessment.state != "reviewed":
+    if assessment.state != "reviewing":
         raise HTTPException(
             status_code=400,
-            detail=f"Assessment must be in 'reviewed' state to certify (current: {assessment.state}). "
+            detail=f"Assessment must be in 'reviewing' state to certify (current: {assessment.state}). "
             f"Allowed next states: {allowed_transitions_for(assessment.state)}",
         )
 
@@ -174,7 +174,7 @@ def download_certificate(
 ):
     """Download a PDF certificate for a certified assessment."""
     assessment = _load_assessment(db, assessment_id)
-    if assessment.state not in ("certified", "in_use", "expired"):
+    if assessment.state not in ("certified", "expired"):
         raise HTTPException(
             status_code=400,
             detail=f"Cannot generate certificate for non-certified assessment (state={assessment.state})",

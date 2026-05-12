@@ -160,8 +160,16 @@ function HistoryEntry({
       </div>
       <div className="text-[11px] text-muted-foreground mt-1 flex flex-wrap gap-x-3 gap-y-0.5">
         <span>{ts}</span>
-        {assessment.computed_by && (
-          <span className="font-mono">by {assessment.computed_by}</span>
+        {(assessment.computed_by_name || assessment.computed_by) && (
+          <span>
+            by{" "}
+            {assessment.computed_by_name ??
+              (assessment.computed_by === "system"
+                ? "Hệ thống"
+                : assessment.computed_by?.startsWith("user:")
+                  ? `User #${assessment.computed_by.slice(5)}`
+                  : assessment.computed_by)}
+          </span>
         )}
         {assessment.expires_at && (
           <span>

@@ -12,6 +12,8 @@ from app.schemas.common import PaginatedResponse
 from app.schemas.dashboard import PolicyViolation as PolicyViolationSchema
 from app.schemas.sensitivity import SensitivityResult, SensitivityReviewRequest
 from app.services import audit_service, policy_service, readiness_service
+from app.services.llm_policy_evaluator import evaluate_dataset_with_llm
+from datetime import datetime, timezone
 
 log = logging.getLogger(__name__)
 
@@ -165,3 +167,53 @@ def trigger_detection_all(
         raise HTTPException(status_code=500, detail="Bulk detection failed")
 
     return totals
+
+
+
+@router.post("/violations/evaluate-llm/{dataset_id}")
+def evaluate_violations_with_llm(
+    dataset_id: int,
+    window: str | None = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("admin")),
+):
+    """Ask the LLM to evaluate the dataset for policy violations and persist results.
+
+    This is a prototype — it will create PolicyViolation rows for any violations
+    reported by the LLM. The LLM step is optional and requires OPENAI_API_KEY.
+    """
+    try:
+        llm_violations = evaluate_dataset_with_llm(db, dataset_id, window=window)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    except Exception as exc:
+        log.error("LLM evaluation failed for dataset %d: %s", dataset_id, exc)
+        raise HTTPException(status_code=500, detail="LLM evaluation failed")
+
+    created = []
+    for v in llm_violations:
+        # avoid duplicates: check for existing open violation of same type
+        existing = (
+            db.query(PolicyViolation)
+            .filter(PolicyViolation.dataset_id == dataset_id, PolicyViolation.violation_type == v.get("violation_type"), PolicyViolation.status == "open")
+            .first()
+        )
+        if existing:
+            continue
+        violation = PolicyViolation(
+            dataset_id=dataset_id,
+            violation_type=v.get("violation_type"),
+            severity=v.get("severity", "medium"),
+            message=v.get("message", ""),
+            status="open",
+        )
+        db.add(violation)
+        created.append(violation)
+
+    # record last evaluated timestamp on the dataset
+    ts = datetime.now(timezone.utc)
+    ds = db.get(Dataset, dataset_id)
+    if ds:
+        ds.last_llm_evaluated_at = ts
+    db.commit()
+    return {"dataset_id": dataset_id, "created": len(created), "last_evaluated_at": ts.isoformat()}

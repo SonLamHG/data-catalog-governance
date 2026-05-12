@@ -75,7 +75,7 @@ export type AdminUserListResponse = {
   total_pages: number;
 };
 
-export const ROLE_OPTIONS = ["admin", "data_steward", "dqo", "auditor", "viewer"] as const;
+export const ROLE_OPTIONS = ["admin", "data_steward", "viewer"] as const;
 export type RoleOption = (typeof ROLE_OPTIONS)[number];
 
 export const endpoints = {
@@ -102,6 +102,7 @@ export const endpoints = {
     update: (
       id: number,
       body: {
+        name?: string | null;
         description?: string | null;
         owner_id?: number | null;
         status?: string | null;
@@ -112,6 +113,45 @@ export const endpoints = {
         method: "PATCH",
         body,
       }),
+    enrich: (id: number) =>
+      api<DatasetDetail>(`/datasets/${id}/enrich`, {
+        method: "POST",
+      }),
+    delete: (id: number) =>
+      api<DatasetDeleteResponse>(`/datasets/${id}`, { method: "DELETE" }),
+    /**
+     * Stream a single dataset's full rows as CSV. Server gates on
+     * `check_dataset_access` — restricted datasets need an approved
+     * AccessRequest. Fetch + Blob URL since browsers won't attach Bearer
+     * tokens to plain anchor downloads.
+     */
+    dataDownload: async (
+      datasetId: number,
+      slug: string,
+    ): Promise<{ blobUrl: string; filename: string }> => {
+      const { API_BASE_URL, API_PREFIX } = await import("./config");
+      const { getStoredToken } = await import("./auth");
+      const token = getStoredToken();
+      const res = await fetch(
+        `${API_BASE_URL}${API_PREFIX}/datasets/${datasetId}/data`,
+        {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        },
+      );
+      if (!res.ok) {
+        let detail = res.statusText;
+        try {
+          const body = await res.json();
+          if (body?.detail) detail = body.detail;
+        } catch {}
+        throw new Error(detail);
+      }
+      const blob = await res.blob();
+      return {
+        blobUrl: URL.createObjectURL(blob),
+        filename: `${slug}.csv`,
+      };
+    },
   },
 
   imports: {
@@ -124,6 +164,80 @@ export const endpoints = {
         body: fd,
       });
     },
+    bulkEdit: (file: File) => {
+      const fd = new FormData();
+      fd.append("file", file);
+      return api<ImportJobResult>("/datasets/bulk-edit", {
+        method: "POST",
+        body: fd,
+      });
+    },
+    /**
+     * Trigger a CSV download of the catalog via the protected /export.csv
+     * endpoint. We can't `window.open(url)` because the browser won't attach
+     * our Bearer token; fetch + Blob URL is the standard workaround.
+     */
+    exportDownload: async (): Promise<{ blobUrl: string; filename: string }> => {
+      const { API_BASE_URL, API_PREFIX } = await import("./config");
+      const { getStoredToken } = await import("./auth");
+      const token = getStoredToken();
+      const res = await fetch(
+        `${API_BASE_URL}${API_PREFIX}/datasets/export.csv`,
+        {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        },
+      );
+      if (!res.ok) {
+        throw new Error(`Export failed: ${res.status} ${res.statusText}`);
+      }
+      const blob = await res.blob();
+      return {
+        blobUrl: URL.createObjectURL(blob),
+        filename: "datasets.csv",
+      };
+    },
+  },
+
+  connections: {
+    listTables: (body: ListTablesRequest) =>
+      api<ListTablesResponse>("/connections/list-tables", {
+        method: "POST",
+        body,
+      }),
+    test: (body: ConnectionTestRequest) =>
+      api<ConnectionTestResponse>("/connections/test", {
+        method: "POST",
+        body,
+      }),
+    register: (body: RegisterFromConnectionRequest) =>
+      api<RegisterFromConnectionResponse>("/datasets/from-connection", {
+        method: "POST",
+        body,
+      }),
+    list: (params: ConnectionListParams = {}) =>
+      api<ConnectionRead[]>("/connections", {
+        query: params as Record<string, string | number | boolean | undefined>,
+      }),
+    byDataset: (datasetId: number) =>
+      api<ConnectionRead[]>("/connections", {
+        query: { dataset_id: datasetId },
+      }),
+    get: (id: number) => api<ConnectionRead>(`/connections/${id}`),
+    patch: (id: number, body: ConnectionPatchBody) =>
+      api<ConnectionRead>(`/connections/${id}`, { method: "PATCH", body }),
+    delete: (id: number) =>
+      api<void>(`/connections/${id}`, { method: "DELETE" }),
+    health: (id: number) =>
+      api<ConnectionHealthResponse>(`/connections/${id}/health`, {
+        method: "POST",
+      }),
+    resync: (id: number) =>
+      api<ResyncSchemaResponse>(`/connections/${id}/resync`, { method: "POST" }),
+    uploadCsv: (form: FormData) =>
+      api<UploadCsvResponse>("/datasets/upload-csv", {
+        method: "POST",
+        body: form,
+      }),
   },
 
   search: {
@@ -187,12 +301,21 @@ export const endpoints = {
 
   dashboard: {
     get: () => api<Dashboard>("/dashboard"),
+    driftSummary: (hours = 24) =>
+      api<DriftSummaryResponse>("/dashboard/drift-summary", {
+        query: { hours },
+      }),
   },
 
   violations: {
     list: (severity?: string, page = 1, page_size = 20) =>
       api<ViolationsList>("/violations", {
         query: { severity, page, page_size },
+      }),
+    evaluateLLM: (datasetId: number, window?: string) =>
+      api<EvaluateLLMResult>(`/violations/evaluate-llm/${datasetId}`, {
+        method: "POST",
+        query: window ? { window } : undefined,
       }),
   },
 
@@ -225,6 +348,15 @@ export const endpoints = {
     assess: (datasetId: number, profileCode?: string) =>
       api<ReadinessV2Assessment>(
         `/readiness/datasets/${datasetId}/assess`,
+        {
+          method: "POST",
+          body: { profile_code: profileCode ?? null, force_recompute: false },
+        },
+      ),
+    // Phase 3 — async assess. Returns 202 + job_id; FE polls scanJob until terminal.
+    assessAsync: (datasetId: number, profileCode?: string) =>
+      api<ScanJobAccepted>(
+        `/readiness/datasets/${datasetId}/assess/async`,
         {
           method: "POST",
           body: { profile_code: profileCode ?? null, force_recompute: false },
@@ -316,6 +448,17 @@ export const endpoints = {
       }),
     updateUser: (id: number, body: { role?: string; is_active?: boolean }) =>
       api<AdminUserItem>(`/admin/users/${id}`, { method: "PATCH", body }),
+    policyRules: {
+      list: () => api<PolicyRule[]>("/admin/policy-rules"),
+      create: (body: PolicyRuleCreate) => api<PolicyRule>("/admin/policy-rules", { method: "POST", body }),
+      update: (name: string, body: PolicyRuleUpdate) => api<PolicyRule>(`/admin/policy-rules/${name}`, { method: "PATCH", body }),
+      delete: (name: string) => api<{ message: string }>(`/admin/policy-rules/${name}`, { method: "DELETE" }),
+    },
+  },
+
+  // Phase 3 (Connector roadmap) — background job status polling
+  scanJobs: {
+    get: (jobId: number) => api<ScanJobStatus>(`/scan-jobs/${jobId}`),
   },
 
   // Phase 5 — Audit log
@@ -326,6 +469,31 @@ export const endpoints = {
       }),
     actions: () => api<string[]>("/audit/actions"),
     entityTypes: () => api<string[]>("/audit/entity-types"),
+  },
+
+  // Access Requests
+  accessRequests: {
+    create: (datasetId: number, body: AccessRequestCreate) =>
+      api<AccessRequestResponse>(`/datasets/${datasetId}/access-requests`, {
+        method: "POST",
+        body,
+      }),
+    listByDataset: (datasetId: number) =>
+      api<AccessRequestResponse[]>(`/datasets/${datasetId}/access-requests`),
+    listAll: (params: {
+      status?: string;
+      page?: number;
+      page_size?: number;
+    } = {}) =>
+      api<PaginatedAccessRequests>("/access-requests", {
+        query: params as Record<string, string | number | undefined>,
+      }),
+    my: () => api<AccessRequestResponse[]>("/access-requests/my"),
+    resolve: (requestId: number, body: { status: "approved" | "rejected"; note?: string }) =>
+      api<AccessRequestResponse>(`/access-requests/${requestId}`, {
+        method: "PATCH",
+        body,
+      }),
   },
 
   // Phase 3 — DPIA workflow
@@ -505,6 +673,234 @@ export type ReadinessV2DriftHistory = {
   points: ReadinessV2DriftPoint[];
 };
 
+// ---- Connections (Phase 1 of Connector roadmap) -------------------------
+
+export const CONNECTOR_TYPES = [
+  "postgres",
+  "snowflake",
+  "bigquery",
+  "s3",
+] as const;
+export type ConnectorType = (typeof CONNECTOR_TYPES)[number];
+
+export type ListTablesRequest = {
+  connector_type: ConnectorType;
+  dsn: string;
+};
+
+export type ListTablesResponse = {
+  ok: boolean;
+  connector_type: string;
+  tables: string[];
+  error: string | null;
+};
+
+export type ConnectionTestRequest = {
+  connector_type: ConnectorType;
+  dsn: string;
+  source_table: string;
+};
+
+export type DiscoveredColumnPreview = {
+  name: string;
+  data_type: string;
+  nullable: boolean;
+  ordinal_position: number;
+  comment: string | null;
+};
+
+export type ConnectionTestResponse = {
+  ok: boolean;
+  connector_type: string;
+  source_table: string;
+  total_rows: number | null;
+  columns: DiscoveredColumnPreview[];
+  error: string | null;
+};
+
+export type RegisterFromConnectionRequest = {
+  connector_type: ConnectorType;
+  dsn: string;
+  source_table: string;
+  dataset_name: string;
+  description?: string | null;
+  business_description?: string | null;
+  source_system: string;
+  owner_team?: string | null;
+  tags?: string[];
+  primary_key_columns?: string[] | null;
+  mandatory_columns?: string[] | null;
+  freshness_column?: string | null;
+  freshness_sla_days?: number | null;
+};
+
+export type RegisterFromConnectionResponse = {
+  dataset_id: number;
+  dataset_name: string;
+  columns_created: number;
+  columns_updated: number;
+  connection_id: number;
+  created_at: string;
+  // Phase 8 — auto-fire scoring jobs. null = not fired (disabled / recent / err)
+  assess_job_id: number | null;
+  classify_job_id: number | null;
+};
+
+// ---- Phase 2 — connection lifecycle types -------------------------------
+
+export const HEALTH_STATUSES = [
+  "ok",
+  "failed",
+  "unauthorized",
+  "timeout",
+] as const;
+export type HealthStatus = (typeof HEALTH_STATUSES)[number];
+
+export type LastCrawlSummary = {
+  completed_at: string;
+  status: "completed" | "failed";
+  drift_detected: boolean;
+  columns_added: number;
+  columns_removed: number;
+  columns_type_changed: number;
+  columns_nullable_changed: number;
+};
+
+export type ConnectionRead = {
+  id: number;
+  dataset_id: number;
+  dataset_name: string;
+  connector_type: string;
+  dsn_masked: string;
+  source_table: string;
+  primary_key_columns: string[] | null;
+  mandatory_columns: string[] | null;
+  freshness_column: string | null;
+  freshness_sla_days: number | null;
+  sample_size_cap: number;
+  active: boolean;
+  last_health_check_at: string | null;
+  last_health_status: HealthStatus | null;
+  last_health_error: string | null;
+  last_crawl: LastCrawlSummary | null;
+  created_at: string;
+};
+
+export type ConnectionListParams = {
+  active_only?: boolean;
+  connector_type?: string;
+  health_status?: HealthStatus;
+  dataset_id?: number;
+};
+
+export type ConnectionPatchBody = {
+  primary_key_columns?: string[] | null;
+  mandatory_columns?: string[] | null;
+  freshness_column?: string | null;
+  freshness_sla_days?: number | null;
+  sample_size_cap?: number | null;
+  active?: boolean | null;
+};
+
+export type ConnectionHealthResponse = {
+  connection_id: number;
+  status: HealthStatus;
+  error: string | null;
+  total_rows: number | null;
+  checked_at: string;
+};
+
+export type SchemaDiffEntry = {
+  column_name: string;
+  change: "added" | "removed" | "type_changed" | "nullable_changed";
+  before: { data_type: string; nullable: boolean } | null;
+  after: { data_type: string; nullable: boolean } | null;
+};
+
+export type ResyncSchemaResponse = {
+  connection_id: number;
+  dataset_id: number;
+  columns_added: number;
+  columns_removed: number;
+  columns_type_changed: number;
+  columns_nullable_changed: number;
+  diff: SchemaDiffEntry[];
+  resynced_at: string;
+};
+
+// ---- Phase 3 — async assess + scan-job poll types -----------------------
+
+export type ScanJobAccepted = {
+  job_id: number;
+  dataset_id: number;
+  status: "pending" | "running" | "completed" | "failed";
+  status_url: string;
+};
+
+export type ScanJobStatus = {
+  job_id: number;
+  dataset_id: number;
+  job_type: string;
+  status: "pending" | "running" | "completed" | "failed";
+  started_at: string;
+  completed_at: string | null;
+  assessment_id: number | null;
+  tier: number | null;
+  score: number | null;
+  error: string | null;
+  error_type: string | null;
+};
+
+// ---- Phase 9 — dataset delete ------------------------------------------
+
+export type DatasetDeleteResponse = {
+  dataset_id: number;
+  dataset_name: string;
+  columns: number;
+  source_connection_removed: boolean;
+  lineage_edges: number;
+  column_lineage_edges: number;
+  readiness_assessments: number;
+  sensitivity_classifications: number;
+  policy_violations: number;
+  ai_job_runs: number;
+  csv_file_unlinked: boolean;
+};
+
+// ---- Phase 5 — drift summary -------------------------------------------
+
+export type DriftEvent = {
+  dataset_id: number;
+  dataset_name: string;
+  completed_at: string;
+  status: "completed" | "failed";
+  columns_added: number;
+  columns_removed: number;
+  columns_type_changed: number;
+  columns_nullable_changed: number;
+};
+
+export type DriftSummaryResponse = {
+  window_hours: number;
+  drift_events: DriftEvent[];
+  failed_crawls: DriftEvent[];
+};
+
+// ---- Phase 6 — CSV upload ----------------------------------------------
+
+export type UploadCsvResponse = {
+  dataset_id: number;
+  dataset_name: string;
+  connection_id: number;
+  columns_created: number;
+  file_size_bytes: number;
+  stored_path: string;
+  created_at: string;
+  // Phase 8 — same auto-fire job ids as RegisterFromConnectionResponse
+  assess_job_id: number | null;
+  classify_job_id: number | null;
+};
+
 // ---- v2 types (hand-written; openapi-typescript regen will replace) ------
 
 export type ReadinessV2Pillar = "A" | "B" | "C" | "D" | "E";
@@ -555,14 +951,11 @@ export type ReadinessV2PillarScore = {
 };
 
 export type ReadinessV2AssessmentState =
-  | "draft"
   | "computed"
-  | "reviewed"
+  | "reviewing"
   | "certified"
   | "rejected"
-  | "in_use"
-  | "expired"
-  | "re_certify_required";
+  | "expired";
 
 export type ReadinessV2Assessment = {
   id: number;
@@ -575,10 +968,77 @@ export type ReadinessV2Assessment = {
   pillar_scores: Record<ReadinessV2Pillar, ReadinessV2PillarScore>;
   state: ReadinessV2AssessmentState;
   certified_by: number | null;
+  certified_by_name: string | null;
   certified_at: string | null;
   expires_at: string | null;
   computed_at: string;
   computed_by: string | null;
+  computed_by_name: string | null;
   measure_results: ReadinessV2MeasureResult[];
   has_veto: boolean;
+};
+
+// Access Requests
+export type AccessRequestStatus = "pending" | "approved" | "rejected";
+export type AccessRequestUrgency = "low" | "medium" | "high";
+
+export type AccessRequestResponse = {
+  id: number;
+  dataset_id: number;
+  dataset_name: string | null;
+  requester_id: number;
+  requester_email: string | null;
+  requester_name: string | null;
+  reason: string;
+  intended_use: string;
+  urgency: AccessRequestUrgency;
+  status: AccessRequestStatus;
+  note: string | null;
+  created_at: string;
+  resolved_at: string | null;
+  resolved_by: number | null;
+};
+
+export type AccessRequestCreate = {
+  reason: string;
+  intended_use: string;
+  urgency: AccessRequestUrgency;
+};
+
+export type PaginatedAccessRequests = {
+  items: AccessRequestResponse[];
+  total: number;
+  page: number;
+  page_size: number;
+};
+
+type EvaluateLLMResult = {
+  dataset_id: number;
+  created: number;
+  last_evaluated_at: string;
+};
+
+export type PolicyRule = {
+  name: string;
+  label: string | null;
+  enabled: boolean;
+  severity: string;
+  params: Record<string, unknown> | null;
+  updated_by: number | null;
+  updated_at: string | null;
+};
+
+type PolicyRuleCreate = {
+  name: string;
+  label?: string | null;
+  enabled?: boolean;
+  severity?: string;
+  params?: Record<string, unknown> | null;
+};
+
+type PolicyRuleUpdate = {
+  enabled?: boolean | null;
+  severity?: string | null;
+  params?: Record<string, unknown> | null;
+  label?: string | null;
 };

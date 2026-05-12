@@ -101,43 +101,39 @@ STANDARD_PD_TOKENS: frozenset[str] = frozenset({
 })
 
 CLASSIFICATION_JSON_SCHEMA = {
-    "name": "classification_result",
-    "strict": True,
-    "schema": {
-        "type": "object",
-        "properties": {
-            "label": {
-                "type": "string",
-                "enum": ["public", "internal", "confidential", "restricted"],
-                "description": "Mức sensitivity được gán",
-            },
-            "confidence": {
-                "type": "number",
-                "description": "Độ tin cậy từ 0.0 đến 1.0",
-            },
-            "explanation": {
-                "type": "string",
-                "description": "Giải thích lý do phân loại bằng tiếng Việt, 2-4 câu",
-            },
-            "evidence": {
-                "type": "array",
-                "items": {"type": "string"},
-                "description": "Danh sách bằng chứng cụ thể từ schema và context, mỗi item 1 câu tiếng Việt",
-            },
-            "personal_data_category": {
-                "type": "string",
-                "enum": ["none", "personal_data", "sensitive_personal_data"],
-                "description": (
-                    "Phân loại dữ liệu cá nhân theo ISO/IEC 27701:2019: "
-                    "'none' = không có PII, "
-                    "'personal_data' = dữ liệu cá nhân thông thường (§7.3), "
-                    "'sensitive_personal_data' = dữ liệu đặc biệt (§7.4: y tế, sinh trắc, di truyền, sắc tộc, tôn giáo, tiền án)"
-                ),
-            },
+    "type": "object",
+    "properties": {
+        "label": {
+            "type": "string",
+            "enum": ["public", "internal", "confidential", "restricted"],
+            "description": "Mức sensitivity được gán",
         },
-        "required": ["label", "confidence", "explanation", "evidence", "personal_data_category"],
-        "additionalProperties": False,
+        "confidence": {
+            "type": "number",
+            "description": "Độ tin cậy từ 0.0 đến 1.0",
+        },
+        "explanation": {
+            "type": "string",
+            "description": "Giải thích lý do phân loại bằng tiếng Việt, 2-4 câu",
+        },
+        "evidence": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "Danh sách bằng chứng cụ thể từ schema và context, mỗi item 1 câu tiếng Việt",
+        },
+        "personal_data_category": {
+            "type": "string",
+            "enum": ["none", "personal_data", "sensitive_personal_data"],
+            "description": (
+                "Phân loại dữ liệu cá nhân theo ISO/IEC 27701:2019: "
+                "'none' = không có PII, "
+                "'personal_data' = dữ liệu cá nhân thông thường (§7.3), "
+                "'sensitive_personal_data' = dữ liệu đặc biệt (§7.4: y tế, sinh trắc, di truyền, sắc tộc, tôn giáo, tiền án)"
+            ),
+        },
     },
+    "required": ["label", "confidence", "explanation", "evidence", "personal_data_category"],
+    "additionalProperties": False,
 }
 
 
@@ -343,6 +339,7 @@ def _llm_classify(dataset: Dataset, columns: list) -> dict | None:
         system_prompt=_load_system_prompt(),
         user_prompt=_build_user_prompt(dataset, columns),
         json_schema=CLASSIFICATION_JSON_SCHEMA,
+        schema_name="classification_result",
         model=CLASSIFICATION_MODEL,
         temperature=0.3,
     )
@@ -400,7 +397,8 @@ def _merge_results(rules_label: str, rules_pdc: str, llm_result: dict) -> dict:
 
 
 def _make_rules_only_result(
-    label: str, confidence: float, signals: list[str], personal_data_category: str
+    label: str, confidence: float, signals: list[str], personal_data_category: str,
+    *, llm_error: str | None = None,
 ) -> dict:
     """Build a classification result when LLM is unavailable or failed."""
     descriptions = {
@@ -409,14 +407,14 @@ def _make_rules_only_result(
         "confidential": "Phát hiện tín hiệu thông tin cá nhân (PII/dữ liệu đặc biệt ISO 27701) trong schema.",
         "restricted": "Phát hiện tín hiệu dữ liệu tài chính/y tế/sinh trắc nhạy cảm cao (ISO 27701 §7.4).",
     }
+    if llm_error:
+        suffix = f" (Phân loại bởi rules tự động — LLM gặp lỗi: {llm_error})"
+    else:
+        suffix = " (Phân loại bởi rules tự động — cấu hình OPENAI_API_KEY để có LLM review đầy đủ hơn.)"
     return {
         "label": label,
         "confidence": confidence,
-        "explanation": (
-            descriptions[label]
-            + " (Phân loại bởi rules tự động —"
-            " cấu hình OPENAI_API_KEY để có LLM review đầy đủ hơn.)"
-        ),
+        "explanation": descriptions[label] + suffix,
         "evidence": signals or ["Không phát hiện tín hiệu PII cụ thể nào trong schema"],
         "personal_data_category": personal_data_category,
     }
@@ -469,7 +467,8 @@ def classify_sensitivity(db: Session, dataset_id: int) -> SensitivityClassificat
             exc,
         )
         result = _make_rules_only_result(
-            rules_label, rules_confidence, pii_signals, rules_pdc
+            rules_label, rules_confidence, pii_signals, rules_pdc,
+            llm_error=str(exc)[:120],
         )
 
     # Step 7: confidence gate — low confidence → human review required

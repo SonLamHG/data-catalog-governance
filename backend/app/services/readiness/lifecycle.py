@@ -1,23 +1,25 @@
 """Lifecycle state machine for readiness assessments.
 
 States (matches readiness_assessments_v2.state CHECK constraint):
-    draft → computed → reviewed → certified ⇄ in_use
-                              ↘ rejected
-       ↑                                     ↓
-       └────────── re_assess ────────────────┘
-                                             ↓
-                                         expired (auto by SLA cron)
-                                             ↓
-                                       re_certify_required
+    (computed) → reviewing → certified → expired (terminal, UI nudges re-assess)
+                      ↘
+                   rejected → (re-assess creates new reviewing row)
 
-`computed` is the initial state for any new assessment row created by
-assess_service. From there:
-- Steward → reviewed (validates the AI-produced scores).
+Phase 2+: every new assessment row is persisted directly at `reviewing` —
+assess_service skips `computed` so the Approve/Reject gate is visible
+immediately. `computed` remains in the enum as a recovery state for
+interrupted assess runs and as a re_assess fallback.
+
+From `reviewing`:
 - DQO/Steward → certified (must satisfy cert_authority rules).
-- DQO can reject (sends back for re-assess).
-- SLA cron transitions certified → expired after the certificate's expires_at.
-- expired → re_certify_required (informational; UI nudges re-assess).
-- Any state → reassess back to a fresh `computed` (creates new row).
+- DQO can reject; rejected datasets are surfaced for re-assessment.
+- `rejected → reviewing` is allowed when the issue was metadata-only and
+  the AI scores still stand.
+- SLA cron transitions certified → expired after `expires_at`;
+  `expired → reviewing` is a fast-path re-certification when the
+  underlying measures still pass.
+- `re_assess` creates a NEW assessment row (at `reviewing`) rather than
+  transitioning the existing one.
 """
 from __future__ import annotations
 
@@ -35,16 +37,13 @@ class StateTransitionError(Exception):
 
 
 # Allowed transitions: from_state → set of valid to_states.
-# `None` source means "any state" (used for re_assess which always creates new row).
+# Re-assess is a separate action that creates a fresh row in `computed`.
 _ALLOWED: dict[str, set[str]] = {
-    "draft": {"computed"},
-    "computed": {"reviewed", "rejected"},
-    "reviewed": {"certified", "rejected"},
-    "certified": {"in_use", "expired", "rejected"},
-    "in_use": {"expired", "rejected"},
-    "rejected": {"computed"},  # back to start
-    "expired": {"re_certify_required"},
-    "re_certify_required": set(),  # terminal until new assessment
+    "computed": {"reviewing", "rejected"},
+    "reviewing": {"certified", "rejected"},
+    "certified": {"expired", "rejected"},
+    "rejected": {"computed", "reviewing"},  # reviewing = metadata-only fix shortcut
+    "expired": {"reviewing"},  # fast-path re-cert when measures still pass
 }
 
 

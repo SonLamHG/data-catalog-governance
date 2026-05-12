@@ -28,7 +28,9 @@ from app.schemas.readiness_v2 import (
     PillarScore,
     ProfileResponse,
 )
+from app.schemas.scan_job import ScanJobAccepted
 from app.services.readiness.assess_service import assess as run_assess
+from app.workers.tasks import enqueue_assess
 
 log = logging.getLogger(__name__)
 
@@ -75,11 +77,10 @@ def assess_dataset(
     current_user: Annotated[User, Depends(require_role("admin", "data_steward"))],
     body: AssessmentRequest = Body(default_factory=AssessmentRequest),
 ):
-    """Run a v2 readiness assessment on the given dataset.
+    """Run a v2 readiness assessment on the given dataset (synchronous).
 
-    Returns the full assessment with all measure results. Synchronous in
-    Phase 1; for very large datasets (rows >> 100k) this should move to a
-    background job in Phase 4.
+    Returns the full assessment with all measure results. For large datasets
+    where the 30s API budget is tight, prefer the async variant below.
     """
     try:
         assessment = run_assess(
@@ -97,6 +98,37 @@ def assess_dataset(
         raise HTTPException(status_code=500, detail=f"Assessment failed: {exc}")
 
     return _to_response(db, assessment)
+
+
+@router.post(
+    "/datasets/{dataset_id}/assess/async",
+    response_model=ScanJobAccepted,
+    status_code=202,
+)
+def assess_dataset_async(
+    dataset_id: int,
+    db: Annotated[Session, Depends(get_db)],
+    current_user: Annotated[User, Depends(require_role("admin", "data_steward"))],
+    body: AssessmentRequest = Body(default_factory=AssessmentRequest),
+):
+    """Enqueue a readiness assessment, return 202 + job_id for polling.
+
+    In dev/test (`CELERY_TASK_ALWAYS_EAGER=True`), the task runs inline before
+    this returns — the returned `status` may already be `completed`. Either
+    way, the FE polls `status_url` to fetch the final result.
+    """
+    job = enqueue_assess(
+        db,
+        dataset_id=dataset_id,
+        profile_code=body.profile_code,
+        computed_by=f"user:{current_user.id}",
+    )
+    return ScanJobAccepted(
+        job_id=job.id,
+        dataset_id=dataset_id,
+        status=job.status,
+        status_url=f"/api/v1/scan-jobs/{job.id}",
+    )
 
 
 # --- History --------------------------------------------------------------
@@ -189,6 +221,44 @@ def measure_history(
 # --- Helpers --------------------------------------------------------------
 
 
+def _resolve_user_name(db: Session, user_id: int | None) -> str | None:
+    if not user_id:
+        return None
+    u = db.get(User, user_id)
+    if u is None:
+        return None
+    return u.full_name or u.email
+
+
+def _resolve_computed_by_name(db: Session, computed_by: str | None) -> str | None:
+    """Translate `computed_by` tag (e.g. 'user:42', 'system', 'seed:foo') to a
+    human label. Returns None when no friendlier rendering exists.
+
+    Non-human triggers (cron SLA, bulk seed scripts, batch jobs, tests) are
+    all surfaced as "Hệ thống" — the audit log keeps the precise tag for
+    forensics, but the UI doesn't need to distinguish.
+    """
+    if not computed_by:
+        return None
+    if computed_by == "system":
+        return "Hệ thống"
+    if computed_by.startswith("user:"):
+        try:
+            uid = int(computed_by.split(":", 1)[1])
+        except ValueError:
+            return None
+        return _resolve_user_name(db, uid)
+    if (
+        computed_by.startswith("seed_demo_diversity")
+        or computed_by.startswith("seed:")
+        or computed_by.startswith("seed_")
+        or computed_by.startswith("test:")
+        or computed_by.startswith("batch:")
+    ):
+        return "Hệ thống"
+    return None
+
+
 def _to_response(db: Session, assessment: ReadinessAssessmentV2) -> AssessmentV2Response:
     # Make sure relationships are loaded.
     if assessment.profile is None:
@@ -225,9 +295,11 @@ def _to_response(db: Session, assessment: ReadinessAssessmentV2) -> AssessmentV2
         pillar_scores=pillar_scores,
         state=assessment.state,
         certified_by=assessment.certified_by,
+        certified_by_name=_resolve_user_name(db, assessment.certified_by),
         certified_at=assessment.certified_at,
         expires_at=assessment.expires_at,
         computed_at=assessment.computed_at,
         computed_by=assessment.computed_by,
+        computed_by_name=_resolve_computed_by_name(db, assessment.computed_by),
         measure_results=measure_results,
     )
