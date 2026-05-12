@@ -1,7 +1,7 @@
 import { formatDate } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import { useTranslations } from "@/lib/i18n";
-import { Sparkles, Download, Wand2, Pencil, Loader2, ChevronDown, ChevronUp } from "lucide-react";
+import { Sparkles, Download, Wand2, Pencil, Loader2, ChevronDown, ChevronUp, Lock } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import {
@@ -41,6 +41,8 @@ import type { DatasetDetail } from "@/lib/endpoints";
 interface MetadataTabProps {
   dataset: DatasetDetail;
   onRefetch?: () => Promise<void>;
+  canWrite?: boolean;
+  accessDenied?: boolean;
 }
 
 interface MetadataField {
@@ -50,7 +52,7 @@ interface MetadataField {
   section: string;
 }
 
-export function MetadataTab({ dataset, onRefetch }: MetadataTabProps) {
+export function MetadataTab({ dataset, onRefetch, canWrite = false, accessDenied = false }: MetadataTabProps) {
   const locale = useI18n((s) => s.locale);
   const t = useTranslations();
   const [enriching, setEnriching] = useState(false);
@@ -250,35 +252,48 @@ export function MetadataTab({ dataset, onRefetch }: MetadataTabProps) {
     "quality-notes": "Quality Notes",
   };
 
+  if (accessDenied) {
+    return (
+      <div className="flex flex-col items-center justify-center py-20 gap-3 text-muted-foreground">
+        <Lock className="size-8 opacity-30" />
+        <p className="text-sm">{t("detail.locked.metadata")}</p>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
       {/* Header with Action Buttons */}
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <h2 className="text-lg font-semibold">Metadata</h2>
         <div className="flex gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleEnrichMetadata}
-            disabled={enriching}
-            className="gap-2"
-          >
-            {enriching ? (
-              <Loader2 className="size-4 animate-spin" />
-            ) : (
-              <Wand2 className="size-4" />
-            )}
-            {enriching ? "Enriching..." : "Enrich Metadata"}
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setShowEditDialog(true)}
-            className="gap-2"
-          >
-            <Pencil className="size-4" />
-            Edit Metadata
-          </Button>
+          {canWrite && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleEnrichMetadata}
+              disabled={enriching}
+              className="gap-2"
+            >
+              {enriching ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : (
+                <Wand2 className="size-4" />
+              )}
+              {enriching ? "Enriching..." : "Enrich Metadata"}
+            </Button>
+          )}
+          {canWrite && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setShowEditDialog(true)}
+              className="gap-2"
+            >
+              <Pencil className="size-4" />
+              Edit Metadata
+            </Button>
+          )}
           <Button
             variant="outline"
             size="sm"
@@ -403,9 +418,9 @@ export function MetadataTab({ dataset, onRefetch }: MetadataTabProps) {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="draft">draft</SelectItem>
-                  <SelectItem value="active">active</SelectItem>
-                  <SelectItem value="archived">archived</SelectItem>
+                  <SelectItem value="draft">{t("status.draft")}</SelectItem>
+                  <SelectItem value="active">{t("status.active")}</SelectItem>
+                  <SelectItem value="archived">{t("status.archived")}</SelectItem>
                 </SelectContent>
               </Select>
             </div>

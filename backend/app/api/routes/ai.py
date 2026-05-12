@@ -85,6 +85,10 @@ def classify_dataset(
     try:
         classification = classification_service.classify_sensitivity(db, dataset_id)
         try:
+            readiness_service.assess_readiness(db, dataset_id)
+        except Exception as exc:
+            log.warning("Readiness re-assessment failed for dataset %d: %s", dataset_id, exc)
+        try:
             policy_service.detect_violations(db, dataset_id)
         except Exception as exc:
             log.warning("Violation detection failed for dataset %d: %s", dataset_id, exc)
@@ -153,6 +157,10 @@ def classify_batch(
             continue
         try:
             classification = classification_service.classify_sensitivity(db, dataset_id)
+            try:
+                readiness_service.assess_readiness(db, dataset_id)
+            except Exception as exc:
+                log.warning("Readiness re-assessment failed for dataset %d: %s", dataset_id, exc)
             try:
                 policy_service.detect_violations(db, dataset_id)
             except Exception as exc:

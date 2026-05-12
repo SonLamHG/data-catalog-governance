@@ -27,8 +27,6 @@ import { getSensitivityLabel } from "@/lib/format";
 import { useTranslations } from "@/lib/i18n";
 
 type SensitivityLabel = "public" | "internal" | "confidential" | "restricted";
-type ReviewStatus = "approved" | "rejected";
-
 const LABELS: SensitivityLabel[] = [
   "public",
   "internal",
@@ -49,7 +47,6 @@ export function SensitivityReviewDialog({
 }) {
   const t = useTranslations();
   const [open, setOpen] = useState(false);
-  const [decision, setDecision] = useState<ReviewStatus>("approved");
   const [override, setOverride] = useState<SensitivityLabel | "keep">("keep");
   const [comment, setComment] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -59,15 +56,13 @@ export function SensitivityReviewDialog({
     try {
       await endpoints.sensitivity.review(datasetId, {
         classification_id: classificationId,
-        review_status: decision,
+        review_status: "approved",
         override_label: override === "keep" ? undefined : override,
         comment: comment || undefined,
       });
       toast.success(
         override === "keep"
-          ? decision === "approved"
-            ? t("sensitivity_review.toast.approved")
-            : t("sensitivity_review.toast.rejected")
+          ? t("sensitivity_review.toast.approved")
           : t("sensitivity_review.toast.override", { label: getSensitivityLabel(override, t) }),
         {
           description: t("sensitivity_review.toast.reassess"),
@@ -99,22 +94,6 @@ export function SensitivityReviewDialog({
 
         <div className="space-y-4 py-2">
           <div className="space-y-2">
-            <Label>{t("sensitivity_review.decision")}</Label>
-            <Select
-              value={decision}
-              onValueChange={(v) => setDecision(v as ReviewStatus)}
-            >
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="approved">{t("sensitivity_review.approve")}</SelectItem>
-                <SelectItem value="rejected">{t("sensitivity_review.reject")}</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="space-y-2">
             <Label>{t("sensitivity_review.override")}</Label>
             <Select
               value={override}
@@ -127,7 +106,7 @@ export function SensitivityReviewDialog({
                 <SelectItem value="keep">{t("sensitivity_review.keep")}</SelectItem>
                 {LABELS.filter((l) => l !== currentLabel).map((l) => (
                   <SelectItem key={l} value={l}>
-                    {getSensitivityLabel(l, t)} ({l})
+                    {getSensitivityLabel(l, t)}
                   </SelectItem>
                 ))}
               </SelectContent>
