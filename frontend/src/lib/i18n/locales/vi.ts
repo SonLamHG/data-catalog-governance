@@ -497,6 +497,9 @@ export const vi = {
   "edit.title": "Sửa metadata — {name}",
   "edit.desc_label": "Mô tả kỹ thuật",
   "edit.status_label": "Trạng thái",
+  "status.draft": "Bản nháp",
+  "status.active": "Đang hoạt động",
+  "status.archived": "Lưu trữ",
   "edit.tags_label": "Tags (phân cách bằng dấu phẩy)",
   "edit.cancel": "Huỷ",
   "edit.save": "Lưu",
@@ -527,7 +530,7 @@ export const vi = {
     "Label hiện tại: {label}. Override sẽ kéo theo readiness được chấm lại.",
   "sensitivity_review.decision": "Quyết định",
   "sensitivity_review.override": "Override label (nếu không đồng ý với AI)",
-  "sensitivity_review.keep": "Giữ nguyên",
+  "sensitivity_review.keep": "Keep",
   "sensitivity_review.comment": "Ghi chú (tuỳ chọn)",
   "sensitivity_review.comment.placeholder":
     "VD: Theo PDPA, date_of_birth cần bảo vệ cao hơn...",
@@ -555,10 +558,10 @@ export const vi = {
   "lineage.column.empty": "Chưa có column-level lineage cho edge này.",
 
   // Enum labels — sensitivity
-  "sensitivity.public": "Công khai",
-  "sensitivity.internal": "Nội bộ",
-  "sensitivity.confidential": "Tối mật",
-  "sensitivity.restricted": "Hạn chế",
+  "sensitivity.public": "Public",
+  "sensitivity.internal": "Internal",
+  "sensitivity.confidential": "Confidential",
+  "sensitivity.restricted": "Restricted",
 
   // Enum labels — readiness
   "readiness.not_assessed": "Chưa đánh giá",
