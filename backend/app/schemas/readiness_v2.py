@@ -27,14 +27,11 @@ class MeasureMethod(str, Enum):
 
 
 class AssessmentState(str, Enum):
-    draft = "draft"
     computed = "computed"
-    reviewed = "reviewed"
+    reviewing = "reviewing"
     certified = "certified"
     rejected = "rejected"
-    in_use = "in_use"
     expired = "expired"
-    re_certify_required = "re_certify_required"
 
 
 # --- Profile --------------------------------------------------------------
@@ -114,10 +111,12 @@ class AssessmentV2Response(BaseModel):
     pillar_scores: dict[str, PillarScore]
     state: AssessmentState
     certified_by: int | None = None
+    certified_by_name: str | None = None
     certified_at: datetime | None = None
     expires_at: datetime | None = None
     computed_at: datetime
     computed_by: str | None = None
+    computed_by_name: str | None = None
 
     measure_results: list[MeasureResultResponse] = []
 

@@ -106,11 +106,14 @@ Configured in registry via `is_hard_veto: true` + `veto_condition`.
 Each assessment progresses through states. UI surfaces these as a coloured badge.
 
 ```
-draft ──> computed ──> reviewed ──> certified ──> in_use
-                  └──> rejected         │
-                                        ↓
-                                     expired ──> re_certify_required
+computed ──> reviewed ──> certified ──> expired (UI nudges re-assess)
+                ↑    │         │
+                └──> rejected ─┘
 ```
+
+- `rejected → reviewed` allowed when fix was metadata-only.
+- `expired → reviewed` is fast-path re-cert when measures still pass.
+- `re_assess` creates a fresh `computed` row, preserving audit history.
 
 Allowed transitions enforced server-side (`lifecycle.py`); UI hides invalid
 buttons; audit log records every transition.

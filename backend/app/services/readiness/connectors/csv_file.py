@@ -236,6 +236,10 @@ class CSVFileConnector:
                 n += 1
         return n
 
+    def iter_rows(self, table: str) -> Iterator[dict[str, Any]]:  # noqa: ARG002
+        """Stream every row of the file. Memory bound by row width, not count."""
+        yield from _iter_rows(self._path)
+
     def sample(
         self,
         table: str,  # noqa: ARG002

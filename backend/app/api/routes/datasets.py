@@ -1,12 +1,19 @@
-from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File, status
-from fastapi.responses import Response
+import csv
+import io
 import json
+from typing import Iterator
+
+from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File, status
+from fastapi.responses import Response, StreamingResponse
 from sqlalchemy.orm import Session
 
-from app.api.deps import check_dataset_access, get_current_user, get_current_user_any_auth, get_db, require_role
+from app.api.deps import check_dataset_access, get_current_user, get_db, require_role
 from app.models.dataset import Dataset, DatasetColumn, DatasetTag
+from app.models.dataset_source import DatasetSourceConnection
 from app.models.user import User
 from app.repositories import dataset_repo
+from app.services import audit_service, connection_service
+from app.services.readiness.connectors.base import ConnectorError, get_connector
 from app.schemas.common import PaginatedResponse
 from app.schemas.dataset import (
     ColumnSchema,
@@ -252,7 +259,7 @@ def export_datasets(
 def get_dataset(
     dataset_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user_any_auth),
+    current_user: User = Depends(get_current_user),
 ):
     ds = dataset_repo.get_dataset_detail(db, dataset_id)
     if not ds:
@@ -399,6 +406,102 @@ def get_import_job(import_id: int, db: Session = Depends(get_db)):
     if not job:
         raise HTTPException(status_code=404, detail="Import job not found")
     return ImportJobResult.model_validate(job)
+
+
+def _stream_rows_as_csv(
+    rows: Iterator[dict],
+    header: list[str],
+    chunk_rows: int = 1000,
+) -> Iterator[bytes]:
+    """Serialize an iterator of row-dicts to a CSV byte stream.
+
+    Buffer flushes every `chunk_rows` so memory stays bounded regardless of
+    table size. `extrasaction='ignore'` drops columns the source has but the
+    catalog header doesn't list — survives source-side schema drift.
+    """
+    buf = io.StringIO()
+    writer = csv.DictWriter(buf, fieldnames=header, extrasaction="ignore")
+    writer.writeheader()
+    yield buf.getvalue().encode("utf-8")
+    buf.seek(0)
+    buf.truncate(0)
+
+    n = 0
+    for row in rows:
+        writer.writerow(row)
+        n += 1
+        if n % chunk_rows == 0:
+            yield buf.getvalue().encode("utf-8")
+            buf.seek(0)
+            buf.truncate(0)
+
+    tail = buf.getvalue()
+    if tail:
+        yield tail.encode("utf-8")
+
+
+@router.get("/{dataset_id}/data")
+def download_dataset_data(
+    dataset_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Stream the dataset's rows as CSV.
+
+    Authorization comes entirely from `check_dataset_access` — the same gate
+    used by the metadata endpoint. If the dataset is confidential/restricted,
+    the viewer must have an approved AccessRequest (or be in a governance
+    role); otherwise any authenticated user can pull.
+
+    The stream uses the registered Connector for the dataset's source
+    (CSV file, postgres, ...) so big tables don't hit catalog memory.
+    """
+    ds = db.get(Dataset, dataset_id)
+    if ds is None:
+        raise HTTPException(status_code=404, detail="Dataset not found")
+
+    check_dataset_access(dataset_id, current_user, db)
+
+    src = (
+        db.query(DatasetSourceConnection)
+        .filter(DatasetSourceConnection.dataset_id == dataset_id)
+        .first()
+    )
+    if src is None:
+        raise HTTPException(
+            status_code=409,
+            detail="Dataset has no source connection registered — cannot stream data",
+        )
+
+    try:
+        dsn = connection_service.resolve_connection_dsn(src)
+        connector = get_connector(src.connector_type, dsn)
+    except ConnectorError as exc:
+        raise HTTPException(status_code=500, detail=str(exc))
+
+    header = [c.column_name for c in ds.columns]
+    if not header:
+        raise HTTPException(
+            status_code=409,
+            detail="Dataset has no columns registered — cannot stream data",
+        )
+
+    audit_service.log(
+        db,
+        actor_id=current_user.id,
+        action="download_data",
+        entity_type="dataset",
+        entity_id=dataset_id,
+        payload={"format": "csv", "source": src.connector_type},
+    )
+    db.commit()
+
+    filename = f"{ds.slug}.csv"
+    return StreamingResponse(
+        _stream_rows_as_csv(connector.iter_rows(src.source_table), header),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
 
 
 @router.get("/{dataset_id}/metadata.json")

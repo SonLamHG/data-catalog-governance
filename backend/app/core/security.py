@@ -1,5 +1,3 @@
-import hashlib
-import secrets
 from datetime import datetime, timedelta, timezone
 
 from jose import jwt
@@ -30,12 +28,3 @@ def decode_access_token(token: str) -> int | None:
         return int(payload["sub"])
     except (jwt.JWTError, KeyError, ValueError):
         return None
-
-
-def generate_api_key() -> tuple[str, str, str]:
-    """Return (full_key, prefix, key_hash). Store only key_hash — never the plaintext."""
-    raw = secrets.token_urlsafe(32)
-    full_key = f"ak_live_{raw}"
-    prefix = raw[:12]
-    key_hash = hashlib.sha256(full_key.encode()).hexdigest()
-    return full_key, prefix, key_hash

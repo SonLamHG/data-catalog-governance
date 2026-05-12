@@ -221,6 +221,44 @@ def measure_history(
 # --- Helpers --------------------------------------------------------------
 
 
+def _resolve_user_name(db: Session, user_id: int | None) -> str | None:
+    if not user_id:
+        return None
+    u = db.get(User, user_id)
+    if u is None:
+        return None
+    return u.full_name or u.email
+
+
+def _resolve_computed_by_name(db: Session, computed_by: str | None) -> str | None:
+    """Translate `computed_by` tag (e.g. 'user:42', 'system', 'seed:foo') to a
+    human label. Returns None when no friendlier rendering exists.
+
+    Non-human triggers (cron SLA, bulk seed scripts, batch jobs, tests) are
+    all surfaced as "Hệ thống" — the audit log keeps the precise tag for
+    forensics, but the UI doesn't need to distinguish.
+    """
+    if not computed_by:
+        return None
+    if computed_by == "system":
+        return "Hệ thống"
+    if computed_by.startswith("user:"):
+        try:
+            uid = int(computed_by.split(":", 1)[1])
+        except ValueError:
+            return None
+        return _resolve_user_name(db, uid)
+    if (
+        computed_by.startswith("seed_demo_diversity")
+        or computed_by.startswith("seed:")
+        or computed_by.startswith("seed_")
+        or computed_by.startswith("test:")
+        or computed_by.startswith("batch:")
+    ):
+        return "Hệ thống"
+    return None
+
+
 def _to_response(db: Session, assessment: ReadinessAssessmentV2) -> AssessmentV2Response:
     # Make sure relationships are loaded.
     if assessment.profile is None:
@@ -257,9 +295,11 @@ def _to_response(db: Session, assessment: ReadinessAssessmentV2) -> AssessmentV2
         pillar_scores=pillar_scores,
         state=assessment.state,
         certified_by=assessment.certified_by,
+        certified_by_name=_resolve_user_name(db, assessment.certified_by),
         certified_at=assessment.certified_at,
         expires_at=assessment.expires_at,
         computed_at=assessment.computed_at,
         computed_by=assessment.computed_by,
+        computed_by_name=_resolve_computed_by_name(db, assessment.computed_by),
         measure_results=measure_results,
     )

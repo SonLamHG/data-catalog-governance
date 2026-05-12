@@ -53,8 +53,12 @@ def _check_veto(
     """Return True if this measure's veto condition is *triggered* (= veto fail).
 
     Conditions supported:
-      {"requires": "<other_measure_code>"}        — veto lifted if the named measure passes (score>=50).
-                                                    Intent: "PII detected → veto unless consent measure passes."
+      {"requires": "<other_measure_code>"}        — applies ONLY when this measure
+                                                    itself is failing (score<50).
+                                                    Veto lifted if the named measure
+                                                    passes (score>=50).
+                                                    Intent: "PII detected → veto
+                                                    unless consent measure passes."
       {"applies_to_sensitivity": ["confidential","restricted"]}
                                                   — only veto for matching sensitivity.
     Default rule when no `requires`: veto fires when this measure's own score < 50.
@@ -68,10 +72,14 @@ def _check_veto(
     if sens_scope and dataset.sensitivity_level not in sens_scope:
         return False
 
-    # Cross-measure dependency: veto LIFTS if the required measure passes.
+    # Cross-measure dependency: precondition is that THIS measure itself is failing
+    # (e.g. PII actually detected). A passing pii_detected score means there's
+    # nothing for consent to gate against. Then, if failing, the named measure
+    # (e.g. consent) can LIFT the veto by passing.
     requires_code = cond.get("requires")
     if requires_code:
-        # Find the required measure's result among rows. Pass = score >= 50.
+        if result.score >= 50:
+            return False  # this measure itself is healthy → no veto to lift
         for r in rows:
             if r.measure.code == requires_code:
                 return r.result.score < 50

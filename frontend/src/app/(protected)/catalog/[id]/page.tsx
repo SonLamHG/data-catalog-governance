@@ -46,7 +46,6 @@ import { ReadinessReviewDialog } from "@/components/app/readiness-review-dialog"
 import { DatasetDeleteDialog } from "@/components/app/dataset-delete-dialog";
 import { LineageGraph } from "@/components/app/lineage-graph";
 import { LineageList } from "@/components/app/lineage-list";
-import { ApiAccessTab } from "@/components/app/api-access-tab";
 import { ReadinessV2Tab } from "@/components/app/readiness-v2-tab";
 import { MetadataTab } from "@/components/app/metadata-tab";
 import { EmptyState } from "@/components/app/empty-state";
@@ -479,9 +478,6 @@ export default function DatasetDetailPage({
           </TabsTrigger>
           <TabsTrigger value="lineage">{t("detail.tab.lineage")}</TabsTrigger>
           <TabsTrigger value="metadata">{t("detail.tab.metadata")}</TabsTrigger>
-          {isViewer && !ds.access_denied && (
-            <TabsTrigger value="api">{t("detail.tab.api")}</TabsTrigger>
-          )}
         </TabsList>
 
         <TabsContent value="schema" className="pt-4 space-y-4">
@@ -898,12 +894,6 @@ export default function DatasetDetailPage({
             accessDenied={isViewer && !!ds.access_denied}
           />
         </TabsContent>
-        
-        {isViewer && !ds.access_denied && (
-          <TabsContent value="api" className="pt-4">
-            <ApiAccessTab datasetId={datasetId} />
-          </TabsContent>
-        )}
       </Tabs>
     </div>
   );

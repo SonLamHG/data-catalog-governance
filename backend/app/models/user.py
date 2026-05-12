@@ -27,7 +27,6 @@ class User(Base):
 
     roles = relationship("Role", secondary=user_roles, back_populates="users")
     identities = relationship("UserIdentity", back_populates="user", cascade="all, delete-orphan")
-    api_keys = relationship("ApiKey", back_populates="user", cascade="all, delete-orphan")
 
 
 class Role(Base):

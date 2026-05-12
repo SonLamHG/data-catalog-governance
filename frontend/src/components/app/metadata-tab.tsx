@@ -136,6 +136,28 @@ export function MetadataTab({ dataset, onRefetch, canWrite = false, accessDenied
     document.body.removeChild(link);
   };
 
+  const [downloadingData, setDownloadingData] = useState(false);
+  const handleDownloadData = async () => {
+    setDownloadingData(true);
+    try {
+      const { blobUrl, filename } = await endpoints.datasets.dataDownload(
+        dataset.id,
+        dataset.slug,
+      );
+      const link = document.createElement("a");
+      link.href = blobUrl;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(blobUrl);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Download failed");
+    } finally {
+      setDownloadingData(false);
+    }
+  };
+
   // Build metadata fields from full bundle
   const buildMetadataFields = (): MetadataField[] => {
     const fields: MetadataField[] = [];
@@ -281,6 +303,22 @@ export function MetadataTab({ dataset, onRefetch, canWrite = false, accessDenied
             <Download className="size-4" />
             Download JSON
           </Button>
+          {!dataset.access_denied && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleDownloadData}
+              disabled={downloadingData}
+              className="gap-2"
+            >
+              {downloadingData ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : (
+                <Download className="size-4" />
+              )}
+              Download Data (CSV)
+            </Button>
+          )}
         </div>
       </div>
 
