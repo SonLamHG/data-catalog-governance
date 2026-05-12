@@ -9,8 +9,8 @@ const STATE_META: Record<
     label: "Computed",
     cls: "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-500/15 dark:text-blue-300 dark:border-blue-500/30",
   },
-  reviewed: {
-    label: "Reviewed",
+  reviewing: {
+    label: "Đang review",
     cls: "bg-violet-50 text-violet-700 border-violet-200 dark:bg-violet-500/15 dark:text-violet-300 dark:border-violet-500/30",
   },
   certified: {

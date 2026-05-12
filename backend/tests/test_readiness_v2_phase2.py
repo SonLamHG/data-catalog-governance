@@ -30,29 +30,30 @@ from app.services.readiness.measures.governance import (
 
 
 def test_lifecycle_allowed_transitions() -> None:
-    assert can_transition("computed", "reviewed")
-    assert can_transition("reviewed", "certified")
+    assert can_transition("computed", "reviewing")
+    assert can_transition("reviewing", "certified")
     assert can_transition("certified", "expired")
     assert can_transition("certified", "rejected")
     # Fast-path re-cert when measures still pass
-    assert can_transition("expired", "reviewed")
+    assert can_transition("expired", "reviewing")
     # Metadata-only fix shortcut after rejection
-    assert can_transition("rejected", "reviewed")
+    assert can_transition("rejected", "reviewing")
 
 
 def test_lifecycle_disallowed_transitions() -> None:
-    assert not can_transition("computed", "certified")  # must go through reviewed
-    assert not can_transition("reviewed", "expired")
-    # Deprecated states no longer accepted
+    assert not can_transition("computed", "certified")  # must go through reviewing
+    assert not can_transition("reviewing", "expired")
+    # Deprecated state names no longer accepted
     assert not can_transition("draft", "computed")
+    assert not can_transition("reviewed", "certified")  # renamed → reviewing
     assert not can_transition("certified", "in_use")
     assert not can_transition("expired", "re_certify_required")
 
 
 def test_lifecycle_allowed_list() -> None:
-    assert "reviewed" in allowed_transitions_for("computed")
+    assert "reviewing" in allowed_transitions_for("computed")
     # Unknown / deprecated state returns no transitions
-    assert allowed_transitions_for("re_certify_required") == []
+    assert allowed_transitions_for("reviewed") == []
 
 
 def test_lifecycle_transition_raises_on_illegal() -> None:
@@ -73,10 +74,10 @@ def test_lifecycle_transition_updates_state() -> None:
     user = MagicMock()
     user.id = 99
     db = MagicMock()
-    res = transition(db, a, "reviewed", actor=user)
+    res = transition(db, a, "reviewing", actor=user)
     assert res.from_state == "computed"
-    assert res.to_state == "reviewed"
-    assert a.state == "reviewed"
+    assert res.to_state == "reviewing"
+    assert a.state == "reviewing"
     db.add.assert_called()  # audit log entry added
 
 

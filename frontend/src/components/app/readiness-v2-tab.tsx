@@ -52,21 +52,22 @@ const PILLARS: ReadinessV2Pillar[] = ["A", "B", "C", "D", "E"];
 
 const LIFECYCLE_STEPS: LifecycleStep[] = [
   { key: "computed", label: "Computed", icon: Sparkles },
-  { key: "reviewed", label: "Reviewed", icon: CheckCircle2 },
+  { key: "reviewing", label: "Reviewing", icon: CheckCircle2 },
   { key: "certified", label: "Certified", icon: Award },
-  { key: "renewal", label: "Renewal", icon: RefreshCcw },
 ];
 
 function stateToIndex(state: ReadinessV2AssessmentState): number {
   switch (state) {
     case "computed":
       return 0;
-    case "reviewed":
+    case "reviewing":
       return 1;
     case "certified":
       return 2;
+    // `expired` reuses the Certified step (cert was earned, just lapsed).
+    // The state badge + Re-assess button surface the renewal action.
     case "expired":
-      return 3;
+      return 2;
     default:
       return -1;
   }
@@ -76,12 +77,10 @@ function nextActionIndex(state: ReadinessV2AssessmentState): number | null {
   switch (state) {
     case "computed":
       return 1;
-    case "reviewed":
+    case "reviewing":
       return 2;
-    case "certified":
-      return 3;
-    case "expired":
-      return 3;
+    // After cert (or expiry), no further stepper action — Re-assess button
+    // handles the renewal flow.
     default:
       return null;
   }
@@ -279,7 +278,7 @@ export function ReadinessV2Tab({
             canWrite={canWrite}
             canCertify={canCertify}
             onTransition={(to, reason) =>
-              transitionMutation.mutate({ assessmentId: a.id, to, reason })
+              transitionMutation.mutateAsync({ assessmentId: a.id, to, reason })
             }
             onOpenCertify={() => setShowCertify(true)}
             onAssess={() => assessMutation.mutate()}
@@ -414,7 +413,10 @@ function LifecycleSection({
   assessment: ReadinessV2Assessment;
   canWrite: boolean;
   canCertify: boolean;
-  onTransition: (to: ReadinessV2AssessmentState, reason?: string) => void;
+  onTransition: (
+    to: ReadinessV2AssessmentState,
+    reason?: string,
+  ) => Promise<unknown>;
   onOpenCertify: () => void;
   onAssess: () => void;
   transitionPending: boolean;
@@ -466,13 +468,13 @@ function LifecycleSection({
   );
 
   const handleClick = (_step: LifecycleStep, idx: number) => {
-    if (idx === 1) onTransition("reviewed");
+    if (idx === 1) onTransition("reviewing");
     else if (idx === 2) onOpenCertify();
-    else if (idx === 3) onAssess();
   };
 
   const showRejectBtn =
-    (state === "computed" || state === "reviewed") && canWrite;
+    (state === "computed" || state === "reviewing") && canWrite;
+  const showApproveBtn = state === "reviewing" && canCertify;
   const showDownload = state === "certified" || state === "expired";
 
   return (
@@ -492,12 +494,16 @@ function LifecycleSection({
           <AssessmentMetaPanel
             assessment={assessment}
             showRejectBtn={showRejectBtn}
+            showApproveBtn={showApproveBtn}
             showDownload={showDownload}
             slug={slug}
             pending={pending}
-            onReject={() =>
-              onTransition("rejected", `Manual reject from ${state} state`)
-            }
+            onReject={async () => {
+              // Reject = audit the rejection, then re-assess for a fresh score.
+              await onTransition("rejected", `Manual reject from ${state} state`);
+              onAssess();
+            }}
+            onApprove={onOpenCertify}
           />
         </div>
       </CardContent>
@@ -508,31 +514,42 @@ function LifecycleSection({
 function AssessmentMetaPanel({
   assessment: a,
   showRejectBtn,
+  showApproveBtn,
   showDownload,
   slug,
   pending,
   onReject,
+  onApprove,
 }: {
   assessment: ReadinessV2Assessment;
   showRejectBtn: boolean;
+  showApproveBtn: boolean;
   showDownload: boolean;
   slug: string;
   pending: boolean;
   onReject: () => void;
+  onApprove: () => void;
 }) {
   const locale = useI18n((s) => s.locale);
 
   const fmtDate = (iso: string | null) =>
     iso ? new Date(iso).toLocaleDateString("vi-VN") : "—";
 
-  const fmtBy = (by: string | null | undefined) => {
-    if (!by) return null;
-    if (by.startsWith("user:")) return `User #${by.slice(5)}`;
-    if (by === "system") return "System";
-    return by;
+  // Prefer the server-resolved display name; fall back to the raw tag only
+  // when the backend couldn't map it (e.g. unknown user id, future tag).
+  const fmtBy = (
+    name: string | null | undefined,
+    raw: string | null | undefined,
+  ) => {
+    if (name) return name;
+    if (!raw) return null;
+    if (raw === "system") return "Hệ thống";
+    if (raw.startsWith("user:")) return `User #${raw.slice(5)}`;
+    return raw;
   };
 
-  const computedBy = fmtBy(a.computed_by);
+  const computedBy = fmtBy(a.computed_by_name, a.computed_by);
+  const certifiedBy = a.certified_by_name ?? (a.certified_by ? `User #${a.certified_by}` : null);
 
   return (
     <div className="lg:border-l lg:pl-4 border-border space-y-3">
@@ -548,7 +565,7 @@ function AssessmentMetaPanel({
           {computedBy && (
             <>
               <span className="mx-1 opacity-40">·</span>
-              <span className="font-mono text-foreground/80">{computedBy}</span>
+              <span className="text-foreground/80">{computedBy}</span>
             </>
           )}
         </p>
@@ -556,6 +573,12 @@ function AssessmentMetaPanel({
           <p>
             <span>Certified </span>
             <span className="text-foreground/90">{fmtDate(a.certified_at)}</span>
+            {certifiedBy && (
+              <>
+                <span className="mx-1 opacity-40">·</span>
+                <span className="text-foreground/80">{certifiedBy}</span>
+              </>
+            )}
           </p>
         )}
         {a.expires_at && (
@@ -565,8 +588,18 @@ function AssessmentMetaPanel({
           </p>
         )}
       </div>
-      {(showRejectBtn || showDownload) && (
+      {(showRejectBtn || showApproveBtn || showDownload) && (
         <div className="pt-2 border-t border-border flex flex-wrap gap-2">
+          {showApproveBtn && (
+            <Button
+              size="sm"
+              disabled={pending}
+              onClick={onApprove}
+              className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white"
+            >
+              Approve
+            </Button>
+          )}
           {showRejectBtn && (
             <Button
               variant="destructive"

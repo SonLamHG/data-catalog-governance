@@ -926,7 +926,7 @@ export type ReadinessV2PillarScore = {
 
 export type ReadinessV2AssessmentState =
   | "computed"
-  | "reviewed"
+  | "reviewing"
   | "certified"
   | "rejected"
   | "expired";
@@ -942,10 +942,12 @@ export type ReadinessV2Assessment = {
   pillar_scores: Record<ReadinessV2Pillar, ReadinessV2PillarScore>;
   state: ReadinessV2AssessmentState;
   certified_by: number | null;
+  certified_by_name: string | null;
   certified_at: string | null;
   expires_at: string | null;
   computed_at: string;
   computed_by: string | null;
+  computed_by_name: string | null;
   measure_results: ReadinessV2MeasureResult[];
   has_veto: boolean;
 };

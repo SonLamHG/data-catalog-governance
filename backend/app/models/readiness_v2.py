@@ -77,7 +77,7 @@ class ReadinessAssessmentV2(Base):
     __table_args__ = (
         CheckConstraint("tier >= 0 AND tier <= 5", name="ck_assessments_v2_tier_range"),
         CheckConstraint(
-            "state IN ('computed','reviewed','certified','rejected','expired')",
+            "state IN ('computed','reviewing','certified','rejected','expired')",
             name="ck_assessments_v2_state",
         ),
     )

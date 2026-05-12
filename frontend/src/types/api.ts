@@ -1708,7 +1708,7 @@ export interface components {
          * AssessmentState
          * @enum {string}
          */
-        AssessmentState: "computed" | "reviewed" | "certified" | "rejected" | "expired";
+        AssessmentState: "computed" | "reviewing" | "certified" | "rejected" | "expired";
         /** AssessmentV2Response */
         AssessmentV2Response: {
             /** Id */
@@ -1732,6 +1732,8 @@ export interface components {
             state: components["schemas"]["AssessmentState"];
             /** Certified By */
             certified_by?: number | null;
+            /** Certified By Name */
+            certified_by_name?: string | null;
             /** Certified At */
             certified_at?: string | null;
             /** Expires At */
@@ -1743,6 +1745,8 @@ export interface components {
             computed_at: string;
             /** Computed By */
             computed_by?: string | null;
+            /** Computed By Name */
+            computed_by_name?: string | null;
             /**
              * Measure Results
              * @default []

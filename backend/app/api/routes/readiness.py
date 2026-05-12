@@ -138,6 +138,10 @@ def _get_readiness_v2(
         )
         for r in assessment.measure_results
     ]
+    from app.api.routes.readiness_v2 import (
+        _resolve_computed_by_name,
+        _resolve_user_name,
+    )
     return AssessmentV2Response(
         id=assessment.id,
         dataset_id=assessment.dataset_id,
@@ -149,10 +153,12 @@ def _get_readiness_v2(
         pillar_scores=pillar_scores,
         state=assessment.state,
         certified_by=assessment.certified_by,
+        certified_by_name=_resolve_user_name(db, assessment.certified_by),
         certified_at=assessment.certified_at,
         expires_at=assessment.expires_at,
         computed_at=assessment.computed_at,
         computed_by=assessment.computed_by,
+        computed_by_name=_resolve_computed_by_name(db, assessment.computed_by),
         measure_results=measure_results,
     )
 

@@ -75,8 +75,8 @@ export function CertifyDialog({
       ? `Assessment đang ở T0 (score thấp hoặc hard-veto đang active) — không thể cấp chứng chỉ. Hãy xử lý measure failing rồi re-assess.`
       : targetTier < 1
         ? "Chưa chọn target tier"
-        : assessment.state !== "reviewed"
-          ? `Assessment phải ở trạng thái 'reviewed' trước khi certify (hiện tại: ${assessment.state})`
+        : assessment.state !== "reviewing"
+          ? `Assessment phải ở trạng thái 'reviewing' trước khi certify (hiện tại: ${assessment.state})`
           : !confirmed
             ? "Phải tích checkbox xác nhận trước khi cấp"
             : !allowed

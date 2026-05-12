@@ -113,7 +113,7 @@ def certify(
 
     Rules enforced:
     1. Cert authority matrix (Q5).
-    2. Assessment must be in `reviewed` state.
+    2. Assessment must be in `reviewing` state.
     3. Target tier must equal assessment.tier (cannot certify higher than computed).
     4. Steward must tick the confirm_checklist box.
     """
@@ -127,10 +127,10 @@ def certify(
             status_code=400, detail="confirm_checklist must be true (steward must acknowledge)"
         )
 
-    if assessment.state != "reviewed":
+    if assessment.state != "reviewing":
         raise HTTPException(
             status_code=400,
-            detail=f"Assessment must be in 'reviewed' state to certify (current: {assessment.state}). "
+            detail=f"Assessment must be in 'reviewing' state to certify (current: {assessment.state}). "
             f"Allowed next states: {allowed_transitions_for(assessment.state)}",
         )
 
