@@ -30,35 +30,40 @@ from app.services.readiness.measures.governance import (
 
 
 def test_lifecycle_allowed_transitions() -> None:
-    assert can_transition("draft", "computed")
     assert can_transition("computed", "reviewed")
     assert can_transition("reviewed", "certified")
-    assert can_transition("certified", "in_use")
     assert can_transition("certified", "expired")
-    assert can_transition("expired", "re_certify_required")
+    assert can_transition("certified", "rejected")
+    # Fast-path re-cert when measures still pass
+    assert can_transition("expired", "reviewed")
+    # Metadata-only fix shortcut after rejection
+    assert can_transition("rejected", "reviewed")
 
 
 def test_lifecycle_disallowed_transitions() -> None:
-    assert not can_transition("draft", "certified")
     assert not can_transition("computed", "certified")  # must go through reviewed
-    assert not can_transition("re_certify_required", "certified")  # terminal
-    assert not can_transition("in_use", "certified")
+    assert not can_transition("reviewed", "expired")
+    # Deprecated states no longer accepted
+    assert not can_transition("draft", "computed")
+    assert not can_transition("certified", "in_use")
+    assert not can_transition("expired", "re_certify_required")
 
 
 def test_lifecycle_allowed_list() -> None:
     assert "reviewed" in allowed_transitions_for("computed")
+    # Unknown / deprecated state returns no transitions
     assert allowed_transitions_for("re_certify_required") == []
 
 
 def test_lifecycle_transition_raises_on_illegal() -> None:
     a = MagicMock()
     a.id = 1
-    a.state = "draft"
+    a.state = "computed"
     user = MagicMock()
     user.id = 99
     db = MagicMock()
     with pytest.raises(StateTransitionError):
-        transition(db, a, "certified", actor=user)
+        transition(db, a, "certified", actor=user)  # computed → certified blocked
 
 
 def test_lifecycle_transition_updates_state() -> None:

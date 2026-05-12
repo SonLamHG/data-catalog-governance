@@ -925,14 +925,11 @@ export type ReadinessV2PillarScore = {
 };
 
 export type ReadinessV2AssessmentState =
-  | "draft"
   | "computed"
   | "reviewed"
   | "certified"
   | "rejected"
-  | "in_use"
-  | "expired"
-  | "re_certify_required";
+  | "expired";
 
 export type ReadinessV2Assessment = {
   id: number;

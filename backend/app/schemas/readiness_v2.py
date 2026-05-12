@@ -27,14 +27,11 @@ class MeasureMethod(str, Enum):
 
 
 class AssessmentState(str, Enum):
-    draft = "draft"
     computed = "computed"
     reviewed = "reviewed"
     certified = "certified"
     rejected = "rejected"
-    in_use = "in_use"
     expired = "expired"
-    re_certify_required = "re_certify_required"
 
 
 # --- Profile --------------------------------------------------------------

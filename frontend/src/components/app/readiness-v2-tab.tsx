@@ -4,7 +4,6 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
-  Activity,
   Award,
   CheckCircle2,
   Loader2,
@@ -55,7 +54,6 @@ const LIFECYCLE_STEPS: LifecycleStep[] = [
   { key: "computed", label: "Computed", icon: Sparkles },
   { key: "reviewed", label: "Reviewed", icon: CheckCircle2 },
   { key: "certified", label: "Certified", icon: Award },
-  { key: "in_use", label: "In Use", icon: Activity },
   { key: "renewal", label: "Renewal", icon: RefreshCcw },
 ];
 
@@ -67,11 +65,8 @@ function stateToIndex(state: ReadinessV2AssessmentState): number {
       return 1;
     case "certified":
       return 2;
-    case "in_use":
-      return 3;
     case "expired":
-    case "re_certify_required":
-      return 4;
+      return 3;
     default:
       return -1;
   }
@@ -86,8 +81,7 @@ function nextActionIndex(state: ReadinessV2AssessmentState): number | null {
     case "certified":
       return 3;
     case "expired":
-    case "re_certify_required":
-      return 4;
+      return 3;
     default:
       return null;
   }
@@ -474,13 +468,12 @@ function LifecycleSection({
   const handleClick = (_step: LifecycleStep, idx: number) => {
     if (idx === 1) onTransition("reviewed");
     else if (idx === 2) onOpenCertify();
-    else if (idx === 3) onTransition("in_use");
-    else if (idx === 4) onAssess();
+    else if (idx === 3) onAssess();
   };
 
   const showRejectBtn =
     (state === "computed" || state === "reviewed") && canWrite;
-  const showDownload = state === "certified" || state === "in_use";
+  const showDownload = state === "certified" || state === "expired";
 
   return (
     <Card>

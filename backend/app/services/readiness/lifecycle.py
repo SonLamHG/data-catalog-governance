@@ -1,23 +1,22 @@
 """Lifecycle state machine for readiness assessments.
 
 States (matches readiness_assessments_v2.state CHECK constraint):
-    draft → computed → reviewed → certified ⇄ in_use
-                              ↘ rejected
-       ↑                                     ↓
-       └────────── re_assess ────────────────┘
-                                             ↓
-                                         expired (auto by SLA cron)
-                                             ↓
-                                       re_certify_required
+    computed → reviewed → certified → expired (terminal, UI nudges re-assess)
+                  ↑  ↘
+              rejected → computed (force re-AI)
 
 `computed` is the initial state for any new assessment row created by
 assess_service. From there:
 - Steward → reviewed (validates the AI-produced scores).
 - DQO/Steward → certified (must satisfy cert_authority rules).
-- DQO can reject (sends back for re-assess).
-- SLA cron transitions certified → expired after the certificate's expires_at.
-- expired → re_certify_required (informational; UI nudges re-assess).
-- Any state → reassess back to a fresh `computed` (creates new row).
+- DQO can reject; rejected → computed forces a fresh AI rescan, but
+  rejected → reviewed is allowed when the issue was metadata-only and
+  the AI scores still stand.
+- SLA cron transitions certified → expired after the certificate's
+  expires_at; expired → reviewed is a fast-path re-certification when the
+  underlying measures still pass.
+- `re_assess` is a separate action that creates a NEW assessment row in
+  `computed` rather than transitioning an existing one.
 """
 from __future__ import annotations
 
@@ -35,16 +34,13 @@ class StateTransitionError(Exception):
 
 
 # Allowed transitions: from_state → set of valid to_states.
-# `None` source means "any state" (used for re_assess which always creates new row).
+# Re-assess is a separate action that creates a fresh row in `computed`.
 _ALLOWED: dict[str, set[str]] = {
-    "draft": {"computed"},
     "computed": {"reviewed", "rejected"},
     "reviewed": {"certified", "rejected"},
-    "certified": {"in_use", "expired", "rejected"},
-    "in_use": {"expired", "rejected"},
-    "rejected": {"computed"},  # back to start
-    "expired": {"re_certify_required"},
-    "re_certify_required": set(),  # terminal until new assessment
+    "certified": {"expired", "rejected"},
+    "rejected": {"computed", "reviewed"},  # reviewed = metadata-only fix shortcut
+    "expired": {"reviewed"},  # fast-path re-cert when measures still pass
 }
 
 

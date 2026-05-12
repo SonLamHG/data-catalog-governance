@@ -88,7 +88,7 @@ your client should log/alert on these.
 | `blocking_gaps_json` | Aggregate `measure_results[].raw_value` where tier < 3 | Replace UI logic |
 | `recommended_actions_json` | Not 1:1; use `compliance_tags` + per-measure `evidence` | More structured |
 | `model_version` | `computed_by` | v2 records the agent (system/user/llm) |
-| `review_status` | `state` | New states: draft/computed/reviewed/certified/in_use/expired/rejected/re_certify_required |
+| `review_status` | `state` | New states: computed/reviewed/certified/rejected/expired |
 | `confidence` | (not exposed, stored internally) | Phase 6 may surface |
 
 ## Migration recipes

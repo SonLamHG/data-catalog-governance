@@ -77,7 +77,7 @@ def transition_state(
     db: Annotated[Session, Depends(get_db)],
     current_user: Annotated[User, Depends(require_role("admin", "data_steward", "dqo"))],
 ):
-    """Apply a lifecycle transition (review/reject/in_use). Certification has its own endpoint."""
+    """Apply a lifecycle transition (review/reject/re-review). Certification has its own endpoint."""
     assessment = _load_assessment(db, assessment_id)
 
     if body.to_state.value == "certified":
@@ -174,7 +174,7 @@ def download_certificate(
 ):
     """Download a PDF certificate for a certified assessment."""
     assessment = _load_assessment(db, assessment_id)
-    if assessment.state not in ("certified", "in_use", "expired"):
+    if assessment.state not in ("certified", "expired"):
         raise HTTPException(
             status_code=400,
             detail=f"Cannot generate certificate for non-certified assessment (state={assessment.state})",

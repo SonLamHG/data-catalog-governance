@@ -1708,7 +1708,7 @@ export interface components {
          * AssessmentState
          * @enum {string}
          */
-        AssessmentState: "draft" | "computed" | "reviewed" | "certified" | "rejected" | "in_use" | "expired" | "re_certify_required";
+        AssessmentState: "computed" | "reviewed" | "certified" | "rejected" | "expired";
         /** AssessmentV2Response */
         AssessmentV2Response: {
             /** Id */
