@@ -34,7 +34,7 @@ import {
   getReadinessLabel,
   readinessColor,
 } from "@/lib/format";
-import { useTranslations } from "@/lib/i18n";
+import { useTranslations, type TranslationKey } from "@/lib/i18n";
 import {
   Card,
   CardContent,
@@ -163,9 +163,12 @@ export default function DashboardPage() {
             </Card>
           </div>
 
-          {/* Pending review CTA banner */}
+          {/* Pending review banner — single card with split metrics so the
+              steward sees which pool (readiness vs sensitivity) is driving
+              the queue, without two duplicate CTAs going to the same page. */}
           <ReviewBanner
-            count={data.datasets_pending_review}
+            readinessCount={data.pending_readiness_review ?? 0}
+            sensitivityCount={data.pending_sensitivity_review ?? 0}
             t={t}
           />
 
@@ -366,8 +369,17 @@ function DriftWidget({ t }: { t: TFunc }) {
   );
 }
 
-function ReviewBanner({ count, t }: { count: number; t: TFunc }) {
-  const isClean = count === 0;
+function ReviewBanner({
+  readinessCount,
+  sensitivityCount,
+  t,
+}: {
+  readinessCount: number;
+  sensitivityCount: number;
+  t: TFunc;
+}) {
+  const total = readinessCount + sensitivityCount;
+  const isClean = total === 0;
   return (
     <Card
       className={cn(
@@ -384,11 +396,11 @@ function ReviewBanner({ count, t }: { count: number; t: TFunc }) {
           isClean ? "bg-emerald-500" : "bg-primary",
         )}
       />
-      <CardContent className="flex flex-wrap items-center justify-between gap-4 py-1">
-        <div className="flex items-center gap-4">
+      <CardContent className="flex flex-wrap items-center justify-between gap-6 py-1">
+        <div className="flex items-center gap-5">
           <div
             className={cn(
-              "size-12 rounded-xl flex items-center justify-center ring-1",
+              "size-12 rounded-xl flex items-center justify-center ring-1 shrink-0",
               isClean
                 ? "bg-gradient-to-br from-emerald-500/20 to-emerald-500/5 text-emerald-600 ring-emerald-500/30 dark:text-emerald-400"
                 : "bg-gradient-to-br from-primary/25 to-primary/5 text-primary ring-primary/30",
@@ -396,23 +408,25 @@ function ReviewBanner({ count, t }: { count: number; t: TFunc }) {
           >
             <CheckCircle2 className="size-6" />
           </div>
-          <div className="space-y-0.5">
-            <div className="flex items-baseline gap-2">
-              <span
-                className={cn(
-                  "font-heading text-3xl font-semibold tabular-nums tracking-tight",
-                  isClean ? "text-emerald-600 dark:text-emerald-400" : "text-primary",
-                )}
-              >
-                {count}
-              </span>
-              <span className="text-sm font-medium text-foreground/80">
-                {t("dashboard.review.title")}
-              </span>
-            </div>
-            <div className="text-xs text-muted-foreground">
-              {t("dashboard.review.hint")}
-            </div>
+          <div className="text-sm font-medium text-foreground/80">
+            {t("dashboard.review.title")}
+          </div>
+          <div className="flex items-stretch gap-5">
+            <ReviewStat
+              count={readinessCount}
+              titleKey="dashboard.review.readiness.title"
+              hintKey="dashboard.review.readiness.hint"
+              isClean={isClean}
+              t={t}
+            />
+            <div aria-hidden className="w-px bg-border/60 self-stretch" />
+            <ReviewStat
+              count={sensitivityCount}
+              titleKey="dashboard.review.sensitivity.title"
+              hintKey="dashboard.review.sensitivity.hint"
+              isClean={isClean}
+              t={t}
+            />
           </div>
         </div>
         {!isClean && (
@@ -425,6 +439,43 @@ function ReviewBanner({ count, t }: { count: number; t: TFunc }) {
         )}
       </CardContent>
     </Card>
+  );
+}
+
+function ReviewStat({
+  count,
+  titleKey,
+  hintKey,
+  isClean,
+  t,
+}: {
+  count: number;
+  titleKey: TranslationKey;
+  hintKey: TranslationKey;
+  isClean: boolean;
+  t: TFunc;
+}) {
+  return (
+    <div className="space-y-0.5">
+      <div className="flex items-baseline gap-2">
+        <span
+          className={cn(
+            "font-heading text-2xl font-semibold tabular-nums tracking-tight",
+            isClean
+              ? "text-emerald-600 dark:text-emerald-400"
+              : count > 0
+                ? "text-primary"
+                : "text-muted-foreground",
+          )}
+        >
+          {count}
+        </span>
+        <span className="text-xs font-medium text-foreground/70">
+          {t(titleKey)}
+        </span>
+      </div>
+      <div className="text-[11px] text-muted-foreground">{t(hintKey)}</div>
+    </div>
   );
 }
 

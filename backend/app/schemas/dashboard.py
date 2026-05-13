@@ -14,6 +14,8 @@ class DashboardMetrics(BaseModel):
     datasets_missing_description: int
     datasets_missing_owner: int
     datasets_pending_review: int
+    pending_readiness_review: int = 0
+    pending_sensitivity_review: int = 0
     recent_violations_count: int
 
 
