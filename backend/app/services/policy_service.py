@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Callable
 
-from sqlalchemy import func
+from sqlalchemy import distinct, func, select, union
 from sqlalchemy.orm import Session
 
 from app.models.dataset import Dataset
@@ -62,12 +62,28 @@ def get_dashboard_metrics(db: Session) -> dict:
     ).count()
     missing_owner = db.query(Dataset).filter(Dataset.owner_id.is_(None)).count()
 
-    pending_review = db.query(ReadinessAssessment).filter(
+    # Pending review counts — deduped by dataset_id so a dataset re-run
+    # through AI multiple times still counts as ONE pending item per pool.
+    # This is the number a steward cares about ("how many datasets need
+    # me to touch them"), not the raw record count.
+    pending_readiness = db.query(
+        func.count(distinct(ReadinessAssessment.dataset_id))
+    ).filter(ReadinessAssessment.review_status == "pending").scalar() or 0
+
+    pending_sensitivity = db.query(
+        func.count(distinct(SensitivityClassification.dataset_id))
+    ).filter(SensitivityClassification.review_status == "pending").scalar() or 0
+
+    # Combined: distinct datasets across BOTH pools (a dataset with both
+    # readiness + sensitivity pending counts once here, not twice).
+    readiness_ids = select(ReadinessAssessment.dataset_id.label("dataset_id")).where(
         ReadinessAssessment.review_status == "pending"
-    ).count()
-    pending_review += db.query(SensitivityClassification).filter(
+    )
+    sensitivity_ids = select(SensitivityClassification.dataset_id.label("dataset_id")).where(
         SensitivityClassification.review_status == "pending"
-    ).count()
+    )
+    pending_union = union(readiness_ids, sensitivity_ids).subquery()
+    pending_review = db.query(func.count(distinct(pending_union.c.dataset_id))).scalar() or 0
 
     violations_count = db.query(PolicyViolation).filter(
         PolicyViolation.status == "open"
@@ -82,6 +98,8 @@ def get_dashboard_metrics(db: Session) -> dict:
         "datasets_missing_description": missing_desc,
         "datasets_missing_owner": missing_owner,
         "datasets_pending_review": pending_review,
+        "pending_readiness_review": pending_readiness,
+        "pending_sensitivity_review": pending_sensitivity,
         "recent_violations_count": violations_count,
     }
 
