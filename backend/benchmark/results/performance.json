@@ -1,0 +1,35 @@
+{
+  "readiness": {
+    "n": 10,
+    "mean_ms": 30.4,
+    "p50_ms": 25.9,
+    "p95_ms": 35.4,
+    "min_ms": 22.7,
+    "max_ms": 68.8,
+    "pass": true,
+    "target": "P95 < 30 000ms",
+    "test": "readiness_assessment"
+  },
+  "rules_classification": {
+    "n": 10,
+    "mean_ms": 0.0,
+    "p50_ms": 0.0,
+    "p95_ms": 0.0,
+    "min_ms": 0.0,
+    "max_ms": 0.0,
+    "pass": true,
+    "target": "P95 < 500ms (rules are pure-Python, no I/O)",
+    "test": "rules_classification"
+  },
+  "llm_classification": {
+    "n": 10,
+    "mean_ms": 8555.9,
+    "p50_ms": 8116.6,
+    "p95_ms": 11879.4,
+    "min_ms": 4555.7,
+    "max_ms": 16212.1,
+    "pass": true,
+    "target": "P95 < 20 000ms",
+    "test": "llm_classification"
+  }
+}

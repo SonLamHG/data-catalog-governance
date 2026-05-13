@@ -1,0 +1,162 @@
+{
+  "idempotency": {
+    "test": "idempotency",
+    "dataset_id": 28,
+    "dataset_name": "sales_daily",
+    "n_runs": 5,
+    "scores": [
+      34.12,
+      34.12,
+      34.12,
+      34.12,
+      34.12
+    ],
+    "mean": 34.12,
+    "std_dev": 0.0,
+    "max_delta": 0.0,
+    "elapsed_s": 0.21,
+    "pass": true,
+    "target": "max_delta < 1.0"
+  },
+  "monotonicity": {
+    "test": "monotonicity",
+    "dataset_id": 28,
+    "dataset_name": "sales_daily",
+    "baseline": {
+      "overall": 34.12,
+      "pillar_B": 32.0
+    },
+    "after_description_added": {
+      "overall": 43.12,
+      "pillar_B": 62.0
+    },
+    "after_tags_added": {
+      "overall": 45.52,
+      "pillar_B": 70.0
+    },
+    "description_raised_pillar_B": true,
+    "tags_raised_overall": true,
+    "violations": 0,
+    "pass": true,
+    "target": "no monotonicity violations"
+  },
+  "cross_profile": {
+    "test": "cross_profile",
+    "dataset_id": 28,
+    "dataset_name": "sales_daily",
+    "profiles_tested": 4,
+    "scores_by_profile": {
+      "ml_training": {
+        "overall_score": 32.75,
+        "overall_tier": 0,
+        "pillar_scores": {
+          "A": {
+            "score": 0.0,
+            "tier": 0
+          },
+          "B": {
+            "score": 40.0,
+            "tier": 0
+          },
+          "C": {
+            "score": 66.67,
+            "tier": 0
+          },
+          "D": {
+            "score": 75.0,
+            "tier": 0
+          },
+          "E": {
+            "score": 0.0,
+            "tier": 0
+          }
+        }
+      },
+      "ml_inference": {
+        "overall_score": 37.33,
+        "overall_tier": 0,
+        "pillar_scores": {
+          "A": {
+            "score": 0.0,
+            "tier": 0
+          },
+          "B": {
+            "score": 40.0,
+            "tier": 0
+          },
+          "C": {
+            "score": 66.67,
+            "tier": 0
+          },
+          "D": {
+            "score": 77.78,
+            "tier": 0
+          },
+          "E": {
+            "score": 0.0,
+            "tier": 0
+          }
+        }
+      },
+      "analytics_bi": {
+        "overall_score": 34.12,
+        "overall_tier": 0,
+        "pillar_scores": {
+          "A": {
+            "score": 0.0,
+            "tier": 0
+          },
+          "B": {
+            "score": 32.0,
+            "tier": 0
+          },
+          "C": {
+            "score": 71.43,
+            "tier": 0
+          },
+          "D": {
+            "score": 66.67,
+            "tier": 0
+          },
+          "E": {
+            "score": 0.0,
+            "tier": 0
+          }
+        }
+      },
+      "exploration": {
+        "overall_score": 45.87,
+        "overall_tier": 0,
+        "pillar_scores": {
+          "A": {
+            "score": 0.0,
+            "tier": 0
+          },
+          "B": {
+            "score": 48.0,
+            "tier": 0
+          },
+          "C": {
+            "score": 66.67,
+            "tier": 0
+          },
+          "D": {
+            "score": 66.67,
+            "tier": 0
+          },
+          "E": {
+            "score": 0.0,
+            "tier": 0
+          }
+        }
+      }
+    },
+    "score_range": {
+      "min": 32.75,
+      "max": 45.87,
+      "variance": 13.12
+    },
+    "pass": true,
+    "target": "scores differ across profiles (weights matter)"
+  }
+}

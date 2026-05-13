@@ -138,10 +138,8 @@ def assess(
     agg = aggregate(rows, profile, dataset)
 
     # ---- Persist ---------------------------------------------------------
-    # `reviewing` is the initial state: an assessment that just computed
-    # immediately opens the review gate (Steward/DQO sees Approve/Reject).
-    # `computed` remains in the lifecycle enum as a recovery state for
-    # interrupted assess runs but is not used as the default entry point.
+    # Initial state is 'computed': the assessment has been freshly computed
+    # and is now pending steward/DQO review before certification.
     assessment = ReadinessAssessmentV2(
         dataset_id=dataset_id,
         profile_id=profile.id,
@@ -149,7 +147,7 @@ def assess(
         score=round(agg.score, 2),
         veto_failed=agg.veto_failed or None,
         pillar_scores={k: v.as_dict() for k, v in agg.pillar_scores.items()},
-        state="reviewing",
+        state="computed",
         computed_at=datetime.now(timezone.utc),
         computed_by=computed_by,
     )
