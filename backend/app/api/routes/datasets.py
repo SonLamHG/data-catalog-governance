@@ -12,7 +12,7 @@ from app.models.dataset import Dataset, DatasetColumn, DatasetTag
 from app.models.dataset_source import DatasetSourceConnection
 from app.models.user import User
 from app.repositories import dataset_repo
-from app.services import audit_service, connection_service
+from app.services import audit_service, connection_service, masking_service
 from app.services.readiness.connectors.base import ConnectorError, get_connector
 from app.schemas.common import PaginatedResponse
 from app.schemas.dataset import (
@@ -22,6 +22,7 @@ from app.schemas.dataset import (
     DatasetSummary,
     DatasetUpdateRequest,
 )
+from app.schemas.preview import DatasetPreviewResponse, PreviewColumnMeta
 from app.models.operations import ImportJob
 from app.schemas.import_job import ImportJobResult
 from app.schemas.lineage import LineageEdge as LineageEdgeSchema, LineageGraphResponse
@@ -440,6 +441,127 @@ def _stream_rows_as_csv(
         yield tail.encode("utf-8")
 
 
+def _resolve_connector_for_dataset(ds: Dataset, db: Session):
+    """Shared lookup used by /preview and /data — returns (src, connector).
+
+    Raises HTTPException with the same status codes both endpoints already
+    documented, so callers can let the exception propagate.
+    """
+    src = (
+        db.query(DatasetSourceConnection)
+        .filter(DatasetSourceConnection.dataset_id == ds.id)
+        .first()
+    )
+    if src is None:
+        raise HTTPException(
+            status_code=409,
+            detail="Dataset has no source connection registered — cannot read data",
+        )
+    try:
+        dsn = connection_service.resolve_connection_dsn(src)
+        connector = get_connector(src.connector_type, dsn)
+    except ConnectorError as exc:
+        raise HTTPException(status_code=500, detail=str(exc))
+    return src, connector
+
+
+# Preview is a *teaser* — 10-20 sample rows so a catalog browser can
+# tell if the dataset is what they're looking for, not a data viewer.
+# Anyone who needs the full thing goes through /data with an approved
+# access request.
+PREVIEW_DEFAULT_SIZE = 10
+PREVIEW_MAX_SIZE = 20
+
+
+@router.get("/{dataset_id}/preview", response_model=DatasetPreviewResponse)
+def preview_dataset(
+    dataset_id: int,
+    limit: int = Query(PREVIEW_DEFAULT_SIZE, ge=1, le=PREVIEW_MAX_SIZE),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Sample rows with PII masking applied per-column.
+
+    Same access gate as `/data` (dataset_access). Masking is based on the
+    caller's role + heuristic PII detection on column names. Admin users
+    see raw values; everyone else sees masked PII columns regardless of
+    dataset sensitivity_level.
+
+    The response is intentionally NOT a stream — preview is bounded to
+    `PREVIEW_MAX_SIZE` rows, so we can render column-level mask metadata
+    in the same payload (FE wants both rows and the "this column was
+    masked" badge in one round-trip).
+    """
+    ds = db.get(Dataset, dataset_id)
+    if ds is None:
+        raise HTTPException(status_code=404, detail="Dataset not found")
+
+    check_dataset_access(dataset_id, current_user, db)
+
+    if not ds.columns:
+        raise HTTPException(
+            status_code=409,
+            detail="Dataset has no columns registered — cannot preview",
+        )
+
+    src, connector = _resolve_connector_for_dataset(ds, db)
+
+    user_role_names = [r.name for r in current_user.roles]
+    column_names = [c.column_name for c in ds.columns]
+    policy = masking_service.build_policy(column_names, user_role_names)
+    masked_for_role = any(p.masked for p in policy.values())
+
+    try:
+        sample = connector.sample(src.source_table, size=limit)
+    except ConnectorError as exc:
+        raise HTTPException(status_code=500, detail=str(exc))
+
+    masked_rows = [masking_service.mask_row(r, policy) for r in sample.rows]
+
+    column_meta = [
+        PreviewColumnMeta(
+            column_name=c.column_name,
+            data_type=c.data_type,
+            pii_type=policy[c.column_name].pii_type.value,
+            masked=policy[c.column_name].masked,
+        )
+        for c in ds.columns
+    ]
+
+    disclosure: str | None = None
+    if masked_for_role:
+        disclosure = (
+            "Some columns are masked because they appear to contain personal data. "
+            "Request elevated access if you need raw values for an authorised purpose."
+        )
+
+    audit_service.log(
+        db,
+        actor_id=current_user.id,
+        action="preview_data",
+        entity_type="dataset",
+        entity_id=dataset_id,
+        payload={
+            "sample_size": sample.sample_size,
+            "strategy": sample.sampling_strategy,
+            "masked_for_role": masked_for_role,
+            "masked_columns": [c for c, p in policy.items() if p.masked],
+        },
+    )
+    db.commit()
+
+    return DatasetPreviewResponse(
+        dataset_id=ds.id,
+        columns=column_meta,
+        rows=masked_rows,
+        total_rows=sample.total_rows,
+        sample_size=sample.sample_size,
+        sampling_strategy=sample.sampling_strategy,
+        masked_for_role=masked_for_role,
+        masking_disclosure=disclosure,
+    )
+
+
 @router.get("/{dataset_id}/data")
 def download_dataset_data(
     dataset_id: int,
@@ -462,29 +584,14 @@ def download_dataset_data(
 
     check_dataset_access(dataset_id, current_user, db)
 
-    src = (
-        db.query(DatasetSourceConnection)
-        .filter(DatasetSourceConnection.dataset_id == dataset_id)
-        .first()
-    )
-    if src is None:
-        raise HTTPException(
-            status_code=409,
-            detail="Dataset has no source connection registered — cannot stream data",
-        )
-
-    try:
-        dsn = connection_service.resolve_connection_dsn(src)
-        connector = get_connector(src.connector_type, dsn)
-    except ConnectorError as exc:
-        raise HTTPException(status_code=500, detail=str(exc))
-
     header = [c.column_name for c in ds.columns]
     if not header:
         raise HTTPException(
             status_code=409,
             detail="Dataset has no columns registered — cannot stream data",
         )
+
+    src, connector = _resolve_connector_for_dataset(ds, db)
 
     audit_service.log(
         db,

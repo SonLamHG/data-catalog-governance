@@ -4,7 +4,7 @@ import { use, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, ArrowLeft, CheckCircle, Clock, Database, Lock, Sparkles, Loader2, ShieldCheck, Trash2, Upload, XCircle, ChevronDown, ChevronUp } from "lucide-react";
+import { AlertTriangle, ArrowLeft, CheckCircle, Clock, Database, Download, Lock, Sparkles, Loader2, ShieldCheck, Trash2, Upload, XCircle, ChevronDown, ChevronUp } from "lucide-react";
 import { toast } from "sonner";
 
 import { ApiError } from "@/lib/api";
@@ -48,6 +48,7 @@ import { LineageGraph } from "@/components/app/lineage-graph";
 import { LineageList } from "@/components/app/lineage-list";
 import { ReadinessV2Tab } from "@/components/app/readiness-v2-tab";
 import { MetadataTab } from "@/components/app/metadata-tab";
+import { DatasetPreviewTab } from "@/components/app/dataset-preview-tab";
 import { EmptyState } from "@/components/app/empty-state";
 import { ConnectionStatusCard } from "@/components/app/connection-status-card";
 import { useAuth } from "@/lib/auth";
@@ -144,6 +145,8 @@ function ViewerActionPanel({
   sensitivityLevel,
   existingRequest,
   onRequestSubmitted,
+  onDownloadData,
+  downloadingData,
   t,
 }: {
   datasetId: number;
@@ -151,18 +154,44 @@ function ViewerActionPanel({
   sensitivityLevel: string | null | undefined;
   existingRequest: import("@/lib/endpoints").AccessRequestResponse | undefined;
   onRequestSubmitted: () => void;
+  onDownloadData: () => void;
+  downloadingData: boolean;
   t: ReturnType<typeof useTranslations>;
 }) {
   const needsRequest = RESTRICTED_LEVELS.includes(sensitivityLevel ?? "");
 
-  function renderAccessStatus() {
-    if (!needsRequest) {
-      return (
+  function renderDownloadButton(statusLabelKey: "dataset.access.free" | "dataset.actions.approved") {
+    // Approved/free state: show the access state as a small inline confirmation
+    // chip, and a primary Download CTA right next to it — that's the natural
+    // next step after access is granted.
+    return (
+      <div className="flex items-center gap-3 flex-wrap">
         <span className="inline-flex items-center gap-1.5 text-sm text-emerald-600 dark:text-emerald-400 font-medium">
           <CheckCircle className="h-4 w-4" />
-          {t("dataset.access.free")}
+          {t(statusLabelKey)}
         </span>
-      );
+        <Button
+          size="sm"
+          onClick={onDownloadData}
+          disabled={downloadingData}
+          className="gap-1.5"
+        >
+          {downloadingData ? (
+            <Loader2 className="size-3.5 animate-spin" />
+          ) : (
+            <Download className="size-3.5" />
+          )}
+          {downloadingData
+            ? t("dataset.actions.downloadingData")
+            : t("dataset.actions.downloadData")}
+        </Button>
+      </div>
+    );
+  }
+
+  function renderAccessStatus() {
+    if (!needsRequest) {
+      return renderDownloadButton("dataset.access.free");
     }
     if (!existingRequest) {
       return (
@@ -187,12 +216,7 @@ function ViewerActionPanel({
       );
     }
     if (existingRequest.status === "approved") {
-      return (
-        <span className="inline-flex items-center gap-1.5 text-sm text-emerald-600 dark:text-emerald-400 font-medium">
-          <CheckCircle className="h-4 w-4" />
-          {t("dataset.actions.approved")}
-        </span>
-      );
+      return renderDownloadButton("dataset.actions.approved");
     }
     return (
       <div className="flex flex-col gap-1.5">
@@ -254,6 +278,30 @@ export default function DatasetDetailPage({
   const [lineageView, setLineageView] = useState<"graph" | "list">("graph");
   const [activeTab, setActiveTab] = useState<string>("readiness");
   const [showDelete, setShowDelete] = useState(false);
+  const [downloadingData, setDownloadingData] = useState(false);
+
+  async function handleDownloadData(slug: string) {
+    setDownloadingData(true);
+    try {
+      const { blobUrl, filename } = await endpoints.datasets.dataDownload(
+        datasetId,
+        slug,
+      );
+      const link = document.createElement("a");
+      link.href = blobUrl;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(blobUrl);
+    } catch (err) {
+      toast.error(t("dataset.actions.downloadFailed"), {
+        description: err instanceof Error ? err.message : undefined,
+      });
+    } finally {
+      setDownloadingData(false);
+    }
+  }
 
   const query = useQuery({
     queryKey: ["dataset", datasetId],
@@ -419,6 +467,20 @@ export default function DatasetDetailPage({
             <Button
               variant="outline"
               size="sm"
+              onClick={() => handleDownloadData(ds.slug)}
+              disabled={downloadingData}
+              className="gap-1.5"
+            >
+              {downloadingData ? (
+                <Loader2 className="size-3.5 animate-spin" />
+              ) : (
+                <Download className="size-3.5" />
+              )}
+              {t("dataset.actions.downloadData")}
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
               onClick={() => setShowDelete(true)}
               className="text-red-600 hover:text-red-700 hover:bg-red-50 border-red-200"
               title={t("dataset_delete.menu")}
@@ -437,6 +499,8 @@ export default function DatasetDetailPage({
           sensitivityLevel={ds.sensitivity_level ?? null}
           existingRequest={myRequestForDataset}
           onRequestSubmitted={() => myRequestsQuery.refetch()}
+          onDownloadData={() => handleDownloadData(ds.slug)}
+          downloadingData={downloadingData}
           t={t}
         />
       )}
@@ -473,6 +537,7 @@ export default function DatasetDetailPage({
             {t("detail.tab.readiness")}
           </TabsTrigger>
           <TabsTrigger value="schema">{t("detail.tab.schema")}</TabsTrigger>
+          <TabsTrigger value="sample">{t("detail.tab.sample")}</TabsTrigger>
           <TabsTrigger value="sensitivity">
             {t("detail.tab.sensitivity")}
           </TabsTrigger>
@@ -546,6 +611,13 @@ export default function DatasetDetailPage({
               </Table>
             </div>
           )}
+        </TabsContent>
+
+        <TabsContent value="sample" className="pt-4">
+          <DatasetPreviewTab
+            datasetId={datasetId}
+            accessDenied={isViewer && !!ds.access_denied}
+          />
         </TabsContent>
 
         <TabsContent value="readiness" className="pt-4 space-y-4">
