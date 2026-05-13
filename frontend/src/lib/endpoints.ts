@@ -44,6 +44,26 @@ export type {
   ImportJobResult,
 };
 
+// /datasets/{id}/preview — declared manually until the OpenAPI types regen
+// picks up the new route (then this should switch to `paths["/api/v1/datasets/{dataset_id}/preview"]...`).
+export type PreviewColumnMeta = {
+  column_name: string;
+  data_type: string;
+  pii_type: string;
+  masked: boolean;
+};
+
+export type DatasetPreviewResponse = {
+  dataset_id: number;
+  columns: PreviewColumnMeta[];
+  rows: Array<Record<string, unknown>>;
+  total_rows: number;
+  sample_size: number;
+  sampling_strategy: "full" | "random" | "stratified";
+  masked_for_role: boolean;
+  masking_disclosure: string | null;
+};
+
 export type DatasetListParams = {
   page?: number;
   page_size?: number;
@@ -116,6 +136,10 @@ export const endpoints = {
     enrich: (id: number) =>
       api<DatasetDetail>(`/datasets/${id}/enrich`, {
         method: "POST",
+      }),
+    preview: (id: number, limit = 10) =>
+      api<DatasetPreviewResponse>(`/datasets/${id}/preview`, {
+        query: { limit },
       }),
     delete: (id: number) =>
       api<DatasetDeleteResponse>(`/datasets/${id}`, { method: "DELETE" }),

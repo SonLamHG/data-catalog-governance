@@ -198,8 +198,11 @@ class PostgresConnector:
             strategy = "stratified"
         else:
             # System sampling is fast for large tables; falls back to random
-            # selection within sampled blocks.
-            ratio = min(100.0, max(0.001, (size / total) * 100.0 * 2))  # over-sample 2x
+            # selection within sampled blocks. Over-sample 10× and floor the
+            # ratio at 1% — TABLESAMPLE SYSTEM picks whole pages, so a tiny
+            # ratio on a small/medium table easily rounds to zero pages and
+            # returns no rows. The floor keeps the page count reliably > 0.
+            ratio = min(100.0, max(1.0, (size / total) * 100.0 * 10))
             sql = (
                 f"SELECT * FROM {qtable} TABLESAMPLE SYSTEM ({ratio}) "
                 f"ORDER BY random() LIMIT :n"
@@ -213,6 +216,18 @@ class PostgresConnector:
                 {c: v for c, v in zip(cols, row) if not c.startswith("_")}
                 for row in result
             ]
+            # Defence-in-depth: on huge tables, even the floored ratio can
+            # round to zero pages. If TABLESAMPLE came back empty, fall back
+            # to plain ORDER BY random() so preview never silently shows 0
+            # rows on a non-empty table.
+            if not rows and strategy == "random":
+                fallback_sql = f"SELECT * FROM {qtable} ORDER BY random() LIMIT :n"
+                result = conn.execute(text(fallback_sql), {"n": size})
+                cols = list(result.keys())
+                rows = [
+                    {c: v for c, v in zip(cols, row) if not c.startswith("_")}
+                    for row in result
+                ]
 
         return SampleResult(
             rows=rows,
