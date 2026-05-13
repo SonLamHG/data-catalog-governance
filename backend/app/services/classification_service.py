@@ -16,6 +16,7 @@ Reference:
 
 import json
 import logging
+import re
 from pathlib import Path
 
 from sqlalchemy.orm import Session
@@ -54,6 +55,11 @@ PII_SIGNALS: dict[str, list[str]] = {
         "retina", "iris_scan", "voice_print", "dna", "genetic",
         # ISO 27701 §7.4 — Criminal records
         "criminal_record", "conviction", "arrest_record",
+        # ISO 27701 §7.4 — Special categories (GDPR Article 9): must be restricted, not confidential
+        "race", "ethnicity", "ethnic", "nationality_origin",
+        "religion", "religious", "political_view", "political_opinion",
+        "sexual_orientation", "gender_identity",
+        "union_membership", "trade_union",
     ],
     "confidential": [
         # ISO 27701 §7.3 — Standard personal data (PII)
@@ -65,11 +71,6 @@ PII_SIGNALS: dict[str, list[str]] = {
         "ip_address", "device_id", "user_agent",
         "location", "latitude", "longitude",
         "password", "passwd", "secret",
-        # ISO 27701 §7.4 — Special categories: demographic / beliefs
-        "race", "ethnicity", "ethnic", "nationality_origin",
-        "religion", "religious", "political_view", "political_opinion",
-        "sexual_orientation", "gender_identity",
-        "union_membership", "trade_union",
     ],
 }
 
@@ -137,6 +138,19 @@ CLASSIFICATION_JSON_SCHEMA = {
 }
 
 
+def _token_match(token: str, text: str, normalized_text: str) -> bool:
+    """Word-boundary aware token matching.
+
+    Compound tokens (containing '_') use original-text substring match because
+    word boundaries don't cross underscores in Python regex.
+    Simple tokens use normalized text (underscores/hyphens replaced with spaces)
+    with \\b anchors so "age" does not match inside "manager" or "storage".
+    """
+    if "_" in token:
+        return token in text
+    return bool(re.search(r"\b" + re.escape(token) + r"\b", normalized_text))
+
+
 def _load_system_prompt() -> str:
     prompt_file = (
         Path(__file__).parent.parent / "prompts" / "classification" / "system_v2.txt"
@@ -167,10 +181,11 @@ def _run_rules_precheck(
     all_col_text = " ".join(
         f"{c.column_name} {c.description or ''}".lower() for c in columns
     )
+    normalized_col_text = all_col_text.replace("_", " ").replace("-", " ")
 
     # Check restricted signals (highest priority — check first, short-circuit)
     for token in PII_SIGNALS["restricted"]:
-        if token in all_col_text:
+        if _token_match(token, all_col_text, normalized_col_text):
             signals.append(
                 f"Phát hiện tín hiệu dữ liệu nhạy cảm cao (ISO 27001 A.5.12): '{token}'"
             )
@@ -179,7 +194,7 @@ def _run_rules_precheck(
     # Check confidential signals only if not already restricted
     if label_floor != "restricted":
         for token in PII_SIGNALS["confidential"]:
-            if token in all_col_text:
+            if _token_match(token, all_col_text, normalized_col_text):
                 signals.append(f"Phát hiện tín hiệu PII (ISO 27701 §7.3/§7.4): '{token}'")
                 if label_floor in ("public", "internal"):
                     label_floor = "confidential"
@@ -205,12 +220,12 @@ def _run_rules_precheck(
     # Determine personal_data_category per ISO/IEC 27701:2019
     personal_data_category = "none"
     for token in SENSITIVE_PD_TOKENS:
-        if token in all_col_text:
+        if _token_match(token, all_col_text, normalized_col_text):
             personal_data_category = "sensitive_personal_data"
             break
     if personal_data_category == "none":
         for token in STANDARD_PD_TOKENS:
-            if token in all_col_text:
+            if _token_match(token, all_col_text, normalized_col_text):
                 personal_data_category = "personal_data"
                 break
 
