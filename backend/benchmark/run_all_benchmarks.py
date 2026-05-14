@@ -66,6 +66,11 @@ def _run_b4(n: int, skip_llm: bool) -> dict:
     return results
 
 
+def _run_b6(skip_llm: bool) -> dict:
+    import benchmark.run_cost_benchmark as m
+    return m.main(no_llm=skip_llm)
+
+
 def _run_b5(apply: bool) -> dict:
     import benchmark.run_governance_impact as m
 
@@ -95,6 +100,7 @@ def _generate_markdown(all_results: dict, run_at: str) -> str:
     b3 = all_results.get("b3", {})
     b4 = all_results.get("b4", {})
     b5 = all_results.get("b5", {})
+    b6 = all_results.get("b6", {})
 
     b1_rules = b1.get("rules_only", {})
     b1_hybrid = b1.get("hybrid", {})
@@ -154,6 +160,17 @@ def _generate_markdown(all_results: dict, run_at: str) -> str:
     lines.append(
         f"| B5 | Governance Impact | {'✅ PASS' if b5_delta else '❌ FAIL'} | "
         f"Classification +{cls_delta}% |"
+    )
+
+    # B6
+    b6_token = b6.get("token_usage", {})
+    b6_cls = b6_token.get("classification", {})
+    b6_enr = b6_token.get("enrichment", {})
+    b6_estimated = b6_token.get("estimated", False)
+    lines.append(
+        f"| B6 | AI Cost Analysis | {'✅ PASS' if b6_token else 'SKIP'} | "
+        f"Cls=${b6_cls.get('avg_cost_usd', 0):.6f}/call{'*' if b6_estimated else ''} "
+        f"Enr=${b6_enr.get('avg_cost_usd', 0):.6f}/call{'*' if b6_estimated else ''} |"
     )
 
     lines += [
@@ -302,6 +319,79 @@ def _generate_markdown(all_results: dict, run_at: str) -> str:
         for item in b5_pii.get("pii_datasets", [])[:8]:
             lines.append(f"  - `{item['dataset']}` → **{item['label']}** ({item['pii_signals']} signals)")
 
+    # B6 section
+    b6_proj = b6.get("scale_projections", [])
+    b6_model_cmp = b6.get("model_comparison", [])
+    lines += [
+        "",
+        "---",
+        "",
+        "## B6: AI Cost Analysis",
+        "",
+    ]
+    if b6_token and not b6_token.get("skipped"):
+        estimated_note = " *(estimated — no live API calls)*" if b6_token.get("estimated") else ""
+        lines += [
+            f"### Token Usage per Operation{estimated_note}",
+            "",
+            "| Operation | Model | Avg Prompt Tokens | Avg Completion Tokens | Avg Total | Cost/call |",
+            "|-----------|-------|------------------|-----------------------|-----------|-----------|",
+        ]
+        for op in ["classification", "enrichment"]:
+            d = b6_token.get(op, {})
+            lines.append(
+                f"| {op} | {d.get('model', 'N/A')} | {d.get('avg_prompt_tokens', 0):.0f} | "
+                f"{d.get('avg_completion_tokens', 0):.0f} | {d.get('avg_total_tokens', 0):.0f} | "
+                f"${d.get('avg_cost_usd', 0):.6f} |"
+            )
+
+        if b6_model_cmp:
+            lines += [
+                "",
+                "### Model Comparison (classification task)",
+                "",
+                "| Model | Accuracy | PII Recall | P95 Latency | Cost/call | Mode |",
+                "|-------|----------|------------|-------------|-----------|------|",
+            ]
+            for row in b6_model_cmp:
+                acc = f"{row['accuracy']:.0%}" if row.get('accuracy') is not None else "N/A"
+                pii = f"{row['pii_recall']:.0%}" if row.get('pii_recall') is not None else "N/A"
+                lat = f"{row['p95_latency_ms']:.0f}ms" if row.get('p95_latency_ms') is not None else "async"
+                lines.append(
+                    f"| {row['model']} | {acc} | {pii} | {lat} | ${row.get('cost_per_call_usd', 0):.6f} | {row.get('notes', '')} |"
+                )
+
+        if b6_proj:
+            lines += [
+                "",
+                "### Scale-Up Cost Projection",
+                "",
+                "> Assumptions: 1 classification + 1 enrichment at onboard; monthly re-scan = 1 classification/dataset.",
+                "> Batch API saves 50%. Manual effort: 20 min/dataset × $40/hr analyst.",
+                "",
+                "| Scale | Datasets | Onboard Cost | Onboard (Batch) | Monthly Re-scan | Manual Equiv | ROI vs Manual |",
+                "|-------|----------|-------------|-----------------|-----------------|-------------|---------------|",
+            ]
+            for p in b6_proj:
+                roi = f"{p['roi_vs_manual_pct']:.1f}%" if p.get('roi_vs_manual_pct') is not None else "N/A"
+                lines.append(
+                    f"| {p['label']} | {p['datasets']:,} | ${p['onboard_cost_usd']:.2f} | "
+                    f"${p['onboard_cost_batch_usd']:.2f} | ${p['monthly_rescan_cost_usd']:.4f} | "
+                    f"${p['manual_equivalent_cost_usd']:.2f} | {roi} |"
+                )
+
+        pricing = b6.get("pricing_reference", {})
+        if pricing:
+            lines += [
+                "",
+                "### OpenAI Pricing Reference (2025-05)",
+                "",
+                "| Model | Input $/1M tokens | Output $/1M tokens |",
+                "|-------|-------------------|-------------------|",
+            ]
+            for m, p in pricing.items():
+                lines.append(f"| {m} | ${p['input']} | ${p['output']} |")
+
     lines += [
         "",
         "---",
@@ -342,6 +432,9 @@ def main():
 
     print("\n>>> B5: Governance Impact")
     all_results["b5"] = _run_b5(apply=args.apply)
+
+    print("\n>>> B6: AI Cost Analysis")
+    all_results["b6"] = _run_b6(skip_llm=args.skip_llm)
 
     # Save raw JSON
     raw_out = RESULTS_DIR / "all_benchmarks.json"

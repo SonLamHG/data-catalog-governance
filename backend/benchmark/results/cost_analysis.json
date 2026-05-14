@@ -1,0 +1,183 @@
+{
+  "test": "ai_cost_analysis",
+  "token_usage": {
+    "n_calls": 3,
+    "classification": {
+      "model": "gpt-4o-mini",
+      "avg_prompt_tokens": 2272.0,
+      "avg_completion_tokens": 214.0,
+      "avg_total_tokens": 2486.0,
+      "avg_latency_ms": 5702.1,
+      "avg_cost_usd": 0.0004692,
+      "raw": [
+        {
+          "prompt_tokens": 2303,
+          "completion_tokens": 224,
+          "total_tokens": 2527,
+          "cost_usd": 0.00047985,
+          "latency_ms": 6589.1
+        },
+        {
+          "prompt_tokens": 2242,
+          "completion_tokens": 208,
+          "total_tokens": 2450,
+          "cost_usd": 0.0004611,
+          "latency_ms": 4785.9
+        },
+        {
+          "prompt_tokens": 2271,
+          "completion_tokens": 210,
+          "total_tokens": 2481,
+          "cost_usd": 0.00046665,
+          "latency_ms": 5731.3
+        }
+      ]
+    },
+    "enrichment": {
+      "model": "gpt-4o",
+      "avg_prompt_tokens": 589.0,
+      "avg_completion_tokens": 135.3,
+      "avg_total_tokens": 724.3,
+      "avg_latency_ms": 2132.9,
+      "avg_cost_usd": 0.004975,
+      "raw": [
+        {
+          "prompt_tokens": 631,
+          "completion_tokens": 146,
+          "total_tokens": 777,
+          "cost_usd": 0.005345,
+          "latency_ms": 2338.4
+        },
+        {
+          "prompt_tokens": 611,
+          "completion_tokens": 138,
+          "total_tokens": 749,
+          "cost_usd": 0.005125,
+          "latency_ms": 1999.1
+        },
+        {
+          "prompt_tokens": 525,
+          "completion_tokens": 122,
+          "total_tokens": 647,
+          "cost_usd": 0.004455,
+          "latency_ms": 2061.2
+        }
+      ]
+    }
+  },
+  "model_comparison": [
+    {
+      "model": "gpt-4o-mini",
+      "accuracy": 0.9,
+      "pii_recall": 1.0,
+      "p95_latency_ms": 6771,
+      "cost_per_call_usd": 0.0004692,
+      "batch_mode": false,
+      "notes": "real-time API"
+    },
+    {
+      "model": "gpt-4o-mini-batch",
+      "accuracy": 0.9,
+      "pii_recall": 1.0,
+      "p95_latency_ms": null,
+      "cost_per_call_usd": 0.0002346,
+      "batch_mode": true,
+      "notes": "50% off vs real-time"
+    },
+    {
+      "model": "gpt-4o",
+      "accuracy": null,
+      "pii_recall": null,
+      "p95_latency_ms": null,
+      "cost_per_call_usd": 0.01457,
+      "batch_mode": false,
+      "notes": "real-time API"
+    },
+    {
+      "model": "gpt-4o-batch",
+      "accuracy": null,
+      "pii_recall": null,
+      "p95_latency_ms": null,
+      "cost_per_call_usd": 0.007285,
+      "batch_mode": true,
+      "notes": "50% off vs real-time"
+    }
+  ],
+  "scale_projections": [
+    {
+      "label": "Current (pilot)",
+      "datasets": 14,
+      "onboard_cost_usd": 0.0762,
+      "onboard_cost_batch_usd": 0.0381,
+      "monthly_rescan_cost_usd": 0.0066,
+      "monthly_rescan_cost_batch_usd": 0.0033,
+      "manual_equivalent_cost_usd": 186.67,
+      "roi_vs_manual_pct": 100.0
+    },
+    {
+      "label": "Small org",
+      "datasets": 100,
+      "onboard_cost_usd": 0.5444,
+      "onboard_cost_batch_usd": 0.2722,
+      "monthly_rescan_cost_usd": 0.0469,
+      "monthly_rescan_cost_batch_usd": 0.0235,
+      "manual_equivalent_cost_usd": 1333.33,
+      "roi_vs_manual_pct": 100.0
+    },
+    {
+      "label": "Medium org",
+      "datasets": 1000,
+      "onboard_cost_usd": 5.4442,
+      "onboard_cost_batch_usd": 2.7221,
+      "monthly_rescan_cost_usd": 0.4692,
+      "monthly_rescan_cost_batch_usd": 0.2346,
+      "manual_equivalent_cost_usd": 13333.33,
+      "roi_vs_manual_pct": 100.0
+    },
+    {
+      "label": "Large org",
+      "datasets": 10000,
+      "onboard_cost_usd": 54.442,
+      "onboard_cost_batch_usd": 27.221,
+      "monthly_rescan_cost_usd": 4.692,
+      "monthly_rescan_cost_batch_usd": 2.346,
+      "manual_equivalent_cost_usd": 133333.33,
+      "roi_vs_manual_pct": 100.0
+    },
+    {
+      "label": "Enterprise",
+      "datasets": 100000,
+      "onboard_cost_usd": 544.42,
+      "onboard_cost_batch_usd": 272.21,
+      "monthly_rescan_cost_usd": 46.92,
+      "monthly_rescan_cost_batch_usd": 23.46,
+      "manual_equivalent_cost_usd": 1333333.33,
+      "roi_vs_manual_pct": 100.0
+    }
+  ],
+  "pricing_reference": {
+    "gpt-4o-mini": {
+      "input": 0.15,
+      "output": 0.6
+    },
+    "gpt-4o": {
+      "input": 5.0,
+      "output": 15.0
+    },
+    "gpt-4o-mini-batch": {
+      "input": 0.075,
+      "output": 0.3
+    },
+    "gpt-4o-batch": {
+      "input": 2.5,
+      "output": 7.5
+    }
+  },
+  "assumptions": {
+    "manual_effort_min_per_dataset": 20,
+    "analyst_hourly_rate_usd": 40,
+    "batch_api_discount_pct": 50,
+    "ops_per_dataset_onboard": "1 classification + 1 enrichment",
+    "ops_per_monthly_rescan": "1 classification"
+  }
+}

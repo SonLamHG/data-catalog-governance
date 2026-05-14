@@ -19,3 +19,4 @@ from app.models.readiness_v2 import (  # noqa: F401
 from app.models.access_request import AccessRequest  # noqa: F401
 from app.models.sensitivity import SensitivityClassification  # noqa: F401
 from app.models.user import Role, User  # noqa: F401
+from app.models.ai_usage_log import AIUsageLog  # noqa: F401
