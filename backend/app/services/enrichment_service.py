@@ -26,7 +26,7 @@ def enrich_dataset(db: Session, dataset_id: int) -> dict:
         raise ValueError(f"Dataset {dataset_id} not found")
 
     columns = list(dataset.columns)
-    enrichment = generate_enrichment(dataset, columns)
+    enrichment = generate_enrichment(dataset, columns, db=db)
 
     dataset.business_description = enrichment["business_description"]
 

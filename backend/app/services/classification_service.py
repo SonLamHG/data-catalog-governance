@@ -338,26 +338,49 @@ def _build_user_prompt(dataset: Dataset, columns: list) -> str:
     )
 
 
-def _llm_classify(dataset: Dataset, columns: list) -> dict | None:
+def _llm_classify(dataset: Dataset, columns: list, db=None) -> dict | None:
     """Call OpenAI GPT-4o with structured output.
 
     Returns parsed result dict, or None if API key is not configured.
     Raises exceptions on API/parse failures (caller handles fallback).
     """
+    import time
     from app.ai.clients.openai_client import call_structured
     from app.core.config import settings
 
     if not settings.OPENAI_API_KEY:
         return None
 
-    return call_structured(
+    t0 = time.perf_counter()
+    result, usage = call_structured(
         system_prompt=_load_system_prompt(),
         user_prompt=_build_user_prompt(dataset, columns),
         json_schema=CLASSIFICATION_JSON_SCHEMA,
         schema_name="classification_result",
         model=CLASSIFICATION_MODEL,
         temperature=0.3,
+        include_usage=True,
     )
+    duration_ms = (time.perf_counter() - t0) * 1000
+
+    if db is not None:
+        try:
+            from app.repositories.ai_usage_repo import create_log
+            create_log(
+                db,
+                operation_type="classification",
+                model_name=CLASSIFICATION_MODEL,
+                prompt_tokens=usage["prompt_tokens"],
+                completion_tokens=usage["completion_tokens"],
+                total_tokens=usage["total_tokens"],
+                cost_usd=usage["cost_usd"],
+                dataset_id=getattr(dataset, "id", None),
+                duration_ms=round(duration_ms, 2),
+            )
+        except Exception as _exc:
+            log.debug("ai_usage_log skipped: %s", _exc)
+
+    return result
 
 
 # ---------------------------------------------------------------------------
@@ -466,7 +489,7 @@ def classify_sensitivity(db: Session, dataset_id: int) -> SensitivityClassificat
     prompt_version = "rules-v1"
 
     try:
-        llm_result = _llm_classify(dataset, columns)
+        llm_result = _llm_classify(dataset, columns, db=db)
         if llm_result:
             result = _merge_results(rules_label, rules_pdc, llm_result)
             model_version = CLASSIFICATION_MODEL
