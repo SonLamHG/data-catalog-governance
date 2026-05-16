@@ -44,6 +44,38 @@ const MAX_SIZE = 10 * 1024 * 1024;
 const UPLOAD_DATA_MAX_SIZE = 50 * 1024 * 1024; // matches CSV connector cap
 const ACCEPT = ".csv,text/csv";
 
+// Sample templates for the legacy datasets+columns CSV format. Generated
+// client-side (no backend roundtrip) — small enough to keep inline, and
+// guarantees a downloadable file even when offline. BOM-prefixed for the
+// same reason the export endpoint does it: Excel-on-Windows UTF-8 default.
+const SAMPLE_TEMPLATES: Record<"datasets" | "columns", string> = {
+  datasets:
+    "\ufeffdataset_name,source_system,description,owner_team,tags,refresh_frequency,row_count_estimate,last_updated\n" +
+    "ecom_orders,OMS,Bảng đơn hàng e-commerce,commerce-ops,orders|sales,daily,150000,2026-05-08\n" +
+    "customer_profiles,CRM,Hồ sơ khách hàng đã từng mua,crm-team,customer|profile,weekly,52000,2026-05-01\n",
+  columns:
+    "\ufeffdataset_name,column_name,data_type,nullable,description\n" +
+    "ecom_orders,order_id,int8,false,Khóa chính đơn hàng\n" +
+    "ecom_orders,customer_id,int8,false,FK đến customer_profiles\n" +
+    "ecom_orders,total_amount,numeric,true,Tổng giá trị đơn (VND)\n" +
+    "customer_profiles,customer_id,int8,false,Khóa chính khách hàng\n" +
+    "customer_profiles,email,text,true,Email — PII\n",
+};
+
+function downloadSampleTemplate(kind: "datasets" | "columns") {
+  const blob = new Blob([SAMPLE_TEMPLATES[kind]], {
+    type: "text/csv;charset=utf-8",
+  });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `${kind}-sample.csv`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 export default function ImportPage() {
   const t = useTranslations();
   const userRoles = useAuth((s) => s.user?.roles ?? []);
@@ -158,8 +190,28 @@ export default function ImportPage() {
             <div>{t("import.legacy.warning")}</div>
           </div>
           <Card>
-            <CardHeader>
+            <CardHeader className="flex-row items-start justify-between gap-3 space-y-0">
               <CardTitle>{t("import.upload.title")}</CardTitle>
+              <div className="flex gap-2 shrink-0">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => downloadSampleTemplate("datasets")}
+                  title={t("import.sample.hint")}
+                >
+                  <Download className="size-3.5 mr-1.5" />
+                  {t("import.sample.datasets")}
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => downloadSampleTemplate("columns")}
+                  title={t("import.sample.hint")}
+                >
+                  <Download className="size-3.5 mr-1.5" />
+                  {t("import.sample.columns")}
+                </Button>
+              </div>
             </CardHeader>
             <CardContent className="space-y-4">
               <Dropzone

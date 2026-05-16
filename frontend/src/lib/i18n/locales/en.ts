@@ -325,6 +325,14 @@ export const en: Record<TranslationKey, string> = {
   "connect.toast.test_fail": "Test connection failed",
   "connect.toast.register_ok": "Created dataset {name}",
   "connect.toast.register_fail": "Failed to create dataset",
+  "connect.suggest_ai.label": "AI generate",
+  "connect.suggest_ai.generating": "Generating...",
+  "connect.suggest_ai.hint":
+    "Prefill the form using the discovered schema. Only fills blank fields — anything you've typed stays.",
+  "connect.toast.suggest_ai_ok": "AI suggestion applied",
+  "connect.toast.suggest_fallback_ok":
+    "Suggestion applied (heuristic — OPENAI_API_KEY not configured)",
+  "connect.toast.suggest_fail": "Could not generate suggestion",
   "connect.need_test_first": "Test the connection successfully first",
 
   "nav.connect": "Connection",
@@ -455,6 +463,10 @@ export const en: Record<TranslationKey, string> = {
   "import.legacy.hide": "Hide legacy options",
   "import.legacy.warning":
     "Legacy path. For datasets with a connection (`csv` / `postgres`), schema is auto-discovered — this path isn't needed. Use /connect or /upload-csv for new datasets.",
+  "import.sample.datasets": "datasets-sample.csv",
+  "import.sample.columns": "columns-sample.csv",
+  "import.sample.hint":
+    "Download a UTF-8 sample with the expected headers and a couple of rows you can edit.",
   "bulk_edit.title": "Bulk edit business metadata",
   "bulk_edit.subtitle":
     "Round-trip workflow: download the CSV → open in Excel and edit business_description / owner_team / tags → re-upload. Schema columns are never touched.",
