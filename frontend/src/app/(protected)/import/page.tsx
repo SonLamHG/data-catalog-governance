@@ -10,9 +10,7 @@ import {
   ChevronDown,
   ChevronRight,
   Download,
-  FileSpreadsheet,
   FileText,
-  Info,
   Upload,
   X,
   XCircle,
@@ -142,27 +140,17 @@ export default function ImportPage() {
   }
 
   return (
-    <div className="p-6 space-y-5 max-w-6xl mx-auto w-full">
-      <div className="flex items-end justify-between gap-3">
-        <div className="space-y-1">
-          <h1 className="font-heading text-2xl font-semibold tracking-tight flex items-center gap-2">
-            <span className="inline-flex size-8 items-center justify-center rounded-lg bg-gradient-to-br from-primary/20 to-primary/5 ring-1 ring-primary/20 text-primary">
-              <Upload className="size-4" />
-            </span>
-            {t("import.title")}
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            {t("import.subtitle")}
-          </p>
-        </div>
+    <div className="p-6 space-y-6 max-w-3xl mx-auto w-full">
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="font-heading text-xl font-semibold tracking-tight">
+          {t("import.title")}
+        </h1>
         <button
           type="button"
           onClick={() => setShowLegacy((v) => !v)}
           className="text-xs text-muted-foreground hover:text-foreground underline-offset-4 hover:underline shrink-0"
         >
-          {showLegacy
-            ? t("import.legacy.hide")
-            : t("import.legacy.show")}
+          {showLegacy ? t("import.legacy.hide") : t("import.legacy.show")}
         </button>
       </div>
 
@@ -185,38 +173,33 @@ export default function ImportPage() {
 
         {showLegacy && (
         <TabsContent value="legacy" className="pt-4 space-y-4">
-          <div className="flex gap-2 items-start rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-            <Info className="size-4 shrink-0 mt-0.5" />
-            <div>{t("import.legacy.warning")}</div>
-          </div>
+          <p className="text-xs text-muted-foreground">
+            {t("import.legacy.warning")}
+          </p>
           <Card>
-            <CardHeader className="flex-row items-start justify-between gap-3 space-y-0">
-              <CardTitle>{t("import.upload.title")}</CardTitle>
-              <div className="flex gap-2 shrink-0">
-                <Button
-                  variant="outline"
-                  size="sm"
+            <CardHeader className="flex-row items-center justify-between gap-3 space-y-0">
+              <CardTitle className="text-base">{t("import.upload.title")}</CardTitle>
+              <div className="flex gap-1 shrink-0">
+                <button
+                  type="button"
                   onClick={() => downloadSampleTemplate("datasets")}
-                  title={t("import.sample.hint")}
+                  className="text-xs text-muted-foreground hover:text-foreground underline-offset-4 hover:underline px-2"
                 >
-                  <Download className="size-3.5 mr-1.5" />
-                  {t("import.sample.datasets")}
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
+                  datasets.csv
+                </button>
+                <span className="text-xs text-muted-foreground/50">·</span>
+                <button
+                  type="button"
                   onClick={() => downloadSampleTemplate("columns")}
-                  title={t("import.sample.hint")}
+                  className="text-xs text-muted-foreground hover:text-foreground underline-offset-4 hover:underline px-2"
                 >
-                  <Download className="size-3.5 mr-1.5" />
-                  {t("import.sample.columns")}
-                </Button>
+                  columns.csv
+                </button>
               </div>
             </CardHeader>
             <CardContent className="space-y-4">
               <Dropzone
                 label={t("import.datasets_csv")}
-                description="Headers: dataset_name, source_system, description, owner_team, tags, refresh_frequency, row_count_estimate, last_updated"
                 file={datasetsFile}
                 onChange={setDatasetsFile}
                 disabled={mutation.isPending}
@@ -224,13 +207,12 @@ export default function ImportPage() {
               />
               <Dropzone
                 label={t("import.columns_csv")}
-                description="Headers: dataset_name, column_name, data_type, nullable, description"
                 file={columnsFile}
                 onChange={setColumnsFile}
                 disabled={mutation.isPending}
                 t={t}
               />
-              <div className="flex gap-2 pt-2">
+              <div className="flex gap-2 pt-1">
                 <Button
                   onClick={handleSubmit}
                   disabled={
@@ -334,66 +316,52 @@ function UploadAsDatasetPanel({ t }: { t: ReturnType<typeof useTranslations> }) 
 
   if (result) {
     return (
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
-        <div className="lg:col-span-2">
-          <Card>
-            <CardHeader className="flex-row items-center justify-between gap-3 space-y-0">
-              <CardTitle className="text-base flex items-center gap-2">
-                <FileSpreadsheet className="size-4 text-primary" />
-                {result.dataset_name}
-              </CardTitle>
-              <Badge
-                variant="outline"
-                className="border-emerald-200 bg-emerald-50 text-emerald-700 font-medium"
-              >
-                <CheckCircle2 className="size-3.5 mr-1" />
-                {result.columns_created} columns
-              </Badge>
-            </CardHeader>
-            <CardContent className="space-y-2 text-sm">
-              <div className="grid grid-cols-3 gap-3">
-                <KV
-                  label="File size"
-                  value={`${(result.file_size_bytes / 1024).toFixed(1)} KB`}
-                />
-                <KV label="Connection ID" value={String(result.connection_id)} />
-                <KV label="Dataset ID" value={String(result.dataset_id)} />
-              </div>
-              <div className="text-xs text-muted-foreground font-mono break-all">
-                {result.stored_path}
-              </div>
-              <AutoScoreProgress
-                assessJobId={result.assess_job_id}
-                classifyJobId={result.classify_job_id}
-              />
-              <div className="flex gap-2 pt-2">
-                <Link
-                  href={`/catalog/${result.dataset_id}`}
-                  className={buttonVariants({ size: "sm" })}
-                >
-                  {t("upload_csv.result.view")}
-                </Link>
-                <Button variant="outline" size="sm" onClick={reset}>
-                  {t("upload_csv.result.another")}
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-        <UploadHelpAside t={t} />
-      </div>
+      <Card>
+        <CardHeader className="flex-row items-center justify-between gap-3 space-y-0">
+          <CardTitle className="text-base">{result.dataset_name}</CardTitle>
+          <Badge
+            variant="outline"
+            className="border-emerald-200 bg-emerald-50 text-emerald-700 font-medium"
+          >
+            <CheckCircle2 className="size-3.5 mr-1" />
+            {result.columns_created} columns
+          </Badge>
+        </CardHeader>
+        <CardContent className="space-y-3 text-sm">
+          <div className="grid grid-cols-3 gap-3">
+            <KV
+              label="File size"
+              value={`${(result.file_size_bytes / 1024).toFixed(1)} KB`}
+            />
+            <KV label="Connection" value={String(result.connection_id)} />
+            <KV label="Dataset" value={String(result.dataset_id)} />
+          </div>
+          <AutoScoreProgress
+            assessJobId={result.assess_job_id}
+            classifyJobId={result.classify_job_id}
+          />
+          <div className="flex gap-2 pt-1">
+            <Link
+              href={`/catalog/${result.dataset_id}`}
+              className={buttonVariants({ size: "sm" })}
+            >
+              {t("upload_csv.result.view")}
+            </Link>
+            <Button variant="outline" size="sm" onClick={reset}>
+              {t("upload_csv.result.another")}
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
     );
   }
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
-      <Card className="lg:col-span-2">
-        <CardHeader>
-          <CardTitle className="text-base">{t("upload_csv.dropzone")}</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-        <p className="text-sm text-muted-foreground">{t("upload_csv.subtitle")}</p>
-
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base">{t("upload_csv.dropzone")}</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4">
         <Dropzone
           file={file}
           onChange={setFile}
@@ -423,9 +391,6 @@ function UploadAsDatasetPanel({ t }: { t: ReturnType<typeof useTranslations> }) 
               value={sourceSystem}
               onChange={(e) => setSourceSystem(e.target.value)}
             />
-            <p className="text-xs text-muted-foreground">
-              {t("upload_csv.field.source_system.hint")}
-            </p>
           </div>
         </div>
 
@@ -475,64 +440,53 @@ function UploadAsDatasetPanel({ t }: { t: ReturnType<typeof useTranslations> }) 
           {t("upload_csv.advanced.title")}
         </button>
         {showAdvanced && (
-          <div className="space-y-3 rounded-md border bg-muted/30 p-3">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label htmlFor="pk_columns">
-                  {t("upload_csv.field.pk_columns")}
-                </Label>
-                <Input
-                  id="pk_columns"
-                  placeholder="id"
-                  value={pkColumns}
-                  onChange={(e) => setPkColumns(e.target.value)}
-                />
-                <p className="text-xs text-muted-foreground">
-                  {t("connect.hint.pk_columns")}
-                </p>
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="mandatory_columns">
-                  {t("upload_csv.field.mandatory_columns")}
-                </Label>
-                <Input
-                  id="mandatory_columns"
-                  placeholder="id, customer_id"
-                  value={mandatoryColumns}
-                  onChange={(e) => setMandatoryColumns(e.target.value)}
-                />
-                <p className="text-xs text-muted-foreground">
-                  {t("connect.hint.mandatory_columns")}
-                </p>
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="freshness_column">
-                  {t("upload_csv.field.freshness_column")}
-                </Label>
-                <Input
-                  id="freshness_column"
-                  placeholder="updated_at"
-                  value={freshnessColumn}
-                  onChange={(e) => setFreshnessColumn(e.target.value)}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="freshness_sla_days">
-                  {t("upload_csv.field.freshness_sla_days")}
-                </Label>
-                <Input
-                  id="freshness_sla_days"
-                  type="number"
-                  min={1}
-                  placeholder="30"
-                  value={freshnessSlaDays}
-                  onChange={(e) => setFreshnessSlaDays(e.target.value)}
-                />
-              </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 rounded-md border p-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="pk_columns">
+                {t("upload_csv.field.pk_columns")}
+              </Label>
+              <Input
+                id="pk_columns"
+                placeholder="id"
+                value={pkColumns}
+                onChange={(e) => setPkColumns(e.target.value)}
+              />
             </div>
-            <p className="text-xs text-muted-foreground">
-              {t("connect.hint.freshness")}
-            </p>
+            <div className="space-y-1.5">
+              <Label htmlFor="mandatory_columns">
+                {t("upload_csv.field.mandatory_columns")}
+              </Label>
+              <Input
+                id="mandatory_columns"
+                placeholder="id, customer_id"
+                value={mandatoryColumns}
+                onChange={(e) => setMandatoryColumns(e.target.value)}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="freshness_column">
+                {t("upload_csv.field.freshness_column")}
+              </Label>
+              <Input
+                id="freshness_column"
+                placeholder="updated_at"
+                value={freshnessColumn}
+                onChange={(e) => setFreshnessColumn(e.target.value)}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="freshness_sla_days">
+                {t("upload_csv.field.freshness_sla_days")}
+              </Label>
+              <Input
+                id="freshness_sla_days"
+                type="number"
+                min={1}
+                placeholder="30"
+                value={freshnessSlaDays}
+                onChange={(e) => setFreshnessSlaDays(e.target.value)}
+              />
+            </div>
           </div>
         )}
 
@@ -549,76 +503,8 @@ function UploadAsDatasetPanel({ t }: { t: ReturnType<typeof useTranslations> }) 
             {t("import.reset")}
           </Button>
         </div>
-        </CardContent>
-      </Card>
-      <UploadHelpAside t={t} />
-    </div>
-  );
-}
-
-function UploadHelpAside({ t }: { t: ReturnType<typeof useTranslations> }) {
-  return (
-    <aside className="lg:col-span-1 space-y-4 lg:sticky lg:top-20 lg:self-start">
-      <Card size="sm">
-        <CardHeader>
-          <CardTitle className="text-sm flex items-center gap-2">
-            <Info className="size-4 text-primary" />
-            {t("upload_csv.help.title")}
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <ol className="text-sm space-y-2.5 text-foreground/80">
-            {[1, 2, 3, 4].map((n) => (
-              <li key={n} className="flex gap-2.5">
-                <span className="shrink-0 size-5 rounded-full bg-primary/10 text-primary text-[11px] font-semibold flex items-center justify-center mt-0.5">
-                  {n}
-                </span>
-                <span className="leading-relaxed">
-                  {t(`upload_csv.help.step${n}` as "upload_csv.help.step1")}
-                </span>
-              </li>
-            ))}
-          </ol>
-        </CardContent>
-      </Card>
-      <Card size="sm">
-        <CardHeader>
-          <CardTitle className="text-sm flex items-center gap-2">
-            <FileSpreadsheet className="size-4 text-primary" />
-            {t("upload_csv.help.sample.title")}
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-2">
-          <p className="text-xs text-muted-foreground">
-            {t("upload_csv.help.sample.hint")}
-          </p>
-          <pre className="text-[11px] font-mono leading-relaxed bg-muted/50 ring-1 ring-border rounded-md p-2.5 overflow-x-auto text-foreground/85">
-{`order_id,customer_id,total,created_at
-1001,U-42,199000,2026-05-08
-1002,U-17,89000,2026-05-08`}
-          </pre>
-        </CardContent>
-      </Card>
-      <Card size="sm">
-        <CardHeader>
-          <CardTitle className="text-sm">
-            {t("upload_csv.help.requirement.title")}
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <ul className="text-sm space-y-1.5 text-foreground/80">
-            <li className="flex gap-2">
-              <CheckCircle2 className="size-3.5 text-emerald-600 shrink-0 mt-0.5" />
-              <span>{t("upload_csv.help.requirement.size")}</span>
-            </li>
-            <li className="flex gap-2">
-              <CheckCircle2 className="size-3.5 text-emerald-600 shrink-0 mt-0.5" />
-              <span>{t("upload_csv.help.requirement.header")}</span>
-            </li>
-          </ul>
-        </CardContent>
-      </Card>
-    </aside>
+      </CardContent>
+    </Card>
   );
 }
 
@@ -677,97 +563,64 @@ function BulkEditPanel({ t }: { t: ReturnType<typeof useTranslations> }) {
   }
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
-      <div className="lg:col-span-2 space-y-4">
-        <Card>
-          <CardHeader>
-            <CardTitle>{t("bulk_edit.title")}</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <p className="text-sm text-muted-foreground">{t("bulk_edit.subtitle")}</p>
-
-            <div>
-              <Button variant="outline" onClick={handleExport} disabled={exporting}>
-                <Download className="size-3.5 mr-1.5" />
-                {exporting ? t("bulk_edit.exporting") : t("bulk_edit.export")}
-              </Button>
-            </div>
-
-            <Dropzone
-              label={t("bulk_edit.dropzone")}
-              description="Required header: dataset_name. Editable: business_description, description, owner_team, tags, source_system."
-              file={file}
-              onChange={setFile}
-              disabled={bulkMut.isPending}
-              t={t}
-            />
-
-            <div className="flex gap-2 pt-1">
-              <Button
-                onClick={() => file && bulkMut.mutate(file)}
-                disabled={!file || bulkMut.isPending}
-              >
-                {bulkMut.isPending
-                  ? t("bulk_edit.submitting")
-                  : t("bulk_edit.submit")}
-              </Button>
-              {file && !bulkMut.isPending && (
-                <Button
-                  variant="outline"
-                  onClick={() => {
-                    setFile(null);
-                    setResult(null);
-                  }}
-                >
-                  {t("import.reset")}
-                </Button>
-              )}
-            </div>
-          </CardContent>
-        </Card>
-
-        {result && (
-          <StatusCard
-            result={result}
-            onReset={() => {
-              setFile(null);
-              setResult(null);
-            }}
+    <div className="space-y-4">
+      <Card>
+        <CardHeader className="flex-row items-center justify-between gap-3 space-y-0">
+          <CardTitle className="text-base">{t("bulk_edit.title")}</CardTitle>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={handleExport}
+            disabled={exporting}
+            className="text-muted-foreground hover:text-foreground"
+          >
+            <Download className="size-3.5 mr-1.5" />
+            {exporting ? t("bulk_edit.exporting") : t("bulk_edit.export")}
+          </Button>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <Dropzone
+            file={file}
+            onChange={setFile}
+            disabled={bulkMut.isPending}
             t={t}
           />
-        )}
-      </div>
-      <BulkEditHelpAside t={t} />
-    </div>
-  );
-}
 
-function BulkEditHelpAside({ t }: { t: ReturnType<typeof useTranslations> }) {
-  return (
-    <aside className="lg:col-span-1 space-y-4 lg:sticky lg:top-20 lg:self-start">
-      <Card size="sm">
-        <CardHeader>
-          <CardTitle className="text-sm flex items-center gap-2">
-            <Info className="size-4 text-primary" />
-            {t("bulk_edit.help.title")}
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <ol className="text-sm space-y-2.5 text-foreground/80">
-            {[1, 2, 3, 4].map((n) => (
-              <li key={n} className="flex gap-2.5">
-                <span className="shrink-0 size-5 rounded-full bg-primary/10 text-primary text-[11px] font-semibold flex items-center justify-center mt-0.5">
-                  {n}
-                </span>
-                <span className="leading-relaxed">
-                  {t(`bulk_edit.help.step${n}` as "bulk_edit.help.step1")}
-                </span>
-              </li>
-            ))}
-          </ol>
+          <div className="flex gap-2 pt-1">
+            <Button
+              onClick={() => file && bulkMut.mutate(file)}
+              disabled={!file || bulkMut.isPending}
+            >
+              {bulkMut.isPending
+                ? t("bulk_edit.submitting")
+                : t("bulk_edit.submit")}
+            </Button>
+            {file && !bulkMut.isPending && (
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setFile(null);
+                  setResult(null);
+                }}
+              >
+                {t("import.reset")}
+              </Button>
+            )}
+          </div>
         </CardContent>
       </Card>
-    </aside>
+
+      {result && (
+        <StatusCard
+          result={result}
+          onReset={() => {
+            setFile(null);
+            setResult(null);
+          }}
+          t={t}
+        />
+      )}
+    </div>
   );
 }
 
