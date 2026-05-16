@@ -295,3 +295,84 @@ class TestBatchClassifyEndpoint:
 
         assert resp.status_code == 200
         assert mock_db.commit.call_count == 3
+
+
+# ---------------------------------------------------------------------------
+# POST /api/v1/ai/suggest-metadata
+# ---------------------------------------------------------------------------
+
+
+class TestSuggestMetadataEndpoint:
+    """The endpoint is stateless: no Dataset row needed. We always test the
+    fallback path (no LLM) explicitly so the test stays hermetic, then mock
+    the LLM-path service to verify the contract is forwarded correctly."""
+
+    def _payload(self) -> dict:
+        return {
+            "source_table": "public.orders",
+            "source_system": "OMS",
+            "columns": [
+                {"name": "order_id", "data_type": "int8", "nullable": False},
+                {"name": "customer_email", "data_type": "text", "nullable": True},
+                {"name": "total_amount", "data_type": "numeric", "nullable": True},
+            ],
+        }
+
+    def test_suggest_metadata_llm_path(self, client: TestClient):
+        """When suggest_service returns LLM output, endpoint forwards it."""
+        fake = {
+            "dataset_name": "ecom_orders",
+            "description": "Bảng đơn hàng từ OMS.",
+            "business_description": "Theo dõi doanh thu và đơn hàng theo ngày.",
+            "tags": ["orders", "sales", "ecommerce"],
+            "suggested_owner_team": "commerce-ops",
+            "source": "llm",
+        }
+        with patch(
+            "app.services.suggest_service.suggest_metadata",
+            return_value=fake,
+        ):
+            resp = client.post("/api/v1/ai/suggest-metadata", json=self._payload())
+
+        assert resp.status_code == 200, resp.text
+        body = resp.json()
+        assert body["dataset_name"] == "ecom_orders"
+        assert body["tags"] == ["orders", "sales", "ecommerce"]
+        assert body["source"] == "llm"
+
+    def test_suggest_metadata_fallback_path(self, client: TestClient):
+        """When OPENAI_API_KEY is empty, the service returns 'fallback' shape.
+        We invoke the real fallback by patching settings.OPENAI_API_KEY = '' so
+        the service short-circuits to its heuristic — proves the endpoint is
+        always usable even without an LLM."""
+        from app.core.config import settings
+
+        with patch.object(settings, "OPENAI_API_KEY", ""):
+            resp = client.post("/api/v1/ai/suggest-metadata", json=self._payload())
+
+        assert resp.status_code == 200, resp.text
+        body = resp.json()
+        # Heuristic derives name from source_table tail
+        assert body["dataset_name"] == "orders"
+        assert body["source"] == "fallback"
+        assert len(body["tags"]) >= 1
+
+    def test_suggest_metadata_requires_columns(self, client: TestClient):
+        """Empty columns list should be rejected by Pydantic validation."""
+        bad = self._payload()
+        bad["columns"] = []
+        resp = client.post("/api/v1/ai/suggest-metadata", json=bad)
+        assert resp.status_code == 422
+
+    def test_suggest_metadata_minimum_payload(self, client: TestClient):
+        """source_system is optional — endpoint should accept payload without it."""
+        from app.core.config import settings
+
+        minimal = {
+            "source_table": "customers",
+            "columns": [{"name": "id"}, {"name": "email"}],
+        }
+        with patch.object(settings, "OPENAI_API_KEY", ""):
+            resp = client.post("/api/v1/ai/suggest-metadata", json=minimal)
+        assert resp.status_code == 200, resp.text
+        assert resp.json()["dataset_name"] == "customers"
