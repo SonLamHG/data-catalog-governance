@@ -119,7 +119,9 @@ def test_download_happy_path(client_viewer, csv_dataset, db):
     resp = client_viewer.get(f"/api/v1/datasets/{csv_dataset.id}/data")
     assert resp.status_code == 200, resp.text
     assert resp.headers["content-type"].startswith("text/csv")
-    body = resp.text.strip().splitlines()
+    # Stream is BOM-prefixed for Excel-on-Windows UTF-8 compatibility.
+    text = resp.text.lstrip("\ufeff")
+    body = text.strip().splitlines()
     assert body[0] == "id,name"
     assert set(body[1:]) == {"1,alice", "2,bob"}
 

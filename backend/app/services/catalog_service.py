@@ -57,6 +57,9 @@ def bulk_edit_from_csv(
     db.flush()
 
     errors: list[dict] = []
+    # Strip BOM if caller handed us a raw export string. Endpoint upload uses
+    # utf-8-sig decode already; this guards programmatic callers and tests.
+    csv_content = csv_content.lstrip("\ufeff")
     try:
         reader = list(csv.DictReader(io.StringIO(csv_content)))
     except csv.Error as e:
@@ -157,8 +160,14 @@ def export_datasets_csv(db: Session) -> str:
       1. GET /datasets/export.csv
       2. Open in Excel, edit business_description / owner_team / tags
       3. POST /datasets/bulk-edit with the modified file
+
+    Prepends a UTF-8 BOM (U+FEFF) so Excel on Windows opens it as UTF-8
+    instead of falling back to CP1252 and mojibake-ing Vietnamese text.
+    The bulk-edit upload path decodes with `utf-8-sig` to swallow the BOM
+    on round-trip.
     """
     out = io.StringIO()
+    out.write("\ufeff")
     fieldnames = [
         "dataset_name",
         "source_system",
@@ -204,6 +213,11 @@ def import_from_csv(
     db.flush()
 
     errors: list[dict] = []
+
+    # Strip BOM defensively (utf-8-sig at API layer handles uploads, but
+    # programmatic callers may pass raw export strings).
+    datasets_content = datasets_content.lstrip("\ufeff")
+    columns_content = columns_content.lstrip("\ufeff")
 
     # Parse CSVs with validation
     try:

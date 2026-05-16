@@ -225,7 +225,9 @@ def bulk_edit_datasets(
     if not file.filename or not file.filename.lower().endswith(".csv"):
         raise HTTPException(status_code=400, detail="Only .csv files are accepted")
     try:
-        content = file.file.read().decode("utf-8")
+        # utf-8-sig swallows the BOM that /export.csv writes, so a user
+        # can download, edit in Excel, and re-upload without corruption.
+        content = file.file.read().decode("utf-8-sig")
     except UnicodeDecodeError:
         raise HTTPException(status_code=400, detail="CSV file must be UTF-8 encoded")
 
@@ -387,8 +389,9 @@ def import_datasets(
     current_user: User = Depends(require_role("admin", "data_steward")),
 ):
     try:
-        datasets_content = datasets_file.file.read().decode("utf-8")
-        columns_content = columns_file.file.read().decode("utf-8")
+        # utf-8-sig: tolerate BOM-prefixed files (Excel save-as UTF-8 emits one).
+        datasets_content = datasets_file.file.read().decode("utf-8-sig")
+        columns_content = columns_file.file.read().decode("utf-8-sig")
     except UnicodeDecodeError:
         raise HTTPException(status_code=400, detail="CSV files must be UTF-8 encoded")
 
@@ -419,8 +422,12 @@ def _stream_rows_as_csv(
     Buffer flushes every `chunk_rows` so memory stays bounded regardless of
     table size. `extrasaction='ignore'` drops columns the source has but the
     catalog header doesn't list — survives source-side schema drift.
+
+    First chunk is prefixed with a UTF-8 BOM so Excel on Windows opens the
+    file as UTF-8 instead of CP1252 (Vietnamese diacritics break otherwise).
     """
     buf = io.StringIO()
+    buf.write("\ufeff")
     writer = csv.DictWriter(buf, fieldnames=header, extrasaction="ignore")
     writer.writeheader()
     yield buf.getvalue().encode("utf-8")
