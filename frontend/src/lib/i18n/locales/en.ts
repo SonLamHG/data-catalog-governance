@@ -544,6 +544,10 @@ export const en: Record<TranslationKey, string> = {
   "sensitivity_review.desc":
     "Current label: {label}. Override will trigger a readiness re-assessment.",
   "sensitivity_review.decision": "Decision",
+  "sensitivity_review.ai_assessment": "AI assessment",
+  "sensitivity_review.confidence_label": "Confidence",
+  "sensitivity_review.explanation_label": "Explanation",
+  "sensitivity_review.evidence_label": "Evidence",
   "sensitivity_review.override": "Override label (if you disagree with AI)",
   "sensitivity_review.keep": "Keep current",
   "sensitivity_review.comment": "Comment (optional)",

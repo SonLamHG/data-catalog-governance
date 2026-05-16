@@ -34,15 +34,31 @@ const LABELS: SensitivityLabel[] = [
   "restricted",
 ];
 
+function confidenceTone(c: number) {
+  if (c >= 0.8) return "text-emerald-600 dark:text-emerald-400";
+  if (c >= 0.7) return "text-amber-600 dark:text-amber-400";
+  return "text-red-600 dark:text-red-400";
+}
+
 export function SensitivityReviewDialog({
   datasetId,
   classificationId,
   currentLabel,
+  confidence,
+  explanation,
+  evidence,
+  modelVersion,
+  promptVersion,
   onDone,
 }: {
   datasetId: number;
   classificationId: number;
   currentLabel: string;
+  confidence?: number;
+  explanation?: string;
+  evidence?: string[];
+  modelVersion?: string;
+  promptVersion?: string;
   onDone?: () => void;
 }) {
   const t = useTranslations();
@@ -79,12 +95,15 @@ export function SensitivityReviewDialog({
     }
   }
 
+  const hasEvidence = (evidence?.length ?? 0) > 0;
+  const hasAiContext = explanation || hasEvidence || typeof confidence === "number";
+
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger render={<Button variant="outline" size="sm" />}>
         {t("sensitivity_review.trigger")}
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent className="max-w-xl">
         <DialogHeader>
           <DialogTitle>{t("sensitivity_review.title")}</DialogTitle>
           <DialogDescription>
@@ -93,6 +112,58 @@ export function SensitivityReviewDialog({
         </DialogHeader>
 
         <div className="space-y-4 py-2">
+          {hasAiContext && (
+            <div className="rounded-md border bg-muted/40 p-3 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  {t("sensitivity_review.ai_assessment")}
+                </span>
+                {typeof confidence === "number" && (
+                  <span
+                    className={`font-mono text-xs font-medium ${confidenceTone(confidence)}`}
+                    title={t("sensitivity_review.confidence_label")}
+                  >
+                    {t("sensitivity_review.confidence_label")}:{" "}
+                    {(confidence * 100).toFixed(0)}%
+                  </span>
+                )}
+              </div>
+
+              {explanation && (
+                <div>
+                  <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground mb-1">
+                    {t("sensitivity_review.explanation_label")}
+                  </div>
+                  <p className="text-sm leading-relaxed">{explanation}</p>
+                </div>
+              )}
+
+              {hasEvidence && (
+                <div>
+                  <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground mb-1">
+                    {t("sensitivity_review.evidence_label")}
+                  </div>
+                  <ul className="text-sm space-y-1">
+                    {evidence!.map((e, i) => (
+                      <li key={i} className="flex gap-2">
+                        <span className="text-muted-foreground/70 shrink-0">•</span>
+                        <span>{e}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {(modelVersion || promptVersion) && (
+                <div className="text-[11px] text-muted-foreground/80 font-mono pt-1 border-t border-border/50">
+                  {modelVersion && <span>model: {modelVersion}</span>}
+                  {modelVersion && promptVersion && <span> · </span>}
+                  {promptVersion && <span>prompt: {promptVersion}</span>}
+                </div>
+              )}
+            </div>
+          )}
+
           <div className="space-y-2">
             <Label>{t("sensitivity_review.override")}</Label>
             <Select

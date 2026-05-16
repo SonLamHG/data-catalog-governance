@@ -898,6 +898,11 @@ export default function DatasetDetailPage({
                       datasetId={datasetId}
                       classificationId={ds.sensitivity.id}
                       currentLabel={ds.sensitivity.label}
+                      confidence={ds.sensitivity.confidence}
+                      explanation={ds.sensitivity.explanation}
+                      evidence={ds.sensitivity.evidence}
+                      modelVersion={ds.sensitivity.model_version}
+                      promptVersion={ds.sensitivity.prompt_version}
                       onDone={() => query.refetch()}
                     />
                   )}

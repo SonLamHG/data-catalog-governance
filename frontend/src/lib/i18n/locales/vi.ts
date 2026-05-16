@@ -540,6 +540,10 @@ export const vi = {
   "sensitivity_review.desc":
     "Label hiện tại: {label}. Override sẽ kéo theo readiness được chấm lại.",
   "sensitivity_review.decision": "Quyết định",
+  "sensitivity_review.ai_assessment": "AI đánh giá",
+  "sensitivity_review.confidence_label": "Độ tin cậy",
+  "sensitivity_review.explanation_label": "Giải thích",
+  "sensitivity_review.evidence_label": "Bằng chứng",
   "sensitivity_review.override": "Override label (nếu không đồng ý với AI)",
   "sensitivity_review.keep": "Keep",
   "sensitivity_review.comment": "Ghi chú (tuỳ chọn)",
