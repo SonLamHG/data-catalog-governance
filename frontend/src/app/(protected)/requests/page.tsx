@@ -2,9 +2,13 @@
 
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle, Clock, XCircle } from "lucide-react";
+import { CheckCircle, Clock, Sparkles, XCircle } from "lucide-react";
 import { toast } from "sonner";
-import { endpoints, type AccessRequestResponse } from "@/lib/endpoints";
+import {
+  endpoints,
+  type AccessRecommendation,
+  type AccessRequestResponse,
+} from "@/lib/endpoints";
 import { useTranslations } from "@/lib/i18n";
 import { useAuth } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
@@ -41,6 +45,47 @@ function UrgencyBadge({ urgency }: { urgency: string }) {
     <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs border font-medium ${colors[urgency] ?? ""}`}>
       {labels[urgency] ?? urgency}
     </span>
+  );
+}
+
+/** Lazy AI recommendation chip — only fetches when the row is in `pending`
+ * tab so we don't fan out N+1 LLM calls on archived requests. Advisory
+ * only: never auto-clicks the Approve/Reject buttons; the steward still
+ * decides explicitly. */
+function AiRecommendationChip({ requestId }: { requestId: number }) {
+  const t = useTranslations();
+  const { data, isLoading } = useQuery({
+    queryKey: ["access-recommendation", requestId],
+    queryFn: () => endpoints.accessRequests.aiRecommendation(requestId),
+    // Cache 5min — the recommendation rarely flips during a review session
+    // and re-fetching on every re-render is wasted LLM cost.
+    staleTime: 5 * 60 * 1000,
+  });
+
+  if (isLoading) {
+    return <Skeleton className="h-6 w-24" />;
+  }
+  if (!data) return null;
+
+  const rec = data as AccessRecommendation;
+  const palette =
+    rec.recommendation === "approve"
+      ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-900/20 dark:text-emerald-300"
+      : rec.recommendation === "reject"
+        ? "bg-red-50 text-red-700 border-red-200 dark:bg-red-900/20 dark:text-red-300"
+        : "bg-muted text-foreground/80 border-border";
+  const pct = Math.round(rec.confidence * 100);
+  return (
+    <div
+      className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-md border text-xs ${palette}`}
+      title={`${t("requests.ai.title")} (${rec.source}) — ${rec.reasoning}`}
+    >
+      <Sparkles className="h-3 w-3 shrink-0" />
+      <span className="font-medium">
+        {t(`requests.ai.${rec.recommendation}` as `requests.ai.approve`)}
+      </span>
+      <span className="font-mono text-[10px] opacity-80">{pct}%</span>
+    </div>
   );
 }
 
@@ -162,6 +207,9 @@ export default function RequestsPage() {
                   <TableHead>{t("requests.table.reason")}</TableHead>
                   <TableHead>{t("requests.table.urgency")}</TableHead>
                   <TableHead>{t("requests.table.status")}</TableHead>
+                  {activeTab === "pending" && (
+                    <TableHead>{t("requests.table.ai")}</TableHead>
+                  )}
                   <TableHead>{t("requests.table.date")}</TableHead>
                   {activeTab === "pending" && (
                     <TableHead className="text-right">{t("requests.table.actions")}</TableHead>
@@ -192,6 +240,11 @@ export default function RequestsPage() {
                     <TableCell>
                       <StatusBadge status={req.status} />
                     </TableCell>
+                    {activeTab === "pending" && (
+                      <TableCell>
+                        <AiRecommendationChip requestId={req.id} />
+                      </TableCell>
+                    )}
                     <TableCell className="text-xs text-muted-foreground">
                       {new Date(req.created_at).toLocaleDateString()}
                     </TableCell>
