@@ -14,6 +14,7 @@ import {
   Lock,
   Plug,
   ShieldAlert,
+  Sparkles,
 } from "lucide-react";
 import { AutoScoreProgress } from "@/components/app/auto-score-progress";
 import {
@@ -156,6 +157,40 @@ export default function ConnectPage() {
 
   const [registerResult, setRegisterResult] =
     useState<RegisterFromConnectionResponse | null>(null);
+
+  // AI-suggest fires against /api/v1/ai/suggest-metadata, then pre-fills the
+  // step-2 form. We keep this mutation local to the connect page (not
+  // shared) because it only makes sense in this wizard context.
+  const suggestMutation = useMutation({
+    mutationFn: () =>
+      endpoints.ai.suggestMetadata({
+        source_table: sourceTable,
+        source_system: sourceSystem || undefined,
+        columns: (testResult?.columns ?? []).map((c) => ({
+          name: c.name,
+          data_type: c.data_type,
+          nullable: c.nullable,
+          description: c.comment,
+        })),
+      }),
+    onSuccess: (resp) => {
+      // Don't clobber fields the user has already filled — only fill blanks.
+      if (!datasetName.trim()) setDatasetName(resp.dataset_name);
+      if (!description.trim()) setDescription(resp.description);
+      if (!businessDescription.trim())
+        setBusinessDescription(resp.business_description);
+      if (!ownerTeam.trim()) setOwnerTeam(resp.suggested_owner_team);
+      if (!tags.trim()) setTags(resp.tags.join(", "));
+      toast.success(
+        resp.source === "llm"
+          ? t("connect.toast.suggest_ai_ok")
+          : t("connect.toast.suggest_fallback_ok"),
+      );
+    },
+    onError: (err: Error) => {
+      toast.error(t("connect.toast.suggest_fail"), { description: err.message });
+    },
+  });
 
   const registerMutation = useMutation({
     mutationFn: () =>
@@ -502,15 +537,31 @@ export default function ConnectPage() {
 
       {/* ---- Step 2 — Business metadata --------------------------------- */}
       <Card className={cn(!step2Open && "opacity-60 pointer-events-none")}>
-        <CardHeader>
-          <CardTitle className="text-base flex items-center gap-2.5">
-            <StepBadge
-              n={2}
-              state={step2Open ? "active" : "locked"}
-            />
-            {t("connect.step.preview")}
-          </CardTitle>
-          <CardDescription>{t("connect.metadata.hint")}</CardDescription>
+        <CardHeader className="flex-row items-start justify-between gap-3 space-y-0">
+          <div className="space-y-1.5">
+            <CardTitle className="text-base flex items-center gap-2.5">
+              <StepBadge
+                n={2}
+                state={step2Open ? "active" : "locked"}
+              />
+              {t("connect.step.preview")}
+            </CardTitle>
+            <CardDescription>{t("connect.metadata.hint")}</CardDescription>
+          </div>
+          {step2Open && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => suggestMutation.mutate()}
+              disabled={suggestMutation.isPending}
+              title={t("connect.suggest_ai.hint")}
+            >
+              <Sparkles className="size-3.5 mr-1.5" />
+              {suggestMutation.isPending
+                ? t("connect.suggest_ai.generating")
+                : t("connect.suggest_ai.label")}
+            </Button>
+          )}
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">

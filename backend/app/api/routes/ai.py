@@ -12,11 +12,41 @@ from app.schemas.sensitivity import (
     SensitivityResult,
     SensitivityReviewRequest,
 )
-from app.services import classification_service, enrichment_service, policy_service, readiness_service
+from app.schemas.suggest import SuggestMetadataRequest, SuggestMetadataResponse
+from app.services import (
+    classification_service,
+    enrichment_service,
+    policy_service,
+    readiness_service,
+    suggest_service,
+)
 
 log = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/ai", tags=["ai"])
+
+
+@router.post("/suggest-metadata", response_model=SuggestMetadataResponse)
+def suggest_metadata(
+    body: SuggestMetadataRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("admin", "data_steward")),
+):
+    """Suggest dataset metadata from a freshly-introspected schema.
+
+    Stateless — no DB writes, no Dataset row required. Used by the connector
+    wizard to prefill `dataset_name`, `tags`, etc. before the user clicks
+    Register. Falls back to a deterministic heuristic if OPENAI_API_KEY is
+    not configured so the FE button always returns something.
+    """
+    result = suggest_service.suggest_metadata(
+        source_table=body.source_table,
+        source_system=body.source_system,
+        columns=[c.model_dump() for c in body.columns],
+        sample_rows=body.sample_rows,
+        db=db,
+    )
+    return SuggestMetadataResponse(**result)
 
 
 @router.post("/enrich/{dataset_id}")

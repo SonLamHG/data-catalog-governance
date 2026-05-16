@@ -288,6 +288,11 @@ export const endpoints = {
         "/ai/classify-batch",
         { method: "POST", body: { dataset_ids: datasetIds } },
       ),
+    suggestMetadata: (body: SuggestMetadataRequest) =>
+      api<SuggestMetadataResponse>("/ai/suggest-metadata", {
+        method: "POST",
+        body,
+      }),
   },
 
   readiness: {
@@ -740,6 +745,28 @@ export type ConnectionTestResponse = {
   total_rows: number | null;
   columns: DiscoveredColumnPreview[];
   error: string | null;
+};
+
+export type SuggestMetadataRequest = {
+  source_table: string;
+  source_system?: string | null;
+  columns: Array<{
+    name: string;
+    data_type?: string;
+    nullable?: boolean;
+    description?: string | null;
+  }>;
+  sample_rows?: Array<Record<string, unknown>> | null;
+};
+
+export type SuggestMetadataResponse = {
+  dataset_name: string;
+  description: string;
+  business_description: string;
+  tags: string[];
+  suggested_owner_team: string;
+  /** "llm" when AI ran; "fallback" when the deterministic heuristic ran. */
+  source: "llm" | "fallback";
 };
 
 export type RegisterFromConnectionRequest = {

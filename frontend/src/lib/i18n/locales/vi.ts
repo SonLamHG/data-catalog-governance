@@ -321,6 +321,14 @@ export const vi = {
   "connect.toast.test_fail": "Test connection thất bại",
   "connect.toast.register_ok": "Đã tạo dataset {name}",
   "connect.toast.register_fail": "Không tạo được dataset",
+  "connect.suggest_ai.label": "AI gợi ý",
+  "connect.suggest_ai.generating": "Đang tạo...",
+  "connect.suggest_ai.hint":
+    "Tự điền form từ schema đã quét. Chỉ điền vào ô trống — nội dung bạn đã gõ vẫn giữ nguyên.",
+  "connect.toast.suggest_ai_ok": "Đã áp dụng gợi ý AI",
+  "connect.toast.suggest_fallback_ok":
+    "Đã áp dụng gợi ý (heuristic — OPENAI_API_KEY chưa cấu hình)",
+  "connect.toast.suggest_fail": "Không tạo được gợi ý",
   "connect.need_test_first": "Hãy test connection thành công trước",
 
   "nav.connect": "Connection",
@@ -451,6 +459,10 @@ export const vi = {
   "import.legacy.hide": "Ẩn options legacy",
   "import.legacy.warning":
     "Đây là path cũ. Cho dataset có connection (`csv` / `postgres`), schema được lấy tự động — đường này không cần. Dùng /connect hoặc /upload-csv để tạo dataset mới.",
+  "import.sample.datasets": "datasets-mẫu.csv",
+  "import.sample.columns": "columns-mẫu.csv",
+  "import.sample.hint":
+    "Tải file UTF-8 mẫu với đúng header và vài dòng để bạn chỉnh sửa.",
   "bulk_edit.title": "Bulk edit business metadata",
   "bulk_edit.subtitle":
     "Round-trip workflow: tải CSV xuống → mở Excel sửa business_description / owner_team / tags → upload lại. Không động vào schema columns.",
