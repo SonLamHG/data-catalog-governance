@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_db, require_role
 from app.models.dataset import Dataset
 from app.models.user import User
+from app.models.sensitivity import SensitivityClassification
 from app.schemas.sensitivity import (
     BatchClassifyItem,
     BatchClassifyRequest,
@@ -13,6 +14,8 @@ from app.schemas.sensitivity import (
     SensitivityReviewRequest,
 )
 from app.schemas.suggest import SuggestMetadataRequest, SuggestMetadataResponse
+from pydantic import BaseModel
+from datetime import datetime
 from app.services import (
     classification_service,
     enrichment_service,
@@ -24,6 +27,51 @@ from app.services import (
 log = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/ai", tags=["ai"])
+
+
+class PendingClassificationItem(BaseModel):
+    classification_id: int
+    dataset_id: int
+    dataset_name: str
+    label: str
+    confidence: float
+    classified_at: datetime
+    explanation: str
+
+
+@router.get("/classify/pending", response_model=list[PendingClassificationItem])
+def list_pending_classifications(
+    limit: int = 100,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("admin", "data_steward")),
+):
+    """List sensitivity classifications still awaiting reviewer decision.
+
+    Returns the most recent pending classifications across all datasets so a
+    steward has a single queue to work through (separate from per-dataset
+    detail page). Capped at 100 to keep response light — the dashboard's
+    `pending_sensitivity_review` counter shows the true total.
+    """
+    rows = (
+        db.query(SensitivityClassification, Dataset)
+        .join(Dataset, Dataset.id == SensitivityClassification.dataset_id)
+        .filter(SensitivityClassification.review_status == "pending")
+        .order_by(SensitivityClassification.classified_at.desc())
+        .limit(limit)
+        .all()
+    )
+    return [
+        PendingClassificationItem(
+            classification_id=c.id,
+            dataset_id=c.dataset_id,
+            dataset_name=ds.name,
+            label=c.label,
+            confidence=c.confidence,
+            classified_at=c.classified_at,
+            explanation=c.explanation,
+        )
+        for c, ds in rows
+    ]
 
 
 @router.post("/suggest-metadata", response_model=SuggestMetadataResponse)

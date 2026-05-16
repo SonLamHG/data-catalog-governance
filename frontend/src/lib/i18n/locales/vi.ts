@@ -685,7 +685,28 @@ export const vi = {
   // Sidebar — viewer navigation
   "nav.search": "Tìm kiếm",
   "nav.requests": "Yêu cầu truy cập",
+  "nav.reviews_sensitivity": "Review sensitivity",
   "nav.section.discover": "Khám phá",
+
+  // Sensitivity review queue
+  "reviews.no_permission.title": "Không có quyền",
+  "reviews.no_permission.body":
+    "Chỉ admin và data steward được duyệt classification.",
+  "reviews.sensitivity.title": "Sensitivity reviews — đang chờ",
+  "reviews.sensitivity.subtitle":
+    "Dataset đã được AI phân loại nhưng cần steward duyệt. Bấm Review để mở panel sensitivity của dataset.",
+  "reviews.sensitivity.count":
+    "{count} item — mới nhất trước, tối đa 100",
+  "reviews.sensitivity.empty.title": "Không còn gì chờ duyệt",
+  "reviews.sensitivity.empty.body":
+    "Các classification độ tin cậy thấp sẽ xuất hiện ở đây.",
+  "reviews.sensitivity.col.dataset": "Dataset",
+  "reviews.sensitivity.col.label": "Label AI gán",
+  "reviews.sensitivity.col.confidence": "Độ tin cậy",
+  "reviews.sensitivity.col.explanation": "Giải thích",
+  "reviews.sensitivity.col.classified_at": "Phân loại lúc",
+  "reviews.sensitivity.col.actions": "Hành động",
+  "reviews.sensitivity.col.review": "Review",
 
   // Viewer Search page
   "search.title": "Tìm Dataset",
@@ -762,9 +783,14 @@ export const vi = {
   "requests.table.urgency": "Khẩn cấp",
   "requests.table.status": "Trạng thái",
   "requests.table.date": "Ngày gửi",
+  "requests.table.ai": "AI gợi ý",
   "requests.table.actions": "Hành động",
   "requests.approve": "Duyệt",
   "requests.reject": "Từ chối",
+  "requests.ai.title": "Gợi ý của AI",
+  "requests.ai.approve": "Duyệt",
+  "requests.ai.reject": "Từ chối",
+  "requests.ai.review": "Cần xem",
   "requests.noRequests": "Không có yêu cầu nào",
   "requests.toast.approved": "Đã duyệt quyền truy cập",
   "requests.toast.rejected": "Đã từ chối yêu cầu",

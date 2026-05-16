@@ -63,22 +63,38 @@ export function SensitivityReviewDialog({
 }) {
   const t = useTranslations();
   const [open, setOpen] = useState(false);
+  const [decision, setDecision] = useState<"approved" | "rejected">("approved");
   const [override, setOverride] = useState<SensitivityLabel | "keep">("keep");
   const [comment, setComment] = useState("");
   const [submitting, setSubmitting] = useState(false);
+
+  // Reject can't carry an override label — rejection just discards the AI
+  // call and leaves the dataset for re-classification. Force-clear it when
+  // the user flips to Reject so we don't quietly send stale state.
+  function onDecisionChange(next: "approved" | "rejected") {
+    setDecision(next);
+    if (next === "rejected") setOverride("keep");
+  }
 
   async function handleSubmit() {
     setSubmitting(true);
     try {
       await endpoints.sensitivity.review(datasetId, {
         classification_id: classificationId,
-        review_status: "approved",
-        override_label: override === "keep" ? undefined : override,
+        review_status: decision,
+        override_label:
+          decision === "approved" && override !== "keep" ? override : undefined,
         comment: comment || undefined,
       });
+      const toastKey =
+        decision === "rejected"
+          ? "sensitivity_review.toast.rejected"
+          : override === "keep"
+            ? "sensitivity_review.toast.approved"
+            : null;
       toast.success(
-        override === "keep"
-          ? t("sensitivity_review.toast.approved")
+        toastKey
+          ? t(toastKey)
           : t("sensitivity_review.toast.override", { label: getSensitivityLabel(override, t) }),
         {
           description: t("sensitivity_review.toast.reassess"),
@@ -165,24 +181,54 @@ export function SensitivityReviewDialog({
           )}
 
           <div className="space-y-2">
-            <Label>{t("sensitivity_review.override")}</Label>
-            <Select
-              value={override}
-              onValueChange={(v) => setOverride(v as SensitivityLabel | "keep")}
-            >
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="keep">{t("sensitivity_review.keep")}</SelectItem>
-                {LABELS.filter((l) => l !== currentLabel).map((l) => (
-                  <SelectItem key={l} value={l}>
-                    {getSensitivityLabel(l, t)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <Label>{t("sensitivity_review.decision")}</Label>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => onDecisionChange("approved")}
+                className={`flex-1 px-3 py-2 rounded-md border text-sm font-medium transition-colors ${
+                  decision === "approved"
+                    ? "border-emerald-500 bg-emerald-50 text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-400"
+                    : "border-border bg-background hover:bg-muted"
+                }`}
+              >
+                {t("sensitivity_review.approve")}
+              </button>
+              <button
+                type="button"
+                onClick={() => onDecisionChange("rejected")}
+                className={`flex-1 px-3 py-2 rounded-md border text-sm font-medium transition-colors ${
+                  decision === "rejected"
+                    ? "border-red-500 bg-red-50 text-red-700 dark:bg-red-900/20 dark:text-red-400"
+                    : "border-border bg-background hover:bg-muted"
+                }`}
+              >
+                {t("sensitivity_review.reject")}
+              </button>
+            </div>
           </div>
+
+          {decision === "approved" && (
+            <div className="space-y-2">
+              <Label>{t("sensitivity_review.override")}</Label>
+              <Select
+                value={override}
+                onValueChange={(v) => setOverride(v as SensitivityLabel | "keep")}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="keep">{t("sensitivity_review.keep")}</SelectItem>
+                  {LABELS.filter((l) => l !== currentLabel).map((l) => (
+                    <SelectItem key={l} value={l}>
+                      {getSensitivityLabel(l, t)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
 
           <div className="space-y-2">
             <Label htmlFor="comment">{t("sensitivity_review.comment")}</Label>

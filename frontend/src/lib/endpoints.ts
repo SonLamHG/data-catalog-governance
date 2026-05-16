@@ -293,6 +293,10 @@ export const endpoints = {
         method: "POST",
         body,
       }),
+    pendingClassifications: (limit = 100) =>
+      api<PendingClassificationItem[]>("/ai/classify/pending", {
+        query: { limit },
+      }),
   },
 
   readiness: {
@@ -523,6 +527,10 @@ export const endpoints = {
         method: "PATCH",
         body,
       }),
+    aiRecommendation: (requestId: number) =>
+      api<AccessRecommendation>(
+        `/access-requests/${requestId}/ai-recommendation`,
+      ),
   },
 
   // Phase 3 — DPIA workflow
@@ -767,6 +775,16 @@ export type SuggestMetadataResponse = {
   suggested_owner_team: string;
   /** "llm" when AI ran; "fallback" when the deterministic heuristic ran. */
   source: "llm" | "fallback";
+};
+
+export type PendingClassificationItem = {
+  classification_id: number;
+  dataset_id: number;
+  dataset_name: string;
+  label: string;
+  confidence: number;
+  classified_at: string;
+  explanation: string;
 };
 
 export type RegisterFromConnectionRequest = {
@@ -1048,6 +1066,24 @@ export type AccessRequestResponse = {
   created_at: string;
   resolved_at: string | null;
   resolved_by: number | null;
+};
+
+export type AccessRecommendation = {
+  recommendation: "approve" | "reject" | "review";
+  confidence: number;
+  reasoning: string;
+  /** "llm" when the AI ran; "fallback" when the deterministic heuristic ran. */
+  source: "llm" | "fallback";
+  signals: {
+    dataset?: {
+      name?: string | null;
+      sensitivity_level?: string | null;
+      readiness_level?: string | null;
+    };
+    requester?: { email?: string | null; roles?: string[] };
+    request?: { reason?: string; intended_use?: string; urgency?: string };
+    history?: { prior_rejects_same_dataset?: number };
+  };
 };
 
 export type AccessRequestCreate = {

@@ -690,7 +690,28 @@ export const en: Record<TranslationKey, string> = {
   // Sidebar — viewer navigation
   "nav.search": "Search",
   "nav.requests": "Access Requests",
+  "nav.reviews_sensitivity": "Sensitivity Reviews",
   "nav.section.discover": "Discover",
+
+  // Sensitivity review queue
+  "reviews.no_permission.title": "Access denied",
+  "reviews.no_permission.body":
+    "Only admins and data stewards can review classifications.",
+  "reviews.sensitivity.title": "Sensitivity reviews — pending",
+  "reviews.sensitivity.subtitle":
+    "AI-classified datasets waiting for steward approval. Click Review to open the dataset's sensitivity panel.",
+  "reviews.sensitivity.count":
+    "{count} item(s) — most recent first, capped at 100",
+  "reviews.sensitivity.empty.title": "Inbox zero",
+  "reviews.sensitivity.empty.body":
+    "Nothing pending right now. New low-confidence classifications will appear here.",
+  "reviews.sensitivity.col.dataset": "Dataset",
+  "reviews.sensitivity.col.label": "AI label",
+  "reviews.sensitivity.col.confidence": "Confidence",
+  "reviews.sensitivity.col.explanation": "Explanation",
+  "reviews.sensitivity.col.classified_at": "Classified",
+  "reviews.sensitivity.col.actions": "Action",
+  "reviews.sensitivity.col.review": "Review",
 
   // Viewer Search page
   "search.title": "Find Datasets",
@@ -766,10 +787,15 @@ export const en: Record<TranslationKey, string> = {
   "requests.table.reason": "Reason",
   "requests.table.urgency": "Urgency",
   "requests.table.status": "Status",
+  "requests.table.ai": "AI suggests",
   "requests.table.date": "Submitted",
   "requests.table.actions": "Actions",
   "requests.approve": "Approve",
   "requests.reject": "Reject",
+  "requests.ai.title": "AI recommendation",
+  "requests.ai.approve": "Approve",
+  "requests.ai.reject": "Reject",
+  "requests.ai.review": "Review",
   "requests.noRequests": "No access requests found",
   "requests.toast.approved": "Access approved",
   "requests.toast.rejected": "Request rejected",
