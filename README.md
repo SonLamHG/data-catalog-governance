@@ -1,161 +1,188 @@
-# Starter Code App
+# AI20K-153 — AI Data Catalog & Governance Platform
 
-A template for building AI Agents in Python.
+Catalog dữ liệu e-commerce có AI hỗ trợ: **enrichment metadata**, **sensitivity classification** (ISO/IEC 27001 / 27002 / 27701 / 38505-1), **AI-Readiness V2** (ISO/IEC 5259), **lineage tracking**, **policy rules**, và **HITL access advisor** (advisory only).
 
-## Structure
+**Stack:** FastAPI async + PostgreSQL 16 + Celery + Next.js 14 + OpenAI/Claude LLM · RBAC 3-tier + Google OAuth/SSO.
+
+**Thành viên:** Hoàng Sơn Lâm · Hoàng Quốc Chung · Hoàng Quốc Hùng
+
+---
+
+## Tính năng chính
+
+- **Dataset catalog** — đăng ký từ CSV upload hoặc live source (Postgres/MySQL warehouse). Schema auto-discover, dataset preview + masking PII.
+- **AI metadata enrichment** — sinh description, business term, semantic tag bằng LLM. Stateless `suggest-metadata` cho preview.
+- **Sensitivity classification** — Public/Internal/Confidential/Restricted với reference clause ISO/IEC 27001 + 27002 + 27701 + 38505-1.
+- **AI-Readiness V2** — lifecycle stepper (Raw → Curated → Production), pillar + measure registry, DPIA dialog, VetoBanner, HistorySparkline, ML measures (drift / reproducibility / volume), ISO/IEC 5259 conformance.
+- **Lineage graph** — node + edge metadata, impact view.
+- **HITL + AI advisor** — pending review queue, reject path, AI recommendation cho access request (advisory only — không tự duyệt).
+- **Policy rules** — LLM auto-evaluate dataset theo rule trong DB.
+- **Connector** — live source registration, secret store (DSN encryption), scheduled crawler + health-check (Phase 1 / 4 / 5).
+- **Auth** — JWT HS256 + RBAC 3-tier (admin / data_steward / viewer), Google OAuth + SSO.
+- **Token + price tracking** — record từng LLM call (prompt + completion tokens + USD).
+
+---
+
+## Cấu trúc repo
 
 ```
-├── src/
-│   ├── agent.py        # Main agent loop
-│   ├── tools.py        # Tool definitions
-│   └── config.py       # Configuration
-├── scripts/
-│   ├── setup_hooks.sh  # One-time hook installer
-│   ├── log_hook.py     # AI tool hook handler
-│   └── submit_log.py   # Submits logs on git push
-├── requirements.txt
-├── .env.example
-├── AGENTS.md           # Rules for using AI coding agents
-├── JOURNAL.md          # Weekly journal — product journey & learnings
-└── WORKLOG.md          # Technical decisions, task assignments, brainstorming
+.
+├── backend/                    FastAPI + SQLAlchemy async (port 8000)
+│   ├── app/api/routes/         /api/v1: auth, datasets, search, ai, readiness, violations, dashboard
+│   ├── app/services/           Business logic: enrichment, classification, readiness, lineage, policy, audit
+│   ├── app/repositories/       SQLAlchemy query layer
+│   ├── app/models/             ORM: datasets, users, sensitivity, readiness, lineage, operations
+│   ├── app/ai/clients/         OpenAI client wrapper
+│   ├── alembic/                Migrations
+│   └── scripts/seed.py         Seed sample data
+├── frontend/                   Next.js 14 + Tailwind (port 3000)
+├── src/                        Agent CLI tách biệt + metadata_service.py
+├── scripts/                    deploy.sh + AI log hooks + demo metadata
+├── docs/                       Product Canvas, Architecture, API contract, ER, prompt templates, deploy, benchmark
+├── docker-compose.yml          Dev: postgres + backend + frontend
+├── docker-compose.prod.yml     Production deployment
+├── WORKLOG.md                  12 ADR + phân công 7 sprint + brainstorm/bug log
+└── JOURNAL.md                  Weekly journal 7 tuần (02/04 → 16/05/2026)
 ```
 
-## Getting Started
+---
 
-### 1. Clone and setup
+## Quick Start
 
-```bash
-git clone <repo-url>
-cd <repo>
+### Yêu cầu
 
-# Install git pre-push hook (required, run once)
-bash scripts/setup_hooks.sh
-```
+- Docker + Docker Compose
+- Python 3.11+
+- Node 20+ (cho frontend dev)
+- File `.env` (copy từ `.env.example`)
 
-### 2. Configure environment
+### Khởi động full stack (Docker)
 
 ```bash
 cp .env.example .env
+# Điền OPENAI_API_KEY, ANTHROPIC_API_KEY, GOOGLE_CLIENT_ID/SECRET
+
+docker compose up -d
 ```
 
-Open `.env` and fill in your `ANTHROPIC_API_KEY`. The `AI_LOG_*` variables are pre-filled.
+Truy cập:
+- Frontend: http://localhost:3000
+- Backend API: http://localhost:8000
+- Swagger UI: http://localhost:8000/docs
+- Postgres: `localhost:5433` (user `postgres`, db `ai20k`)
 
-### 3. Run
+### Backend (dev local)
 
 ```bash
-python -m venv venv
-source venv/bin/activate       # Linux/Mac
-# or: venv\Scripts\activate    # Windows
-
+cd backend
 pip install -r requirements.txt
-python -m src.agent
+alembic upgrade head
+python scripts/seed.py
+uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
-## Demo Warehouse (AI20K-153 catalog)
+### Frontend (dev local)
 
-The catalog ships with a separate Postgres "warehouse" container holding
-50k+ rows of synthetic e-commerce data (Phase 6 connector showcase). After
-deploy, the catalog auto-registers 9 datasets pointing at it.
+```bash
+cd frontend
+npm install
+npm run dev
+```
 
-### DSN to use the warehouse from the catalog
+### Test
+
+```bash
+cd backend
+pytest                          # All tests
+pytest tests/test_foo.py        # Single file
+pytest -k "test_name"           # Specific test
+```
+
+---
+
+## Demo Warehouse (e-commerce, Olist)
+
+Catalog đóng gói sẵn 1 Postgres "warehouse" riêng chứa **50k+ rows** dữ liệu e-commerce synthetic. Sau khi deploy, catalog auto-register 9 dataset trỏ vào đây.
+
+### DSN dùng warehouse từ catalog
 
 ```
 postgresql+psycopg://wh_reader:<WH_READER_PASSWORD>@warehouse:5432/warehouse
 ```
 
-- **Hostname** is the Docker service name `warehouse` — not `localhost`.
-  Backend resolves it via Docker DNS.
-- **From the host machine** (e.g. `psql` on your laptop): use `localhost:5434`
-  instead. Port mapping only works in dev profile (`docker-compose --profile=warehouse up`).
-- **Default `WH_READER_PASSWORD`**: `demo_pw`. Override via `.env.production`.
+- **Hostname** là Docker service name `warehouse` — không phải `localhost`. Backend resolve qua Docker DNS.
+- **Từ host machine** (vd. `psql` từ laptop): dùng `localhost:5434`. Port mapping chỉ bật ở dev profile (`docker-compose --profile=warehouse up`).
+- **Default `WH_READER_PASSWORD`**: `demo_pw`. Override trong `.env.production`.
 
-### Available tables (schema `ecom`)
+### Bảng có sẵn (schema `ecom`)
 
-`customers`, `orders`, `order_items`, `payments`, `reviews`, `products`,
-`product_categories`, `sellers`, `geolocation` — see
-[docs/DEPLOYMENT.md](./docs/DEPLOYMENT.md#demo-warehouse--kết-nối-dsn) for
-row counts and primary keys.
+`customers`, `orders`, `order_items`, `payments`, `reviews`, `products`, `product_categories`, `sellers`, `geolocation`. Xem [docs/DEPLOYMENT.md](./docs/DEPLOYMENT.md#demo-warehouse--kết-nối-dsn) cho row count + primary key.
 
-### Use it in the UI
+### Dùng trong UI
 
-`/connect` wizard → paste the DSN above + table name like `ecom.customers`
-→ Test → Register. Schema is auto-discovered, readiness + sensitivity
-score automatically.
+`/connect` wizard → paste DSN ở trên + table name kiểu `ecom.customers` → Test → Register. Schema auto-discover, readiness + sensitivity chấm tự động.
 
-## Weekly Journal
+---
 
-Update **[JOURNAL.md](./JOURNAL.md)** at the end of every week to document your product-building journey:
+## Agent CLI (tách biệt khỏi backend)
 
-- Features shipped
-- AI tools used and how they helped
-- Hardest problem of the week and how you solved it
-- What you'd do differently
-- Plan for next week
+CLI agentic loop hỗ trợ song song Claude và OpenAI. Auto-detect provider theo prefix `DEFAULT_MODEL` (`claude-*` vs `gpt-*` / `o1` / `o3` / `o4`). Tool: `search_web`, `calculate`, `fetch_url`.
 
-> JOURNAL.md **must be updated** before each PR. It is your learning record for the course.
+```bash
+pip install -r requirements.txt   # root requirements
+python -m src.agent
+```
 
-## Worklog
+---
 
-Update **[WORKLOG.md](./WORKLOG.md)** whenever your team makes a technical decision or changes direction:
+## Metadata Generation Service (`src/metadata_service.py`)
 
-- **Technical decisions** — why did you choose this approach over alternatives?
-- **Task assignments** — who does what, by when
-- **Brainstorming** — options considered, pros/cons, conclusion
-- **Important bugs** — root cause and fix
+Sinh metadata theo **3 chuẩn**, layered:
 
-See each file for the format and examples.
+- **DCAT-3** — Data Catalog Vocabulary (structure)
+- **ISO 15836 / Dublin Core** — vocabulary (`dct:*`)
+- **ISO/IEC 11179** — Metadata Registry (governance)
 
-## AI Logging
+Mỗi field → ISO/IEC 11179 element (`iso_11179_elements`) → register vào `metadata_registry` → DCAT output embed registry link qua `mdr:dataElementBindings`.
 
-Prompts and tool calls are **automatically logged** when you use any supported AI tool (Claude Code, Cursor, Codex, Gemini, Copilot). No manual steps needed after running `setup_hooks.sh`.
+**Redundancy control (thin payload):**
+- `canonical_registry_items` — canonical element definition
+- `data_element_bindings` — chỉ `{column_name, registry_item_id}`
+- `mdr:dataElementBindings` — binding nhẹ
 
-See [AGENTS.md](./AGENTS.md) for details.
+Cột có business meaning tương đương (vd. nhiều `user_id` variant) được canonically map + govern xuyên dataset.
 
-## Metadata Generation Service
-
-Project now includes a metadata generation service aligned with:
-
-- ISO/IEC 11179 (Metadata Registries)
-- ISO 15836 (Dublin Core)
-- DCAT-3 (Data Catalog Vocabulary)
-
-Main module:
-
-- `src/metadata_service.py`
-
-Demo script:
-
+**Demo:**
 ```bash
 python scripts/demo_metadata_generation.py
 ```
 
-The service supports:
+Hỗ trợ: multi-source ingestion (API / JSON / CSV) · schema auto-extract · heuristic completion · optional LLM enrichment · DCAT export.
 
-- Multi-source ingestion (API payload, JSON, CSV text)
-- Automatic schema/data element extraction
-- Heuristic completion for missing metadata
-- Optional LLM enrichment for richer descriptions and semantic tags
-- DCAT dataset/distribution export for data catalog integration
+---
 
-### Mixing 3 Standards Effectively
+## AI Logging
 
-The implementation follows a layered model for AI-ready catalogs:
+Prompt + tool call **tự động log** khi dùng bất kỳ AI tool nào (Claude Code, Cursor, Codex, Gemini, Copilot). Sau khi chạy `setup_hooks.sh` không cần bước thủ công.
 
-- Structure: DCAT-3 model (`dcat` block in output)
-- Vocabulary: Dublin Core Terms (`dct:*` properties inside DCAT)
-- Governance: ISO/IEC 11179 metadata registry (`metadata_registry` block)
+```bash
+bash scripts/setup_hooks.sh    # chạy 1 lần
+```
 
-How this is implemented:
+Log gửi lên khi `git push`. Chi tiết: [AGENTS.md](./AGENTS.md).
 
-- Every dataset field becomes an ISO/IEC 11179 element (`iso_11179_elements`)
-- Elements are registered into a registry projection (`metadata_registry`)
-- DCAT output embeds registry links through `mdr:dataElementBindings`
+---
 
-Redundancy control (thin payload):
+## Tài liệu
 
-- `metadata_registry.canonical_registry_items` stores canonical element definitions
-- `metadata_registry.data_element_bindings` stores only `{column_name, registry_item_id}`
-- `dcat.mdr:dataElementBindings` also stores only lightweight bindings
-
-This ensures columns with equivalent business meaning (for example `user_id` variants)
-can be canonically mapped and governed across multiple datasets.
+- [WORKLOG.md](./WORKLOG.md) — 12 ADR (technical decisions) + phân công 7 sprint + brainstorm & bug log
+- [JOURNAL.md](./JOURNAL.md) — Weekly journal 7 tuần (02/04 → 16/05/2026)
+- [docs/AI20K-153_Product_Canvas_v2.md](./docs/AI20K-153_Product_Canvas_v2.md) — Product Canvas
+- [docs/AI20K-153_Architecture.md](./docs/AI20K-153_Architecture.md) — Architecture overview
+- [docs/AI20K-153_API_Contract.md](./docs/AI20K-153_API_Contract.md) — API contract
+- [docs/AI20K-153_ER_Diagram.md](./docs/AI20K-153_ER_Diagram.md) — ER diagram
+- [docs/AI20K-153_Prompt_Templates.md](./docs/AI20K-153_Prompt_Templates.md) — Prompt template cho 3 AI service
+- [docs/DEPLOYMENT.md](./docs/DEPLOYMENT.md) — Deployment guide
+- [docs/BENCHMARK_REPORT.md](./docs/BENCHMARK_REPORT.md) — Benchmark
+- [CLAUDE.md](./CLAUDE.md) — Hướng dẫn cho Claude Code khi làm việc trong repo
+- [AGENTS.md](./AGENTS.md) — Rule cho AI coding agent
