@@ -293,10 +293,6 @@ export const endpoints = {
         method: "POST",
         body,
       }),
-    pendingClassifications: (limit = 100) =>
-      api<PendingClassificationItem[]>("/ai/classify/pending", {
-        query: { limit },
-      }),
   },
 
   readiness: {
@@ -775,16 +771,6 @@ export type SuggestMetadataResponse = {
   suggested_owner_team: string;
   /** "llm" when AI ran; "fallback" when the deterministic heuristic ran. */
   source: "llm" | "fallback";
-};
-
-export type PendingClassificationItem = {
-  classification_id: number;
-  dataset_id: number;
-  dataset_name: string;
-  label: string;
-  confidence: number;
-  classified_at: string;
-  explanation: string;
 };
 
 export type RegisterFromConnectionRequest = {

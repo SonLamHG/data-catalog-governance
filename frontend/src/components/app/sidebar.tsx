@@ -4,7 +4,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Activity,
-  ClipboardCheck,
   Database,
   Inbox,
   LayoutDashboard,
@@ -82,12 +81,6 @@ export function Sidebar() {
           href: "/requests",
           label: t("nav.requests"),
           icon: Inbox,
-          roles: ["admin", "data_steward"],
-        },
-        {
-          href: "/reviews/sensitivity",
-          label: t("nav.reviews_sensitivity"),
-          icon: ClipboardCheck,
           roles: ["admin", "data_steward"],
         },
         {
