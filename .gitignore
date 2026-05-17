@@ -17,6 +17,12 @@ build/
 .pytest_cache/
 .mypy_cache/
 
+# Coverage
+# htmlcov/
+.coverage
+.coverage.*
+coverage.xml
+
 # OS
 .DS_Store
 

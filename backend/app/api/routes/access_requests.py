@@ -6,8 +6,10 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_current_user, get_db, require_role
 from app.models.access_request import AccessRequest
 from app.models.user import User
+from app.schemas.access_advisor import AccessRecommendation
 from app.schemas.access_request import AccessRequestCreate, AccessRequestResolve, AccessRequestResponse
 from app.schemas.common import PaginatedResponse
+from app.services import access_advisor_service
 
 router = APIRouter(tags=["access-requests"])
 
@@ -129,6 +131,29 @@ def list_all_access_requests(
         page=page,
         page_size=page_size,
     )
+
+
+@router.get(
+    "/access-requests/{request_id}/ai-recommendation",
+    response_model=AccessRecommendation,
+)
+def get_access_recommendation(
+    request_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("admin", "data_steward")),
+):
+    """Advisory-only: returns an AI recommendation (approve / reject / review)
+    plus reasoning to display next to the steward's decision buttons.
+
+    Does NOT decide or pre-fill the action — the steward still clicks
+    Approve or Reject explicitly. Source field tells the UI whether the
+    hint came from LLM or the deterministic fallback so it can be labelled.
+    """
+    try:
+        out = access_advisor_service.recommend(db, request_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    return AccessRecommendation(**out)
 
 
 @router.patch(

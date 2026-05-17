@@ -5,6 +5,7 @@ from app.api.routes import (
     access_requests,
     admin_users,
     ai,
+    ai_cost,
     audit,
     auth,
     connections,
@@ -62,6 +63,7 @@ app.include_router(lineage.router, prefix=prefix)
 app.include_router(audit.router, prefix=prefix)
 app.include_router(admin_users.router, prefix=prefix)
 app.include_router(scan_jobs.router, prefix=prefix)
+app.include_router(ai_cost.router, prefix=prefix)
 
 
 @app.get("/health")

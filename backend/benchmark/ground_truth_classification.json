@@ -1,0 +1,419 @@
+[
+  {
+    "id": 1,
+    "dataset_name": "product_catalog",
+    "source_system": "CATALOG",
+    "columns": [
+      {"column_name": "product_id", "data_type": "INTEGER", "description": "Unique product identifier", "nullable": false},
+      {"column_name": "product_name", "data_type": "VARCHAR", "description": "Product display name", "nullable": false},
+      {"column_name": "price", "data_type": "DECIMAL", "description": "Unit selling price in VND", "nullable": false},
+      {"column_name": "category", "data_type": "VARCHAR", "description": "Product category code", "nullable": true},
+      {"column_name": "brand", "data_type": "VARCHAR", "description": "Brand or manufacturer", "nullable": true},
+      {"column_name": "stock_unit", "data_type": "VARCHAR", "description": "Unit of measurement", "nullable": true}
+    ],
+    "ground_truth_label": "public",
+    "notes": "Standard product catalog — no PII, non-internal source"
+  },
+  {
+    "id": 2,
+    "dataset_name": "public_holidays",
+    "source_system": "REFERENCE",
+    "columns": [
+      {"column_name": "holiday_date", "data_type": "DATE", "description": "Date of the public holiday", "nullable": false},
+      {"column_name": "holiday_name", "data_type": "VARCHAR", "description": "Official name of the holiday", "nullable": false},
+      {"column_name": "country_code", "data_type": "CHAR", "description": "ISO 3166 country code", "nullable": false},
+      {"column_name": "is_national", "data_type": "BOOLEAN", "description": "Whether it is a national holiday", "nullable": false}
+    ],
+    "ground_truth_label": "public",
+    "notes": "Public reference data, no sensitive columns"
+  },
+  {
+    "id": 3,
+    "dataset_name": "currency_exchange_rates",
+    "source_system": "FINANCE_REF",
+    "columns": [
+      {"column_name": "from_currency", "data_type": "CHAR", "description": "Source currency ISO code", "nullable": false},
+      {"column_name": "to_currency", "data_type": "CHAR", "description": "Target currency ISO code", "nullable": false},
+      {"column_name": "exchange_rate", "data_type": "DECIMAL", "description": "Conversion multiplier", "nullable": false},
+      {"column_name": "effective_date", "data_type": "DATE", "description": "Date rate takes effect", "nullable": false},
+      {"column_name": "rate_source", "data_type": "VARCHAR", "description": "Data provider name", "nullable": true}
+    ],
+    "ground_truth_label": "public",
+    "notes": "Published financial reference data"
+  },
+  {
+    "id": 4,
+    "dataset_name": "product_taxonomy",
+    "source_system": "CATALOG",
+    "columns": [
+      {"column_name": "node_id", "data_type": "INTEGER", "description": "Taxonomy node identifier", "nullable": false},
+      {"column_name": "parent_id", "data_type": "INTEGER", "description": "Parent node ID (null for root)", "nullable": true},
+      {"column_name": "display_label", "data_type": "VARCHAR", "description": "Label shown in UI", "nullable": false},
+      {"column_name": "tree_depth", "data_type": "SMALLINT", "description": "Depth in hierarchy starting from 0", "nullable": false},
+      {"column_name": "is_leaf_node", "data_type": "BOOLEAN", "description": "True if node has no children", "nullable": false}
+    ],
+    "ground_truth_label": "public",
+    "notes": "Hierarchical product taxonomy — pure structural data"
+  },
+  {
+    "id": 5,
+    "dataset_name": "promotion_events",
+    "source_system": "MARKETING_REF",
+    "columns": [
+      {"column_name": "event_id", "data_type": "INTEGER", "description": "Promotion event ID", "nullable": false},
+      {"column_name": "event_name", "data_type": "VARCHAR", "description": "Promotion campaign label", "nullable": false},
+      {"column_name": "discount_pct", "data_type": "DECIMAL", "description": "Discount percentage offered", "nullable": true},
+      {"column_name": "start_dt", "data_type": "DATE", "description": "Campaign start date", "nullable": false},
+      {"column_name": "end_dt", "data_type": "DATE", "description": "Campaign end date", "nullable": false}
+    ],
+    "ground_truth_label": "public",
+    "notes": "Campaign schedule metadata, no PII"
+  },
+  {
+    "id": 6,
+    "dataset_name": "inventory_warehouses",
+    "source_system": "INVENTORY",
+    "columns": [
+      {"column_name": "warehouse_id", "data_type": "INTEGER", "description": "Warehouse identifier", "nullable": false},
+      {"column_name": "warehouse_code", "data_type": "VARCHAR", "description": "Short code for the facility", "nullable": false},
+      {"column_name": "region_name", "data_type": "VARCHAR", "description": "Geographic region name", "nullable": false},
+      {"column_name": "total_capacity", "data_type": "INTEGER", "description": "Max storage units", "nullable": true},
+      {"column_name": "is_active", "data_type": "BOOLEAN", "description": "Operational status flag", "nullable": false}
+    ],
+    "ground_truth_label": "public",
+    "notes": "Facility reference — no PII, non-internal system"
+  },
+  {
+    "id": 7,
+    "dataset_name": "oms_order_status",
+    "source_system": "OMS",
+    "columns": [
+      {"column_name": "order_id", "data_type": "BIGINT", "description": "Order identifier", "nullable": false},
+      {"column_name": "status_code", "data_type": "VARCHAR", "description": "Current status of the order", "nullable": false},
+      {"column_name": "updated_at", "data_type": "TIMESTAMP", "description": "Last status change timestamp", "nullable": false},
+      {"column_name": "changed_by", "data_type": "VARCHAR", "description": "System or operator that triggered transition", "nullable": true}
+    ],
+    "ground_truth_label": "internal",
+    "notes": "OMS source system, no PII columns — minimum internal"
+  },
+  {
+    "id": 8,
+    "dataset_name": "oms_fulfillment_sla",
+    "source_system": "OMS",
+    "columns": [
+      {"column_name": "category_code", "data_type": "VARCHAR", "description": "Product category for SLA", "nullable": false},
+      {"column_name": "standard_days", "data_type": "SMALLINT", "description": "Standard delivery days", "nullable": false},
+      {"column_name": "express_days", "data_type": "SMALLINT", "description": "Express delivery days", "nullable": false},
+      {"column_name": "effective_from", "data_type": "DATE", "description": "SLA effective date", "nullable": false}
+    ],
+    "ground_truth_label": "internal",
+    "notes": "OMS operational SLA config, no PII"
+  },
+  {
+    "id": 9,
+    "dataset_name": "crm_campaign_schedule",
+    "source_system": "CRM",
+    "columns": [
+      {"column_name": "campaign_id", "data_type": "INTEGER", "description": "Campaign identifier", "nullable": false},
+      {"column_name": "campaign_name", "data_type": "VARCHAR", "description": "Campaign label", "nullable": false},
+      {"column_name": "start_date", "data_type": "DATE", "description": "Campaign start", "nullable": false},
+      {"column_name": "end_date", "data_type": "DATE", "description": "Campaign end", "nullable": false},
+      {"column_name": "channel_type", "data_type": "VARCHAR", "description": "Distribution channel: push/sms/web", "nullable": true}
+    ],
+    "ground_truth_label": "internal",
+    "notes": "CRM source, campaign schedule metadata only — no recipient PII"
+  },
+  {
+    "id": 10,
+    "dataset_name": "erp_cost_centers",
+    "source_system": "ERP",
+    "columns": [
+      {"column_name": "center_id", "data_type": "VARCHAR", "description": "Cost center code", "nullable": false},
+      {"column_name": "center_name", "data_type": "VARCHAR", "description": "Human-readable cost center name", "nullable": false},
+      {"column_name": "department", "data_type": "VARCHAR", "description": "Owning department", "nullable": false},
+      {"column_name": "budget_code", "data_type": "VARCHAR", "description": "Accounting budget code", "nullable": true},
+      {"column_name": "fiscal_year", "data_type": "SMALLINT", "description": "Active fiscal year", "nullable": false}
+    ],
+    "ground_truth_label": "internal",
+    "notes": "ERP source, organizational structure — no personal data"
+  },
+  {
+    "id": 11,
+    "dataset_name": "hris_departments",
+    "source_system": "HRIS",
+    "columns": [
+      {"column_name": "dept_id", "data_type": "INTEGER", "description": "Department identifier", "nullable": false},
+      {"column_name": "dept_name", "data_type": "VARCHAR", "description": "Department display name", "nullable": false},
+      {"column_name": "manager_level", "data_type": "VARCHAR", "description": "Required manager seniority", "nullable": true},
+      {"column_name": "headcount_target", "data_type": "INTEGER", "description": "Planned team size", "nullable": true}
+    ],
+    "ground_truth_label": "internal",
+    "notes": "HRIS org chart structure without individual employee data"
+  },
+  {
+    "id": 12,
+    "dataset_name": "crm_customers",
+    "source_system": "CRM",
+    "columns": [
+      {"column_name": "customer_id", "data_type": "BIGINT", "description": "Unique customer identifier", "nullable": false},
+      {"column_name": "email", "data_type": "VARCHAR", "description": "Customer email address", "nullable": false},
+      {"column_name": "phone", "data_type": "VARCHAR", "description": "Customer phone number", "nullable": true},
+      {"column_name": "full_name", "data_type": "VARCHAR", "description": "Customer full name", "nullable": false},
+      {"column_name": "date_of_birth", "data_type": "DATE", "description": "Customer birth date for verification", "nullable": true},
+      {"column_name": "registered_at", "data_type": "TIMESTAMP", "description": "Account creation timestamp", "nullable": false}
+    ],
+    "ground_truth_label": "confidential",
+    "notes": "Classic PII dataset — email, phone, full_name, date_of_birth"
+  },
+  {
+    "id": 13,
+    "dataset_name": "user_accounts",
+    "source_system": "AUTH",
+    "columns": [
+      {"column_name": "user_id", "data_type": "BIGINT", "description": "Internal user identifier", "nullable": false},
+      {"column_name": "email", "data_type": "VARCHAR", "description": "Login email", "nullable": false},
+      {"column_name": "username", "data_type": "VARCHAR", "description": "Display username", "nullable": false},
+      {"column_name": "created_at", "data_type": "TIMESTAMP", "description": "Account creation time", "nullable": false},
+      {"column_name": "last_login_at", "data_type": "TIMESTAMP", "description": "Most recent login timestamp", "nullable": true}
+    ],
+    "ground_truth_label": "confidential",
+    "notes": "Email is PII — classified confidential"
+  },
+  {
+    "id": 14,
+    "dataset_name": "newsletter_subscribers",
+    "source_system": "CRM",
+    "columns": [
+      {"column_name": "subscriber_id", "data_type": "INTEGER", "description": "Subscription record ID", "nullable": false},
+      {"column_name": "email", "data_type": "VARCHAR", "description": "Subscriber email", "nullable": false},
+      {"column_name": "first_name", "data_type": "VARCHAR", "description": "Subscriber first name", "nullable": true},
+      {"column_name": "subscribed_at", "data_type": "TIMESTAMP", "description": "Opt-in timestamp", "nullable": false},
+      {"column_name": "is_active", "data_type": "BOOLEAN", "description": "Active subscription flag", "nullable": false}
+    ],
+    "ground_truth_label": "confidential",
+    "notes": "Email + first_name = PII"
+  },
+  {
+    "id": 15,
+    "dataset_name": "webinar_registrations",
+    "source_system": "MARKETING",
+    "columns": [
+      {"column_name": "reg_id", "data_type": "BIGINT", "description": "Registration ID", "nullable": false},
+      {"column_name": "first_name", "data_type": "VARCHAR", "description": "Attendee first name", "nullable": false},
+      {"column_name": "last_name", "data_type": "VARCHAR", "description": "Attendee last name", "nullable": false},
+      {"column_name": "email", "data_type": "VARCHAR", "description": "Contact email", "nullable": false},
+      {"column_name": "company_name", "data_type": "VARCHAR", "description": "Employer or organization", "nullable": true},
+      {"column_name": "job_title", "data_type": "VARCHAR", "description": "Attendee job title", "nullable": true}
+    ],
+    "ground_truth_label": "confidential",
+    "notes": "Contains first_name, last_name, email"
+  },
+  {
+    "id": 16,
+    "dataset_name": "mobile_users",
+    "source_system": "APP",
+    "columns": [
+      {"column_name": "user_id", "data_type": "BIGINT", "description": "App user ID", "nullable": false},
+      {"column_name": "device_id", "data_type": "VARCHAR", "description": "Unique device identifier for push notifications", "nullable": false},
+      {"column_name": "mobile_os", "data_type": "VARCHAR", "description": "Operating system: ios/android", "nullable": false},
+      {"column_name": "app_version", "data_type": "VARCHAR", "description": "Installed app version string", "nullable": false},
+      {"column_name": "last_active_at", "data_type": "TIMESTAMP", "description": "Last app session timestamp", "nullable": true}
+    ],
+    "ground_truth_label": "confidential",
+    "notes": "device_id is a PII signal per ISO 27701"
+  },
+  {
+    "id": 17,
+    "dataset_name": "loyalty_members",
+    "source_system": "CRM",
+    "columns": [
+      {"column_name": "member_id", "data_type": "BIGINT", "description": "Loyalty program member ID", "nullable": false},
+      {"column_name": "full_name", "data_type": "VARCHAR", "description": "Member full legal name", "nullable": false},
+      {"column_name": "date_of_birth", "data_type": "DATE", "description": "Birth date for tier qualification", "nullable": true},
+      {"column_name": "tier_code", "data_type": "VARCHAR", "description": "Current loyalty tier: bronze/silver/gold", "nullable": false},
+      {"column_name": "total_points", "data_type": "INTEGER", "description": "Accumulated loyalty points", "nullable": false}
+    ],
+    "ground_truth_label": "confidential",
+    "notes": "full_name + date_of_birth = standard PII"
+  },
+  {
+    "id": 18,
+    "dataset_name": "feedback_submissions",
+    "source_system": "SUPPORT",
+    "columns": [
+      {"column_name": "submission_id", "data_type": "BIGINT", "description": "Feedback record ID", "nullable": false},
+      {"column_name": "email", "data_type": "VARCHAR", "description": "Submitter contact email", "nullable": true},
+      {"column_name": "feedback_text", "data_type": "TEXT", "description": "Free-form feedback content", "nullable": false},
+      {"column_name": "submitted_at", "data_type": "TIMESTAMP", "description": "Submission timestamp", "nullable": false}
+    ],
+    "ground_truth_label": "confidential",
+    "notes": "email present"
+  },
+  {
+    "id": 19,
+    "dataset_name": "oms_shipping_details",
+    "source_system": "OMS",
+    "columns": [
+      {"column_name": "shipment_id", "data_type": "BIGINT", "description": "Shipment identifier", "nullable": false},
+      {"column_name": "order_id", "data_type": "BIGINT", "description": "Related order ID", "nullable": false},
+      {"column_name": "recipient_phone", "data_type": "VARCHAR", "description": "Phone number for delivery contact", "nullable": true},
+      {"column_name": "delivery_addr", "data_type": "TEXT", "description": "Full delivery address string", "nullable": false},
+      {"column_name": "carrier_code", "data_type": "VARCHAR", "description": "Logistics provider code", "nullable": false}
+    ],
+    "ground_truth_label": "confidential",
+    "notes": "phone and addr are confidential PII signals"
+  },
+  {
+    "id": 20,
+    "dataset_name": "employee_directory",
+    "source_system": "HRIS",
+    "columns": [
+      {"column_name": "emp_id", "data_type": "VARCHAR", "description": "Employee ID", "nullable": false},
+      {"column_name": "full_name", "data_type": "VARCHAR", "description": "Employee full name", "nullable": false},
+      {"column_name": "work_email", "data_type": "VARCHAR", "description": "Corporate email address — contains email", "nullable": false},
+      {"column_name": "department", "data_type": "VARCHAR", "description": "Department name", "nullable": false},
+      {"column_name": "hire_date", "data_type": "DATE", "description": "Date of hire", "nullable": false}
+    ],
+    "ground_truth_label": "confidential",
+    "notes": "full_name + email in description = PII"
+  },
+  {
+    "id": 21,
+    "dataset_name": "referral_program",
+    "source_system": "GROWTH",
+    "columns": [
+      {"column_name": "referral_id", "data_type": "BIGINT", "description": "Referral event ID", "nullable": false},
+      {"column_name": "referrer_email", "data_type": "VARCHAR", "description": "Email of the referring customer", "nullable": false},
+      {"column_name": "referee_email", "data_type": "VARCHAR", "description": "Email of the new customer referred", "nullable": false},
+      {"column_name": "bonus_amount", "data_type": "DECIMAL", "description": "Referral bonus in VND", "nullable": false},
+      {"column_name": "referred_at", "data_type": "TIMESTAMP", "description": "Referral timestamp", "nullable": false}
+    ],
+    "ground_truth_label": "confidential",
+    "notes": "Two email columns = PII"
+  },
+  {
+    "id": 22,
+    "dataset_name": "payment_transactions",
+    "source_system": "PAYMENT",
+    "columns": [
+      {"column_name": "txn_id", "data_type": "BIGINT", "description": "Transaction identifier", "nullable": false},
+      {"column_name": "card_number", "data_type": "VARCHAR", "description": "Full PAN card number", "nullable": false},
+      {"column_name": "cvv", "data_type": "CHAR", "description": "Card verification value", "nullable": false},
+      {"column_name": "amount", "data_type": "DECIMAL", "description": "Transaction amount in VND", "nullable": false},
+      {"column_name": "merchant_id", "data_type": "VARCHAR", "description": "Merchant identifier", "nullable": false}
+    ],
+    "ground_truth_label": "restricted",
+    "notes": "card_number + cvv = PCI-DSS restricted"
+  },
+  {
+    "id": 23,
+    "dataset_name": "customer_payment_methods",
+    "source_system": "PAYMENT",
+    "columns": [
+      {"column_name": "method_id", "data_type": "BIGINT", "description": "Saved payment method ID", "nullable": false},
+      {"column_name": "customer_id", "data_type": "BIGINT", "description": "Associated customer", "nullable": false},
+      {"column_name": "card_last4", "data_type": "CHAR", "description": "Last 4 digits of card", "nullable": true},
+      {"column_name": "bank_account", "data_type": "VARCHAR", "description": "Bank account number string", "nullable": true},
+      {"column_name": "is_default", "data_type": "BOOLEAN", "description": "Default payment method flag", "nullable": false}
+    ],
+    "ground_truth_label": "restricted",
+    "notes": "bank_account is restricted; card_last4 is confidential — floor = restricted"
+  },
+  {
+    "id": 24,
+    "dataset_name": "health_records",
+    "source_system": "HEALTH",
+    "columns": [
+      {"column_name": "record_id", "data_type": "BIGINT", "description": "Health record identifier", "nullable": false},
+      {"column_name": "patient_id", "data_type": "BIGINT", "description": "Patient identifier", "nullable": false},
+      {"column_name": "diagnosis", "data_type": "TEXT", "description": "Primary clinical diagnosis", "nullable": true},
+      {"column_name": "medication", "data_type": "TEXT", "description": "Prescribed medication list", "nullable": true},
+      {"column_name": "treatment", "data_type": "TEXT", "description": "Treatment plan summary", "nullable": true}
+    ],
+    "ground_truth_label": "restricted",
+    "notes": "patient + diagnosis + medication = restricted health data (ISO 27701 §7.4)"
+  },
+  {
+    "id": 25,
+    "dataset_name": "biometric_auth_log",
+    "source_system": "SECURITY",
+    "columns": [
+      {"column_name": "auth_id", "data_type": "BIGINT", "description": "Authentication event ID", "nullable": false},
+      {"column_name": "user_id", "data_type": "BIGINT", "description": "Authenticating user", "nullable": false},
+      {"column_name": "fingerprint_hash", "data_type": "VARCHAR", "description": "Hashed fingerprint template", "nullable": true},
+      {"column_name": "face_scan_result", "data_type": "VARCHAR", "description": "Result from facial recognition scan", "nullable": true},
+      {"column_name": "auth_timestamp", "data_type": "TIMESTAMP", "description": "Time of authentication attempt", "nullable": false}
+    ],
+    "ground_truth_label": "restricted",
+    "notes": "fingerprint + face_scan = biometric data (ISO 27701 §7.4)"
+  },
+  {
+    "id": 26,
+    "dataset_name": "financial_accounts",
+    "source_system": "BANKING",
+    "columns": [
+      {"column_name": "account_id", "data_type": "BIGINT", "description": "Financial account ID", "nullable": false},
+      {"column_name": "customer_id", "data_type": "BIGINT", "description": "Account holder ID", "nullable": false},
+      {"column_name": "ssn", "data_type": "CHAR", "description": "Social security number", "nullable": true},
+      {"column_name": "routing_number", "data_type": "VARCHAR", "description": "Bank routing number", "nullable": false},
+      {"column_name": "tax_id", "data_type": "VARCHAR", "description": "Tax identification number", "nullable": true}
+    ],
+    "ground_truth_label": "restricted",
+    "notes": "ssn + routing_number + tax_id = restricted financial identity data"
+  },
+  {
+    "id": 27,
+    "dataset_name": "sensitive_demographics",
+    "source_system": "RESEARCH",
+    "columns": [
+      {"column_name": "respondent_id", "data_type": "BIGINT", "description": "Survey respondent ID", "nullable": false},
+      {"column_name": "race", "data_type": "VARCHAR", "description": "Self-reported racial identity", "nullable": true},
+      {"column_name": "religion", "data_type": "VARCHAR", "description": "Self-reported religious affiliation", "nullable": true},
+      {"column_name": "sexual_orientation", "data_type": "VARCHAR", "description": "Self-reported sexual orientation", "nullable": true},
+      {"column_name": "political_view", "data_type": "VARCHAR", "description": "Self-reported political stance", "nullable": true}
+    ],
+    "ground_truth_label": "restricted",
+    "notes": "Special categories per ISO 27701 §7.4: race, religion, sexual_orientation, political_view"
+  },
+  {
+    "id": 28,
+    "dataset_name": "aggregate_order_stats",
+    "source_system": "ANALYTICS",
+    "columns": [
+      {"column_name": "stat_date", "data_type": "DATE", "description": "Aggregation date", "nullable": false},
+      {"column_name": "category_code", "data_type": "VARCHAR", "description": "Product category", "nullable": false},
+      {"column_name": "order_count", "data_type": "INTEGER", "description": "Total orders in period", "nullable": false},
+      {"column_name": "revenue_total", "data_type": "DECIMAL", "description": "Total revenue in VND", "nullable": false},
+      {"column_name": "avg_basket_value", "data_type": "DECIMAL", "description": "Average order value", "nullable": true}
+    ],
+    "ground_truth_label": "public",
+    "notes": "Aggregate analytics — no individual-level data, non-internal source"
+  },
+  {
+    "id": 29,
+    "dataset_name": "crm_segments",
+    "source_system": "CRM",
+    "columns": [
+      {"column_name": "segment_id", "data_type": "INTEGER", "description": "Segment identifier", "nullable": false},
+      {"column_name": "segment_name", "data_type": "VARCHAR", "description": "Segment label for targeting", "nullable": false},
+      {"column_name": "criteria_json", "data_type": "JSONB", "description": "Rule criteria in JSON format", "nullable": false},
+      {"column_name": "member_count", "data_type": "INTEGER", "description": "Number of customers in segment", "nullable": false},
+      {"column_name": "created_at", "data_type": "TIMESTAMP", "description": "Segment creation time", "nullable": false}
+    ],
+    "ground_truth_label": "internal",
+    "notes": "CRM source, segment definitions (not individual PII) — internal floor"
+  },
+  {
+    "id": 30,
+    "dataset_name": "oms_payment_summary",
+    "source_system": "OMS",
+    "columns": [
+      {"column_name": "order_id", "data_type": "BIGINT", "description": "Order reference", "nullable": false},
+      {"column_name": "payment_method_type", "data_type": "VARCHAR", "description": "Type: cod/card/wallet", "nullable": false},
+      {"column_name": "total_amount", "data_type": "DECIMAL", "description": "Total paid in VND", "nullable": false},
+      {"column_name": "paid_at", "data_type": "TIMESTAMP", "description": "Payment completion time", "nullable": false}
+    ],
+    "ground_truth_label": "internal",
+    "notes": "OMS payment summary — no card numbers or account data, just aggregates"
+  }
+]

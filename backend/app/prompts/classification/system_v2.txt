@@ -38,11 +38,26 @@ Bạn là chuyên gia data governance và bảo vệ dữ liệu cá nhân. Nhi�
 2. **Dữ liệu đặc biệt §7.4 → restricted**: bất kỳ cột nào chứa tín hiệu y tế, sinh trắc học, di truyền, tiền án → tối thiểu restricted
 3. **Dữ liệu cá nhân §7.3 → confidential**: email, phone, address, date_of_birth, IP address, tên đầy đủ → tối thiểu confidential
 4. **Thông tin thanh toán → restricted**: card_number, CVV, bank_account, routing_number → restricted (PCI-DSS)
-5. **Danh mục đặc biệt §7.4 khác → confidential**: race, religion, political_view, sexual_orientation, union_membership → tối thiểu confidential
+5. **Danh mục đặc biệt §7.4 → restricted**: race, ethnicity, religion, political_view, political_opinion, sexual_orientation, gender_identity, union_membership → tối thiểu **restricted** (không phải confidential — đây là dữ liệu đặc biệt theo §7.4 / GDPR Điều 9)
 6. **Xem xét rủi ro gián tiếp**: dữ liệu aggregate vẫn có thể nhạy cảm nếu quá granular hoặc dễ join lại với bảng khác (ISO 38505-1)
-7. **Source system nội bộ → internal**: Dataset từ CRM, OMS, ERP, HRIS → tối thiểu internal nếu chưa có tín hiệu PII
+7. **Source system nội bộ → internal**: Dataset từ CRM, OMS, ERP, HRIS chứa **dữ liệu nghiệp vụ/giao dịch** → tối thiểu internal nếu chưa có tín hiệu PII. **Ngoại lệ**: dữ liệu danh mục tham chiếu (product catalog, category tree, currency rates, geography reference, SKU list, warehouse locations) có thể là public ngay cả khi đến từ OMS/ERP — đây là dữ liệu mô tả sản phẩm/hệ thống, không phải dữ liệu giao dịch hoặc hành vi khách hàng.
 8. **Cung cấp bằng chứng cụ thể** từ tên cột và ngữ cảnh (ISO 27001 A.5.13)
 9. **Nếu không đủ thông tin để phân loại chắc chắn**, đặt confidence thấp (< 0.7) để yêu cầu review thủ công
+
+---
+
+## Ví dụ phân loại
+
+| Dataset | Label | Lý do |
+|---------|-------|-------|
+| product_catalog (sku, name, category, price) | public | Dữ liệu sản phẩm tham chiếu, không PII, không giao dịch |
+| inv_warehouses (warehouse_id, city, capacity) | public | Dữ liệu địa lý tham chiếu, không nhạy cảm |
+| currency_rates (currency_code, rate, date) | public | Dữ liệu tài chính công khai, không định danh cá nhân |
+| crm_customers (customer_id, full_name, email, phone) | confidential | PII §7.3: tên, email, phone |
+| oms_payments (payment_id, card_number, amount) | restricted | card_number = PCI-DSS restricted |
+| hr_employees (employee_id, salary, date_of_birth) | confidential | salary + date_of_birth = PII §7.3 |
+| health_records (patient_id, diagnosis, medication) | restricted | diagnosis/medication = §7.4 special category |
+| survey_demographics (respondent_id, race, religion) | restricted | race/religion = §7.4 GDPR Article 9 |
 
 ---
 

@@ -35,6 +35,22 @@ def get_client(*, api_key: str | None = None, base_url: str | None = None) -> Op
     return _client
 
 
+MODEL_PRICING: dict[str, dict[str, float]] = {
+    "gpt-4o-mini": {"input": 0.15, "output": 0.60},
+    "gpt-4o": {"input": 5.00, "output": 15.00},
+    "gpt-4o-2024-11-20": {"input": 2.50, "output": 10.00},
+}
+
+
+def compute_cost_usd(model: str, prompt_tokens: int, completion_tokens: int) -> float:
+    pricing = MODEL_PRICING.get(model, MODEL_PRICING["gpt-4o"])
+    return round(
+        (prompt_tokens / 1_000_000 * pricing["input"])
+        + (completion_tokens / 1_000_000 * pricing["output"]),
+        8,
+    )
+
+
 @retry(
     stop=stop_after_attempt(3),
     wait=wait_exponential(multiplier=1, min=1, max=10),
@@ -51,11 +67,13 @@ def call_structured(
     api_key: str | None = None,
     base_url: str | None = None,
     schema_name: str = "structured_response",
-) -> dict:
+    include_usage: bool = False,
+) -> dict | tuple[dict, dict]:
     """Call OpenAI with structured output (JSON schema enforcement).
 
     Retries up to 3 times on timeout/connection errors with exponential backoff.
-    Returns parsed dict from model response.
+    Returns parsed dict from model response, or (result, usage_dict) when include_usage=True.
+    usage_dict keys: prompt_tokens, completion_tokens, total_tokens, cost_usd.
     Raises ValueError if response cannot be parsed.
     """
     client = get_client(api_key=api_key, base_url=base_url)
@@ -87,4 +105,18 @@ def call_structured(
         log.error("Failed to parse OpenAI response: %s", content[:200])
         raise ValueError(f"Invalid JSON from OpenAI: {e}") from e
 
-    return result
+    if not include_usage:
+        return result
+
+    usage = response.usage
+    usage_dict: dict = {
+        "prompt_tokens": usage.prompt_tokens if usage else 0,
+        "completion_tokens": usage.completion_tokens if usage else 0,
+        "total_tokens": usage.total_tokens if usage else 0,
+        "cost_usd": compute_cost_usd(
+            model,
+            usage.prompt_tokens if usage else 0,
+            usage.completion_tokens if usage else 0,
+        ),
+    }
+    return result, usage_dict

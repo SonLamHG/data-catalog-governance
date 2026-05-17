@@ -2171,6 +2171,16 @@ export interface components {
             datasets_missing_owner: number;
             /** Datasets Pending Review */
             datasets_pending_review: number;
+            /**
+             * Pending Readiness Review
+             * @default 0
+             */
+            pending_readiness_review?: number;
+            /**
+             * Pending Sensitivity Review
+             * @default 0
+             */
+            pending_sensitivity_review?: number;
             /** Recent Violations Count */
             recent_violations_count: number;
         };

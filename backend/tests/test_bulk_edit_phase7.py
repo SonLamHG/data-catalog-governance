@@ -221,14 +221,17 @@ def test_export_round_trip(real_db):
     ds = _seed_dataset(real_db)
     try:
         out = catalog_service.export_datasets_csv(real_db)
-        # Parseable CSV
-        rows = list(csv.DictReader(io.StringIO(out)))
+        # Export now emits a UTF-8 BOM so Excel on Windows opens it as UTF-8.
+        # Real callers strip via utf-8-sig (API) or .lstrip in the service.
+        assert out.startswith("\ufeff"), "export should be BOM-prefixed for Excel"
+        # Parseable CSV after BOM is stripped
+        rows = list(csv.DictReader(io.StringIO(out.lstrip("\ufeff"))))
         assert any(r["dataset_name"] == ds.name for r in rows)
         # Header includes round-trip fields
         assert "business_description" in rows[0].keys()
         assert "owner_team" in rows[0].keys()
 
-        # Round-trip: feed it back into bulk_edit unchanged
+        # Round-trip: feed it back into bulk_edit unchanged — service strips BOM
         job = catalog_service.bulk_edit_from_csv(real_db, out, actor_id=1)
         assert job.status == "completed", job.errors_json
     finally:

@@ -44,6 +44,26 @@ export type {
   ImportJobResult,
 };
 
+// /datasets/{id}/preview — declared manually until the OpenAPI types regen
+// picks up the new route (then this should switch to `paths["/api/v1/datasets/{dataset_id}/preview"]...`).
+export type PreviewColumnMeta = {
+  column_name: string;
+  data_type: string;
+  pii_type: string;
+  masked: boolean;
+};
+
+export type DatasetPreviewResponse = {
+  dataset_id: number;
+  columns: PreviewColumnMeta[];
+  rows: Array<Record<string, unknown>>;
+  total_rows: number;
+  sample_size: number;
+  sampling_strategy: "full" | "random" | "stratified";
+  masked_for_role: boolean;
+  masking_disclosure: string | null;
+};
+
 export type DatasetListParams = {
   page?: number;
   page_size?: number;
@@ -116,6 +136,10 @@ export const endpoints = {
     enrich: (id: number) =>
       api<DatasetDetail>(`/datasets/${id}/enrich`, {
         method: "POST",
+      }),
+    preview: (id: number, limit = 10) =>
+      api<DatasetPreviewResponse>(`/datasets/${id}/preview`, {
+        query: { limit },
       }),
     delete: (id: number) =>
       api<DatasetDeleteResponse>(`/datasets/${id}`, { method: "DELETE" }),
@@ -264,6 +288,11 @@ export const endpoints = {
         "/ai/classify-batch",
         { method: "POST", body: { dataset_ids: datasetIds } },
       ),
+    suggestMetadata: (body: SuggestMetadataRequest) =>
+      api<SuggestMetadataResponse>("/ai/suggest-metadata", {
+        method: "POST",
+        body,
+      }),
   },
 
   readiness: {
@@ -494,6 +523,10 @@ export const endpoints = {
         method: "PATCH",
         body,
       }),
+    aiRecommendation: (requestId: number) =>
+      api<AccessRecommendation>(
+        `/access-requests/${requestId}/ai-recommendation`,
+      ),
   },
 
   // Phase 3 — DPIA workflow
@@ -716,6 +749,28 @@ export type ConnectionTestResponse = {
   total_rows: number | null;
   columns: DiscoveredColumnPreview[];
   error: string | null;
+};
+
+export type SuggestMetadataRequest = {
+  source_table: string;
+  source_system?: string | null;
+  columns: Array<{
+    name: string;
+    data_type?: string;
+    nullable?: boolean;
+    description?: string | null;
+  }>;
+  sample_rows?: Array<Record<string, unknown>> | null;
+};
+
+export type SuggestMetadataResponse = {
+  dataset_name: string;
+  description: string;
+  business_description: string;
+  tags: string[];
+  suggested_owner_team: string;
+  /** "llm" when AI ran; "fallback" when the deterministic heuristic ran. */
+  source: "llm" | "fallback";
 };
 
 export type RegisterFromConnectionRequest = {
@@ -997,6 +1052,24 @@ export type AccessRequestResponse = {
   created_at: string;
   resolved_at: string | null;
   resolved_by: number | null;
+};
+
+export type AccessRecommendation = {
+  recommendation: "approve" | "reject" | "review";
+  confidence: number;
+  reasoning: string;
+  /** "llm" when the AI ran; "fallback" when the deterministic heuristic ran. */
+  source: "llm" | "fallback";
+  signals: {
+    dataset?: {
+      name?: string | null;
+      sensitivity_level?: string | null;
+      readiness_level?: string | null;
+    };
+    requester?: { email?: string | null; roles?: string[] };
+    request?: { reason?: string; intended_use?: string; urgency?: string };
+    history?: { prior_rejects_same_dataset?: number };
+  };
 };
 
 export type AccessRequestCreate = {

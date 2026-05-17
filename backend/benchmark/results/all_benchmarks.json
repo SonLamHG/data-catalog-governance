@@ -1,0 +1,609 @@
+{
+  "b1": {
+    "rules_only": {
+      "overall_accuracy": 1.0,
+      "pii_recall": 1.0,
+      "per_class": {
+        "public": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 7
+        },
+        "internal": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 7
+        },
+        "confidential": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 10
+        },
+        "restricted": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 6
+        }
+      },
+      "confusion_matrix": {
+        "public": {
+          "public": 7,
+          "internal": 0,
+          "confidential": 0,
+          "restricted": 0
+        },
+        "internal": {
+          "public": 0,
+          "internal": 7,
+          "confidential": 0,
+          "restricted": 0
+        },
+        "confidential": {
+          "public": 0,
+          "internal": 0,
+          "confidential": 10,
+          "restricted": 0
+        },
+        "restricted": {
+          "public": 0,
+          "internal": 0,
+          "confidential": 0,
+          "restricted": 6
+        }
+      },
+      "misclassified": [],
+      "latency_ms": {
+        "mean": 0.397,
+        "max": 1.283
+      },
+      "mode": "rules_only",
+      "n_cases": 30,
+      "pass": true
+    },
+    "hybrid": {
+      "overall_accuracy": 0.9,
+      "pii_recall": 1.0,
+      "per_class": {
+        "public": {
+          "precision": 1.0,
+          "recall": 0.8571,
+          "f1": 0.9231,
+          "support": 7
+        },
+        "internal": {
+          "precision": 0.875,
+          "recall": 1.0,
+          "f1": 0.9333,
+          "support": 7
+        },
+        "confidential": {
+          "precision": 1.0,
+          "recall": 0.8,
+          "f1": 0.8889,
+          "support": 10
+        },
+        "restricted": {
+          "precision": 0.75,
+          "recall": 1.0,
+          "f1": 0.8571,
+          "support": 6
+        }
+      },
+      "confusion_matrix": {
+        "public": {
+          "public": 6,
+          "internal": 1,
+          "confidential": 0,
+          "restricted": 0
+        },
+        "internal": {
+          "public": 0,
+          "internal": 7,
+          "confidential": 0,
+          "restricted": 0
+        },
+        "confidential": {
+          "public": 0,
+          "internal": 0,
+          "confidential": 8,
+          "restricted": 2
+        },
+        "restricted": {
+          "public": 0,
+          "internal": 0,
+          "confidential": 0,
+          "restricted": 6
+        }
+      },
+      "misclassified": [
+        {
+          "id": 5,
+          "dataset": "promotion_events",
+          "expected": "public",
+          "predicted": "internal",
+          "confidence": 0.8,
+          "model": "gpt-4o-mini"
+        },
+        {
+          "id": 19,
+          "dataset": "oms_shipping_details",
+          "expected": "confidential",
+          "predicted": "restricted",
+          "confidence": 0.9,
+          "model": "gpt-4o-mini"
+        },
+        {
+          "id": 21,
+          "dataset": "referral_program",
+          "expected": "confidential",
+          "predicted": "restricted",
+          "confidence": 0.9,
+          "model": "gpt-4o-mini"
+        }
+      ],
+      "latency_ms": {
+        "mean": 5606.651,
+        "p95": 6771.126
+      },
+      "mode": "hybrid",
+      "n_cases": 30,
+      "pass": true
+    }
+  },
+  "b2": {
+    "idempotency": {
+      "test": "idempotency",
+      "dataset_id": 25,
+      "dataset_name": "inv_warehouses",
+      "n_runs": 10,
+      "scores": [
+        48.91,
+        48.91,
+        48.91,
+        48.91,
+        48.91,
+        48.91,
+        48.91,
+        48.91,
+        48.91,
+        48.91
+      ],
+      "mean": 48.91,
+      "std_dev": 0.0,
+      "max_delta": 0.0,
+      "elapsed_s": 0.39,
+      "pass": true,
+      "target": "max_delta < 1.0"
+    },
+    "monotonicity": {
+      "test": "monotonicity",
+      "dataset_id": 25,
+      "dataset_name": "inv_warehouses",
+      "baseline": {
+        "overall": 48.91,
+        "pillar_B": 92.0
+      },
+      "after_description_added": {
+        "overall": 48.91,
+        "pillar_B": 92.0
+      },
+      "after_tags_added": {
+        "overall": 51.31,
+        "pillar_B": 100.0
+      },
+      "description_raised_pillar_B": true,
+      "tags_raised_overall": true,
+      "violations": 0,
+      "pass": true,
+      "target": "no monotonicity violations"
+    },
+    "cross_profile": {
+      "test": "cross_profile",
+      "dataset_id": 25,
+      "dataset_name": "inv_warehouses",
+      "profiles_tested": 4,
+      "scores_by_profile": {
+        "ml_training": {
+          "overall_score": 36.25,
+          "overall_tier": 0,
+          "pillar_scores": {
+            "A": {
+              "score": 0.0,
+              "tier": 0
+            },
+            "B": {
+              "score": 90.0,
+              "tier": 5
+            },
+            "C": {
+              "score": 56.67,
+              "tier": 0
+            },
+            "D": {
+              "score": 75.0,
+              "tier": 0
+            },
+            "E": {
+              "score": 0.0,
+              "tier": 0
+            }
+          }
+        },
+        "ml_inference": {
+          "overall_score": 40.83,
+          "overall_tier": 0,
+          "pillar_scores": {
+            "A": {
+              "score": 0.0,
+              "tier": 0
+            },
+            "B": {
+              "score": 90.0,
+              "tier": 5
+            },
+            "C": {
+              "score": 56.67,
+              "tier": 0
+            },
+            "D": {
+              "score": 77.78,
+              "tier": 0
+            },
+            "E": {
+              "score": 0.0,
+              "tier": 0
+            }
+          }
+        },
+        "analytics_bi": {
+          "overall_score": 48.91,
+          "overall_tier": 0,
+          "pillar_scores": {
+            "A": {
+              "score": 0.0,
+              "tier": 0
+            },
+            "B": {
+              "score": 92.0,
+              "tier": 5
+            },
+            "C": {
+              "score": 58.57,
+              "tier": 0
+            },
+            "D": {
+              "score": 66.67,
+              "tier": 0
+            },
+            "E": {
+              "score": 0.0,
+              "tier": 0
+            }
+          }
+        },
+        "exploration": {
+          "overall_score": 58.87,
+          "overall_tier": 0,
+          "pillar_scores": {
+            "A": {
+              "score": 0.0,
+              "tier": 0
+            },
+            "B": {
+              "score": 88.0,
+              "tier": 5
+            },
+            "C": {
+              "score": 56.67,
+              "tier": 0
+            },
+            "D": {
+              "score": 66.67,
+              "tier": 0
+            },
+            "E": {
+              "score": 0.0,
+              "tier": 0
+            }
+          }
+        }
+      },
+      "score_range": {
+        "min": 36.25,
+        "max": 58.87,
+        "variance": 22.62
+      },
+      "pass": true,
+      "target": "scores differ across profiles (weights matter)"
+    }
+  },
+  "b3": {
+    "test": "enrichment_quality",
+    "n_datasets": 5,
+    "avg_rouge_l_f1": 0.2775,
+    "avg_tag_relevance": 0.12,
+    "avg_latency_s": 2.48,
+    "total_latency_s": 12.42,
+    "roi_minutes_saved": 99.8,
+    "manual_effort_assumed_min": 20,
+    "per_dataset": [
+      {
+        "dataset": "oms_orders",
+        "latency_s": 2.58,
+        "rouge_l": {
+          "precision": 0.2237,
+          "recall": 0.3542,
+          "f1": 0.2742
+        },
+        "tag_relevance": 0.0,
+        "ai_description_len": 341,
+        "human_description_len": 219,
+        "ai_tags": [
+          "order management",
+          "e-commerce",
+          "customer orders",
+          "order tracking"
+        ],
+        "expected_tags": [
+          "ecommerce",
+          "orders",
+          "oms",
+          "transactions",
+          "revenue"
+        ],
+        "ai_description_preview": "Bảng này chứa thông tin tổng quan về các đơn hàng của khách hàng, bao gồm trạng thái và tổng giá trị đơn hàng. Mỗi dòng trong bảng đại diện cho một đơ..."
+      },
+      {
+        "dataset": "crm_customers",
+        "latency_s": 1.84,
+        "rouge_l": {
+          "precision": 0.4186,
+          "recall": 0.3529,
+          "f1": 0.383
+        },
+        "tag_relevance": 0.2,
+        "ai_description_len": 200,
+        "human_description_len": 238,
+        "ai_tags": [
+          "customer data",
+          "crm",
+          "customer profile",
+          "loyalty program"
+        ],
+        "expected_tags": [
+          "crm",
+          "customers",
+          "pii",
+          "identity",
+          "gdpr"
+        ],
+        "ai_description_preview": "Dataset này chứa thông tin chi tiết về khách hàng, bao gồm thông tin liên lạc và chi tiết đăng ký. Đây là dữ liệu quan trọng để quản lý hồ sơ khách hà..."
+      },
+      {
+        "dataset": "oms_payments",
+        "latency_s": 2.6,
+        "rouge_l": {
+          "precision": 0.2432,
+          "recall": 0.4286,
+          "f1": 0.3103
+        },
+        "tag_relevance": 0.0,
+        "ai_description_len": 350,
+        "human_description_len": 200,
+        "ai_tags": [
+          "payment",
+          "transaction",
+          "order",
+          "ecommerce"
+        ],
+        "expected_tags": [
+          "payments",
+          "finance",
+          "pci-dss",
+          "transactions",
+          "oms"
+        ],
+        "ai_description_preview": "Dataset này lưu trữ thông tin về các giao dịch thanh toán liên quan đến đơn hàng, bao gồm phương thức và cổng thanh toán. Mỗi giao dịch được xác định ..."
+      },
+      {
+        "dataset": "crm_segments",
+        "latency_s": 2.32,
+        "rouge_l": {
+          "precision": 0.1579,
+          "recall": 0.2903,
+          "f1": 0.2045
+        },
+        "tag_relevance": 0.2,
+        "ai_description_len": 269,
+        "human_description_len": 172,
+        "ai_tags": [
+          "customer segmentation",
+          "crm",
+          "customer analysis",
+          "data analytics"
+        ],
+        "expected_tags": [
+          "crm",
+          "segments",
+          "marketing",
+          "targeting",
+          "analytics"
+        ],
+        "ai_description_preview": "Dataset này chứa thông tin phân khúc khách hàng từ hệ thống CRM, bao gồm tên phân khúc, điểm số thành viên và thời gian gán phân khúc. Dữ liệu giúp th..."
+      },
+      {
+        "dataset": "inv_stock_levels",
+        "latency_s": 3.08,
+        "rouge_l": {
+          "precision": 0.1642,
+          "recall": 0.3143,
+          "f1": 0.2157
+        },
+        "tag_relevance": 0.2,
+        "ai_description_len": 294,
+        "human_description_len": 156,
+        "ai_tags": [
+          "inventory management",
+          "stock levels",
+          "warehouse",
+          "sku",
+          "supply chain"
+        ],
+        "expected_tags": [
+          "inventory",
+          "stock",
+          "warehouse",
+          "supply-chain",
+          "real-time"
+        ],
+        "ai_description_preview": "Dataset này cung cấp thông tin về số lượng hàng tồn kho hiện tại cho từng mã SKU tại mỗi kho hàng. Nó bao gồm số lượng có sẵn, số lượng đã được đặt tr..."
+      }
+    ],
+    "pass": false,
+    "targets": {
+      "rouge_l_f1": "≥ 0.40",
+      "tag_relevance": "≥ 0.50"
+    }
+  },
+  "b4": {
+    "readiness": {
+      "n": 20,
+      "mean_ms": 23.0,
+      "p50_ms": 22.7,
+      "p95_ms": 26.1,
+      "min_ms": 19.6,
+      "max_ms": 32.7,
+      "pass": true,
+      "target": "P95 < 30 000ms",
+      "test": "readiness_assessment"
+    },
+    "rules_classification": {
+      "n": 20,
+      "mean_ms": 0.4,
+      "p50_ms": 0.3,
+      "p95_ms": 0.5,
+      "min_ms": 0.3,
+      "max_ms": 0.6,
+      "pass": true,
+      "target": "P95 < 500ms (rules are pure-Python, no I/O)",
+      "test": "rules_classification"
+    },
+    "llm_classification": {
+      "n": 10,
+      "mean_ms": 5578.2,
+      "p50_ms": 5794.5,
+      "p95_ms": 6238.9,
+      "min_ms": 4590.1,
+      "max_ms": 6495.9,
+      "pass": true,
+      "target": "P95 < 20 000ms",
+      "test": "llm_classification"
+    }
+  },
+  "b5": {
+    "before": {
+      "total_datasets": 14,
+      "classified_count": 0,
+      "classified_pct": 0.0,
+      "has_description_count": 0,
+      "has_description_pct": 0.0,
+      "has_owner_count": 14,
+      "has_owner_pct": 100.0,
+      "assessed_count": 0,
+      "assessed_pct": 0.0,
+      "avg_readiness_score": 0.0,
+      "open_violations": 0,
+      "sensitivity_distribution": {
+        "unclassified": 14
+      },
+      "readiness_distribution": {
+        "not_assessed": 14
+      },
+      "_simulated": true,
+      "_note": "Simulated pre-AI state: 0 auto-classified, 0 auto-described, 0 assessed."
+    },
+    "after": {
+      "total_datasets": 14,
+      "classified_count": 14,
+      "classified_pct": 100.0,
+      "has_description_count": 4,
+      "has_description_pct": 28.6,
+      "has_owner_count": 14,
+      "has_owner_pct": 100.0,
+      "assessed_count": 14,
+      "assessed_pct": 100.0,
+      "avg_readiness_score": 41.23,
+      "open_violations": 17,
+      "sensitivity_distribution": {
+        "restricted": 4,
+        "confidential": 2,
+        "internal": 8
+      },
+      "readiness_distribution": {
+        "not_assessed": 14
+      }
+    },
+    "delta": {
+      "classification_coverage": {
+        "before_pct": 0.0,
+        "after_pct": 100.0,
+        "delta_pct": 100.0
+      },
+      "description_coverage": {
+        "before_pct": 0.0,
+        "after_pct": 28.6,
+        "delta_pct": 28.6
+      },
+      "readiness_score": {
+        "before": 0.0,
+        "after": 41.23,
+        "delta": 41.23
+      },
+      "violations_detected": 17
+    },
+    "pii_risk_scan": {
+      "total_datasets_scanned": 14,
+      "pii_risk_detected": 6,
+      "restricted_detected": 1,
+      "pii_coverage_pct": 42.9,
+      "pii_datasets": [
+        {
+          "dataset": "crm_customers",
+          "label": "confidential",
+          "pii_signals": 5
+        },
+        {
+          "dataset": "oms_payments",
+          "label": "restricted",
+          "pii_signals": 1
+        },
+        {
+          "dataset": "oms_shipping",
+          "label": "confidential",
+          "pii_signals": 1
+        },
+        {
+          "dataset": "oms_orders",
+          "label": "confidential",
+          "pii_signals": 1
+        },
+        {
+          "dataset": "crm_interactions",
+          "label": "confidential",
+          "pii_signals": 2
+        },
+        {
+          "dataset": "crm_campaigns",
+          "label": "confidential",
+          "pii_signals": 1
+        }
+      ]
+    },
+    "classification_applied": null,
+    "readiness_applied": null
+  }
+}

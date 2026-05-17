@@ -291,19 +291,42 @@ def _fallback_enrichment(dataset: Any, columns: list[Any]) -> dict[str, Any]:
     }
 
 
-def generate_enrichment(dataset: Any, columns: list[Any]) -> dict[str, Any]:
+def generate_enrichment(dataset: Any, columns: list[Any], db: Any = None) -> dict[str, Any]:
     """Generate enrichment fields using the AI prompt template."""
     if not settings.OPENAI_API_KEY:
         return _fallback_enrichment(dataset, columns)
 
-    return call_structured(
+    import time
+    t0 = time.perf_counter()
+    result, usage = call_structured(
         system_prompt=_load_enrichment_system_prompt(),
         user_prompt=_build_enrichment_user_prompt(dataset, columns),
         json_schema=ENRICHMENT_JSON_SCHEMA,
         schema_name="enrichment_result",
         model=ENRICHMENT_MODEL,
         temperature=0.3,
+        include_usage=True,
     )
+    duration_ms = (time.perf_counter() - t0) * 1000
+
+    if db is not None:
+        try:
+            from app.repositories.ai_usage_repo import create_log
+            create_log(
+                db,
+                operation_type="enrichment",
+                model_name=ENRICHMENT_MODEL,
+                prompt_tokens=usage["prompt_tokens"],
+                completion_tokens=usage["completion_tokens"],
+                total_tokens=usage["total_tokens"],
+                cost_usd=usage["cost_usd"],
+                dataset_id=getattr(dataset, "id", None),
+                duration_ms=round(duration_ms, 2),
+            )
+        except Exception as _exc:
+            pass
+
+    return result
 
 
 def generate_full_metadata(dataset: Any, columns: list[Any]) -> dict[str, Any]:
